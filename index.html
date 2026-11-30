@@ -6,7 +6,7 @@
     <title>Flech - App</title>
     <link rel="icon" type="image/svg+xml" href="img/favicon-flech.svg">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261129a">
+<link rel="stylesheet" href="styles.css?v=20261129b">
     <script>
       window.tailwind = window.tailwind || {};
       window.tailwind.config = {
@@ -47,33 +47,13 @@
     </template>
 
 <div id="splash-screen">
-    <div class="flech-splash-stage">
-        <svg class="flech-splash-target" viewBox="0 0 110 110" aria-hidden="true">
-            <ellipse class="flech-splash-ripple" cx="70" cy="80" rx="20" ry="6.5"/>
-            <ellipse class="flech-splash-ring" cx="70" cy="80" rx="20" ry="6.5"/>
-            <ellipse class="flech-splash-hole" cx="70" cy="80" rx="8.5" ry="3.6"/>
-        </svg>
-        <svg class="flech-splash-arrow-svg" viewBox="0 0 110 110" role="img" aria-label="Flech">
-            <defs>
-                <clipPath id="flech-splash-ground-clip" clipPathUnits="userSpaceOnUse">
-                    <rect x="-400" y="-400" width="900" height="480"/>
-                </clipPath>
-            </defs>
-            <g clip-path="url(#flech-splash-ground-clip)">
-                <g class="flech-splash-arrow-fly">
-                    <g class="flech-splash-trail">
-                        <line x1="26.84" y1="8.44" x2="11.84" y2="-10.31"/>
-                        <line x1="18.25" y1="15.31" x2="-6.75" y2="-15.93"/>
-                        <line x1="9.66" y1="22.19" x2="-1.59" y2="8.14"/>
-                    </g>
-                    <line class="flech-splash-shaft" x1="22" y1="20" x2="75.94" y2="87.42"/>
-                    <polygon class="flech-splash-head" points="71.41,90.40 83.13,96.40 79.84,83.65"/>
-                    <polygon class="flech-splash-feather" points="39.73,36.56 42.07,21.88 33.32,10.94 28.48,22.5"/>
-                    <polygon class="flech-splash-feather" points="34.27,40.94 19.43,40 10.68,29.06 23.02,26.88"/>
-                </g>
-            </g>
-        </svg>
-    </div>
+    <svg class="flech-splash-icon" viewBox="0 0 110 110" role="img" aria-label="Flech">
+        <ellipse cx="70" cy="80" rx="20" ry="6.5" fill="none" stroke="#FFB020" stroke-width="4"/>
+        <line x1="22" y1="20" x2="71" y2="81.2" stroke="#FFFFFF" stroke-width="7"/>
+        <ellipse cx="70" cy="80" rx="8.5" ry="3.6" fill="#FFFFFF"/>
+        <polygon points="39.73,36.56 42.07,21.88 33.32,10.94 28.48,22.5" fill="#FFB020" stroke="#FFB020" stroke-width="2" stroke-linejoin="round"/>
+        <polygon points="34.27,40.94 19.43,40 10.68,29.06 23.02,26.88" fill="#FFB020" stroke="#FFB020" stroke-width="2" stroke-linejoin="round"/>
+    </svg>
 </div>
 
     <div class="bg-sphere sphere-1"></div>
@@ -2271,7 +2251,7 @@
         </div>
     </section>
 
-    <script src="app.js?v=20261129a"></script>
+    <script src="app.js?v=20261129b"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </body>
 </html>
