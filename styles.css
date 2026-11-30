@@ -1544,7 +1544,7 @@ body.lojista-desktop-mode .accordion-save-btn {
             background: white; border: 2px solid #f1f5f9; border-radius: 20px; padding: 18px 10px; 
             text-align: center; cursor: pointer; transition: var(--transition);
         }
-        .select-box.active { border-color: var(--brand-primary); background: #fffaf5; }
+        .select-box.active { border-color: var(--brand-primary); background: #F5F3FF; }
         .select-box i { color: #0f172a; margin-bottom: 8px; }
         .select-box strong { display: block; font-size: 15px; font-weight: 800; color: #0f172a; }
         .select-box span { font-size: 11px; color: #94a3b8; font-weight: 600; }
@@ -1562,7 +1562,7 @@ body.lojista-desktop-mode .accordion-save-btn {
         .radio-row-label { font-size: 14px; font-weight: 800; color: #94a3b8; }
         .radio-row-sub { font-size: 12px; font-weight: 600; color: #cbd5e1; margin-left: auto; padding-right: 10px; }
         .radio-row-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #e2e8f0; flex-shrink: 0; transition: var(--transition); }
-        .radio-row.active { border-color: var(--brand-primary); background: #fffaf5; }
+        .radio-row.active { border-color: var(--brand-primary); background: #F5F3FF; }
         .radio-row.active .radio-row-icon { color: #0f172a; }
         .radio-row.active .radio-row-label { color: #0f172a; }
         .radio-row.active .radio-row-sub { color: #64748b; }
@@ -1593,7 +1593,7 @@ body.lojista-desktop-mode .accordion-save-btn {
         .mini-radio-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #e2e8f0; flex-shrink: 0; transition: var(--transition); }
         .mini-radio-label { font-size: 13px; font-weight: 800; color: #94a3b8; }
         .mini-radio-sub { font-size: 11px; font-weight: 600; color: #cbd5e1; margin-left: auto; }
-        .mini-radio-row.active { border-color: var(--brand-primary); background: #fffaf5; }
+        .mini-radio-row.active { border-color: var(--brand-primary); background: #F5F3FF; }
         .mini-radio-row.active .mini-radio-dot { border-color: var(--brand-primary); background: var(--brand-primary); }
         .mini-radio-row.active .mini-radio-label { color: #0f172a; }
         .mini-radio-row.active .mini-radio-sub { color: #64748b; }
@@ -1860,7 +1860,7 @@ body.lojista-desktop-mode .accordion-save-btn {
 
 .veiculo-item.active {
     border-color: var(--brand-primary);
-    background: #fffaf5;
+    background: #F5F3FF;
 }
 
 .veiculo-item.disabled {
@@ -1939,7 +1939,7 @@ body.lojista-desktop-mode .accordion-save-btn {
     background: white; border: 2px solid #f1f5f9; padding: 16px; border-radius: 20px;
     display: flex; align-items: center; gap: 12px; cursor: pointer; transition: var(--transition);
 }
-.checkbox-envio.selected { border-color: var(--brand-primary); background: #fffaf5; }
+.checkbox-envio.selected { border-color: var(--brand-primary); background: #F5F3FF; }
 .badge-flash { background: #fee2e2; color: #ef4444; font-size: 9px; padding: 2px 8px; border-radius: 8px; font-weight: 800; }
 
 .header-perfil { padding: 20px; text-align: center; border-bottom: 1px solid #eee; }
@@ -3571,7 +3571,7 @@ body.lojista-desktop-mode .accordion-save-btn {
 
 .rota-pending-item.selected {
     border-color: var(--brand-primary);
-    background: #fffaf5;
+    background: #F5F3FF;
 }
 
 .rota-pending-main {
@@ -5325,7 +5325,7 @@ body.lojista-desktop-mode .rota-pix-qr-img {
     font-weight: 700;
     text-transform: none;
     letter-spacing: 0;
-    background: #fff4e8 !important;
+    background: #F5F3FF !important;
     color: #6D28D9 !important;
 }
 
@@ -6082,7 +6082,7 @@ body.lojista-desktop-mode .rota-pix-qr-img {
     justify-content: center;
     padding: 5px 12px;
     border-radius: 999px;
-    background: #fff4e8;
+    background: #F5F3FF;
     color: var(--brand-primary);
     font-size: 11px;
     font-weight: 800;
@@ -7549,7 +7549,7 @@ body.admin-mode { overflow: auto; }
 
 .admin-kpi { position: relative; padding-top: 16px; }
 .admin-kpi-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 10px; }
-.admin-kpi-icon-orange { background: #fff4e8; color: #6D28D9; }
+.admin-kpi-icon-orange { background: #F5F3FF; color: #6D28D9; }
 .admin-kpi-icon-blue { background: #e0e7ff; color: #4338ca; }
 .admin-kpi-icon-purple { background: #f3e8ff; color: #7e22ce; }
 .admin-kpi-icon-green { background: #dcfce7; color: #15803d; }

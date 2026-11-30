@@ -13273,7 +13273,7 @@ Detalhe: ${detalhe}`);
     alternarAccordionGenerico("acc-ajuda-header", "acc-ajuda-body", "acc-ajuda-conteudo", htmlCentralAjuda);
   }
   var SUPORTE_WHATSAPP_NUMERO = "5585981632349";
-  var SUPORTE_EMAIL = "suporte@flexapp.com.br";
+  var SUPORTE_EMAIL = "suporte@flechapp.com.br";
   function htmlFaleConosco() {
     return `
         <div class="info-card">
@@ -14652,7 +14652,7 @@ Acompanhe em tempo real: ${link}`;
           return `
                 <div class="tracking-stale-banner" style="background:#fffaf5; border-color:#fdba74;">
                     <p style="color:#0f172a;">Informe este c\xF3digo ao entregador quando ele voltar \xE0 loja com o pedido de ${escaparHtmlMarketplace(p.destinatario || "cliente")}:</p>
-                    <strong style="display:block; text-align:center; font-size:20px; letter-spacing:2px; color:var(--brand-orange);">${escaparHtmlMarketplace(p.codigoConfirmacaoDevolucao || "----")}</strong>
+                    <strong style="display:block; text-align:center; font-size:20px; letter-spacing:2px; color:var(--brand-primary);">${escaparHtmlMarketplace(p.codigoConfirmacaoDevolucao || "----")}</strong>
                 </div>`;
         }).join("");
       }
