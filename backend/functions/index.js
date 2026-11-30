@@ -779,9 +779,9 @@ async function criarPagamentoPendenciasCliente(req, res) {
   }
   const ambiente = ambienteDoTokenMp(token);
 
-  const nomeCliente = String(pend.pacote?.destinatario || 'Cliente Flex').trim() || 'Cliente Flex';
+  const nomeCliente = String(pend.pacote?.destinatario || 'Cliente Flech').trim() || 'Cliente Flech';
   const [firstNameCliente, ...restoNomeCliente] = nomeCliente.split(' ');
-  const lastNameCliente = restoNomeCliente.join(' ') || 'Flex';
+  const lastNameCliente = restoNomeCliente.join(' ') || 'Flech';
   const partesDesc = [];
   if (pend.valorEspera > 0) partesDesc.push('espera');
   if (pend.valorSubida > 0) partesDesc.push('entrega na porta');
@@ -789,7 +789,7 @@ async function criarPagamentoPendenciasCliente(req, res) {
 
   const mpData = await criarPagamentoPixMp(token, {
     valor: pend.valorTotal,
-    descricao: `Flex - pagamento da entrega (${partesDesc.join(' + ')}) (pedido ${pacoteId})`,
+    descricao: `Flech - pagamento da entrega (${partesDesc.join(' + ')}) (pedido ${pacoteId})`,
     payerEmail: `cliente-${pacoteId}@flex.app`,
     payerFirstName: firstNameCliente || 'Cliente',
     payerLastName: lastNameCliente,
@@ -1495,14 +1495,14 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
 
       const usuarioSnap = await db.ref(`usuarios/${tenantId}`).once('value');
       const usuario = usuarioSnap.val() || {};
-      const nomeCompleto = String(usuario?.nome || 'Lojista Flex').trim() || 'Lojista Flex';
+      const nomeCompleto = String(usuario?.nome || 'Lojista Flech').trim() || 'Lojista Flech';
       const [firstName, ...restoNome] = nomeCompleto.split(' ');
-      const lastName = restoNome.join(' ') || 'Flex';
+      const lastName = restoNome.join(' ') || 'Flech';
       const payerEmail = String(usuario?.email || requester.email || 'pagador@flex.app');
 
       const mpData = await criarPagamentoPixMp(token, {
         valor: total,
-        descricao: `Flex Rota ${rotaId} (${envioIds.length} pacote(s))`,
+        descricao: `Flech Rota ${rotaId} (${envioIds.length} pacote(s))`,
         payerEmail,
         payerFirstName: firstName || 'Lojista',
         payerLastName: lastName,
@@ -1575,14 +1575,14 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
 
       const usuarioSnap = await db.ref(`usuarios/${tenantId}`).once('value');
       const usuario = usuarioSnap.val() || {};
-      const nomeLojista = String(usuario?.nome || 'Lojista Flex').trim() || 'Lojista Flex';
+      const nomeLojista = String(usuario?.nome || 'Lojista Flech').trim() || 'Lojista Flech';
       const [firstNameLojista, ...restoNomeLojista] = nomeLojista.split(' ');
-      const lastNameLojista = restoNomeLojista.join(' ') || 'Flex';
+      const lastNameLojista = restoNomeLojista.join(' ') || 'Flech';
       const payerEmailLojista = String(usuario?.email || requester.email || 'pagador@flex.app');
 
       const mpData = await criarPagamentoPixMp(token, {
         valor: valorFreteVolta,
-        descricao: `Flex - frete de devolução (pedido ${envioId})`,
+        descricao: `Flech - frete de devolução (pedido ${envioId})`,
         payerEmail: payerEmailLojista,
         payerFirstName: firstNameLojista || 'Lojista',
         payerLastName: lastNameLojista,
@@ -1699,14 +1699,14 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
 
       const usuarioSnap = await db.ref(`usuarios/${uidEntregador}`).once('value');
       const usuario = usuarioSnap.val() || {};
-      const nomeCompleto = String(usuario?.nome || 'Entregador Flex').trim() || 'Entregador Flex';
+      const nomeCompleto = String(usuario?.nome || 'Entregador Flech').trim() || 'Entregador Flech';
       const [firstName, ...restoNome] = nomeCompleto.split(' ');
-      const lastName = restoNome.join(' ') || 'Flex';
+      const lastName = restoNome.join(' ') || 'Flech';
       const payerEmail = String(usuario?.email || requester.email || 'pagador@flex.app');
 
       const mpData = await criarPagamentoPixMp(token, {
         valor: divida,
-        descricao: 'Flex - quitação de dívida em dinheiro',
+        descricao: 'Flech - quitação de dívida em dinheiro',
         payerEmail,
         payerFirstName: firstName || 'Entregador',
         payerLastName: lastName,
@@ -1778,7 +1778,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
             valor: registro.total,
             descricao: 'Dívida quitada via Pix',
             remetente: 'Você (Pix)',
-            destinatario: 'Flex (quitação de dívida)',
+            destinatario: 'Flech (quitação de dívida)',
             paymentIdMp: String(paymentId),
             criadoEm: Date.now()
           });

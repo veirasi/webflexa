@@ -3896,7 +3896,7 @@ ${detalheTxt || (ultimoErroRota?.msg || "Sem detalhe de erro.")}`);
       return `
             <div class="global-header">
                 <div class="gh-left">
-                    <img src="img/logoflexa.png" alt="Flex" class="gh-logo">
+                    <img src="img/logo-flech.svg" alt="Flech" class="gh-logo">
                 </div>
                 <div class="gh-actions">
                     ${chipHtml}
@@ -5308,7 +5308,7 @@ ${detalheTxt || (ultimoErroRota?.msg || "Sem detalhe de erro.")}`);
       },
       body: JSON.stringify({
         transaction_amount: Number(valor.toFixed(2)),
-        description: "Flex - frete de devolu\xE7\xE3o (pedido " + (pac?.id || "") + ") [TESTE LOCAL]",
+        description: "Flech - frete de devolu\xE7\xE3o (pedido " + (pac?.id || "") + ") [TESTE LOCAL]",
         payment_method_id: "pix",
         payer: { email: obterEmailPagadorTesteLocal(), first_name: firstName, last_name: lastName },
         date_of_expiration: new Date(Date.now() + 30 * 60 * 1e3).toISOString(),
@@ -6055,7 +6055,7 @@ ${detalheTxt || (ultimoErroRota?.msg || "Sem detalhe de erro.")}`);
       } else if (motivo === "flash_pendente") {
         alert("Voc\xEA tem uma entrega Flash/Expresso pendente (prazo de 2h) \u2014 finalize essa entrega antes de aceitar outra rota. Veja a aba Rotas > Entregas.");
       } else if (motivo === "documentos_pendentes") {
-        alert("Seus documentos ainda n\xE3o foram aprovados pela Flex \u2014 envie comprovante de endere\xE7o, CNH e documento do ve\xEDculo em Perfil > Documentos e aguarde a aprova\xE7\xE3o.");
+        alert("Seus documentos ainda n\xE3o foram aprovados pela Flech \u2014 envie comprovante de endere\xE7o, CNH e documento do ve\xEDculo em Perfil > Documentos e aguarde a aprova\xE7\xE3o.");
       } else {
         console.warn("Erro ao aceitar rota marketplace:", err);
         alert("Nao foi possivel aceitar essa rota agora. Tente novamente.");
@@ -7961,7 +7961,7 @@ ${detalheTxt || (ultimoErroRota?.msg || "Sem detalhe de erro.")}`);
         metodo: "pix",
         valor,
         descricao: `Saque pago via Pix (${String(saque.pixTipo || "").toUpperCase()}: ${saque.pixChave || "--"})`,
-        remetente: "Flex (saque)",
+        remetente: "Flech (saque)",
         destinatario: nomeDestinatario,
         pixChave: saque.pixChave || "--",
         pixTipo: String(saque.pixTipo || "").toUpperCase(),
@@ -8370,10 +8370,10 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     return data;
   }
   function obterNomeLojistaSeparadoTesteLocal() {
-    const nomeCompleto = (window.usuarioLogado?.nome || "Lojista Flex").toString().trim();
+    const nomeCompleto = (window.usuarioLogado?.nome || "Lojista Flech").toString().trim();
     const partes = nomeCompleto.split(/\s+/).filter(Boolean);
     const firstName = partes[0] || "Lojista";
-    const lastName = partes.slice(1).join(" ") || "Flex";
+    const lastName = partes.slice(1).join(" ") || "Flech";
     return { firstName, lastName };
   }
   function obterEmailPagadorTesteLocal() {
@@ -8401,7 +8401,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       },
       body: JSON.stringify({
         transaction_amount: Number(valor.toFixed(2)),
-        description: "Flex Rota " + rotaDraft.id + " (" + rotaDraft.qtd + " pacote(s)) [TESTE LOCAL]",
+        description: "Flech Rota " + rotaDraft.id + " (" + rotaDraft.qtd + " pacote(s)) [TESTE LOCAL]",
         payment_method_id: "pix",
         payer: {
           email: obterEmailPagadorTesteLocal(),
@@ -8491,10 +8491,10 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     if (!Number.isFinite(valor) || valor <= 0) {
       throw new Error("Valor de cobran\xE7a inv\xE1lido.");
     }
-    const nomeCliente = (pac?.destinatario || "Cliente Flex").toString().trim() || "Cliente Flex";
+    const nomeCliente = (pac?.destinatario || "Cliente Flech").toString().trim() || "Cliente Flech";
     const partes = nomeCliente.split(/\s+/).filter(Boolean);
     const firstName = partes[0] || "Cliente";
-    const lastName = partes.slice(1).join(" ") || "Flex";
+    const lastName = partes.slice(1).join(" ") || "Flech";
     const resp = await fetch("https://api.mercadopago.com/v1/payments", {
       method: "POST",
       headers: {
@@ -8504,7 +8504,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       },
       body: JSON.stringify({
         transaction_amount: Number(valor.toFixed(2)),
-        description: "Flex - cobran\xE7a na entrega (pedido " + (pac?.id || "") + ") [TESTE LOCAL]",
+        description: "Flech - cobran\xE7a na entrega (pedido " + (pac?.id || "") + ") [TESTE LOCAL]",
         payment_method_id: "pix",
         payer: { email: obterEmailPagadorTesteLocal(), first_name: firstName, last_name: lastName },
         date_of_expiration: new Date(Date.now() + 30 * 60 * 1e3).toISOString(),
@@ -9225,7 +9225,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       }
       fecharModalClienteAuth();
       atualizarUiClienteAuth();
-      alert("Cadastro completo! Sua conta Flex j\xE1 est\xE1 ativa em todas as lojas parceiras.");
+      alert("Cadastro completo! Sua conta Flech j\xE1 est\xE1 ativa em todas as lojas parceiras.");
     } catch (error) {
       alert("Erro ao completar cadastro: " + traduzirErroFirebaseAuth(error));
     }
@@ -9314,7 +9314,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     if (nav) nav.style.display = "none";
     conteudo.innerHTML = `
         <div class="cliente-boas-vindas">
-            <h2>Bem-vindo(a) \xE0 Flex!</h2>
+            <h2>Bem-vindo(a) \xE0 Flech!</h2>
             <p>Entre para acompanhar suas entregas, consultar pedidos e gerenciar seus dados.</p>
             <button type="button" class="btn-main" onclick="abrirModalClienteAuth('entrar')">Entrar na minha conta</button>
             <button type="button" class="cliente-text-button" onclick="abrirModalClienteAuth('cadastrar')">Criar uma conta</button>
@@ -9709,7 +9709,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
                     <div class="menu-item cliente-profile-menu-item" role="button" tabindex="0" onclick="abrirSheetPerfilCliente('ajuda')"><div class="item-left"><i data-lucide="circle-help"></i><span>Central de ajuda</span></div><i data-lucide="chevron-right" size="18" class="arrow"></i></div>
                     <div class="menu-item cliente-profile-menu-item" role="button" tabindex="0" onclick="abrirSheetPerfilCliente('suporte')"><div class="item-left"><i data-lucide="message-square"></i><span>Fale conosco</span></div><i data-lucide="chevron-right" size="18" class="arrow"></i></div>
                     <div class="menu-item cliente-profile-menu-item" role="button" tabindex="0" onclick="abrirSheetPerfilCliente('privacidade')"><div class="item-left"><i data-lucide="shield-check"></i><span>Privacidade e LGPD</span></div><i data-lucide="chevron-right" size="18" class="arrow"></i></div>
-                    <div class="menu-item cliente-profile-menu-item" role="button" tabindex="0" onclick="abrirSheetPerfilCliente('sobre')"><div class="item-left"><i data-lucide="info"></i><span>Sobre a Flex</span></div><i data-lucide="chevron-right" size="18" class="arrow"></i></div>
+                    <div class="menu-item cliente-profile-menu-item" role="button" tabindex="0" onclick="abrirSheetPerfilCliente('sobre')"><div class="item-left"><i data-lucide="info"></i><span>Sobre a Flech</span></div><i data-lucide="chevron-right" size="18" class="arrow"></i></div>
                 </div>
             </div>
             <div class="perfil-footer cliente-profile-footer"><button type="button" class="btn-logout" onclick="sairClienteRastreio()"><i data-lucide="log-out" size="20"></i> Sair da conta</button></div>
@@ -9733,7 +9733,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       html = `<form class="cliente-profile-sheet-form" onsubmit="salvarPerfilCliente(event, 'endereco')"><div class="cliente-form-grid">${campo("CEP", "cliente-perfil-cep", endereco.cep)}${campo("UF", "cliente-perfil-uf", endereco.uf, "text", 'maxlength="2"')}</div>${campo("Rua / Logradouro", "cliente-perfil-rua", endereco.rua)}<div class="cliente-form-grid">${campo("N\xFAmero", "cliente-perfil-num", endereco.num)}${campo("Bairro", "cliente-perfil-bairro", endereco.bairro)}</div>${campo("Cidade", "cliente-perfil-cidade", endereco.cidade)}${campo("Complemento", "cliente-perfil-comp", endereco.comp)}<button type="submit" class="cliente-track-button">Salvar Altera\xE7\xF5es</button></form>`;
     } else if (secao === "creditos") {
       titulo = "Cr\xE9ditos";
-      html = `<div class="info-card cliente-creditos-sheet"><span>CR\xC9DITOS</span><strong>${creditos}</strong><p>Saldo dispon\xEDvel para usar na Flex.</p><button type="button" class="cliente-track-button" onclick="fecharModalInfoPerfil();abrirAbaCliente('publicidades')">Ver publicidades</button></div>`;
+      html = `<div class="info-card cliente-creditos-sheet"><span>CR\xC9DITOS</span><strong>${creditos}</strong><p>Saldo dispon\xEDvel para usar na Flech.</p><button type="button" class="cliente-track-button" onclick="fecharModalInfoPerfil();abrirAbaCliente('publicidades')">Ver publicidades</button></div>`;
     } else if (secao === "ajuda") {
       titulo = "Central de ajuda";
       html = `<div class="info-card"><h4>Acompanhe seus pedidos</h4><p>Na aba Pedidos, toque em um pedido para consultar o andamento, o pagamento e as taxas. Na aba In\xEDcio, voc\xEA acompanha a entrega selecionada.</p></div><div class="info-card"><h4>Precisa falar com a gente?</h4><p>Abra <strong>Fale conosco</strong> para enviar uma mensagem ao suporte.</p></div>`;
@@ -9744,8 +9744,8 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       titulo = "Privacidade e LGPD";
       html = `<div class="info-card"><h4>Seus dados</h4><p>Usamos seus dados de contato e endere\xE7o para localizar pedidos, organizar entregas e manter voc\xEA informado sobre o andamento.</p><p>Para consultar, corrigir ou solicitar a exclus\xE3o dos seus dados, fale com o suporte pela op\xE7\xE3o <strong>Fale conosco</strong>.</p></div>`;
     } else {
-      titulo = "Sobre a Flex";
-      html = `<div class="info-card"><h4>Flex</h4><p>A Flex conecta clientes, lojistas e entregadores para organizar envios e acompanhar entregas.</p></div>`;
+      titulo = "Sobre a Flech";
+      html = `<div class="info-card"><h4>Flech</h4><p>A Flech conecta clientes, lojistas e entregadores para organizar envios e acompanhar entregas.</p></div>`;
     }
     abrirModalInfoPerfil(titulo, html);
     if (typeof lucide !== "undefined") lucide.createIcons();
@@ -11597,7 +11597,7 @@ Pague usando a chave Pix dele (veja no in\xEDcio da tela) e aguarde ele confirma
       if (jaConcluiu) {
         clientes[idx] = { ...clientes[idx], contaClienteUid: globalExistente.uid || "externo" };
         await saveClientes();
-        alert("Esse cliente j\xE1 tem uma conta ativa no Flex (pr\xF3pria ou de outra loja). N\xE3o \xE9 poss\xEDvel reenviar convite de senha tempor\xE1ria.");
+        alert("Esse cliente j\xE1 tem uma conta ativa no Flech (pr\xF3pria ou de outra loja). N\xE3o \xE9 poss\xEDvel reenviar convite de senha tempor\xE1ria.");
         return;
       }
       const senhaTemp = gerarSenhaTemporaria();
@@ -11618,12 +11618,12 @@ Pague usando a chave Pix dele (veja no in\xEDcio da tela) e aguarde ele confirma
       clientes[idx] = { ...clientes[idx], contaClienteUid: cred.user.uid, contaClienteConvidadaEm: Date.now() };
       await saveClientes();
       const link = `${window.location.origin}${window.location.pathname}#/cliente`;
-      const msg = ehReenvio ? `Ol\xE1${cliente.nome ? ", " + cliente.nome.split(" ")[0] : ""}! Reenviando seu acesso \xE0 Flex (o convite anterior ainda n\xE3o tinha sido usado).
+      const msg = ehReenvio ? `Ol\xE1${cliente.nome ? ", " + cliente.nome.split(" ")[0] : ""}! Reenviando seu acesso \xE0 Flech (o convite anterior ainda n\xE3o tinha sido usado).
 
 Acesse: ${link}
 Seu login \xE9 o seu WhatsApp e a senha tempor\xE1ria \xE9: *${senhaTemp}*
 
-No primeiro acesso voc\xEA confirma seus dados e cria sua pr\xF3pria senha.` : `Ol\xE1${cliente.nome ? ", " + cliente.nome.split(" ")[0] : ""}! Agora voc\xEA pode acompanhar seus pedidos pela Flex.
+No primeiro acesso voc\xEA confirma seus dados e cria sua pr\xF3pria senha.` : `Ol\xE1${cliente.nome ? ", " + cliente.nome.split(" ")[0] : ""}! Agora voc\xEA pode acompanhar seus pedidos pela Flech.
 
 Acesse: ${link}
 Seu login \xE9 o seu WhatsApp e a senha tempor\xE1ria \xE9: *${senhaTemp}*
@@ -13452,18 +13452,18 @@ Detalhe: ${detalhe}`);
     return `
         <div class="info-card">
             <h4>Nossa proposta</h4>
-            <p>A Flex Log conecta lojistas e entregadores para operacao de envios urbanos com foco em agilidade, transparencia e controle em tempo real.</p>
+            <p>A Flech Log conecta lojistas e entregadores para operacao de envios urbanos com foco em agilidade, transparencia e controle em tempo real.</p>
             <p>O app permite criar envios, montar rotas, rastrear status e organizar pagamentos de forma simples no celular.</p>
         </div>
         <div class="info-card">
             <h4>Versao do app</h4>
-            <p>Flex Log \u2022 MVP validacao</p>
+            <p>Flech Log \u2022 MVP validacao</p>
             <p>Atualizacao: ${(/* @__PURE__ */ new Date()).toLocaleDateString("pt-BR")}</p>
         </div>
     `;
   }
   function abrirSobre() {
-    abrirModalInfoPerfil("Sobre a Flex Log", htmlSobre());
+    abrirModalInfoPerfil("Sobre a Flech Log", htmlSobre());
   }
   function alternarAccordionSobre() {
     if (!document.body.classList.contains("lojista-desktop-mode")) {
@@ -13522,7 +13522,7 @@ Detalhe: ${detalhe}`);
     if (!item) return;
     const tipo = String(item?.tipo || "").toUpperCase();
     const isCredito = tipo === "CREDITO";
-    const metodo = item?.metodo === "pix" ? "Pix" : "Interno (carteira Flex)";
+    const metodo = item?.metodo === "pix" ? "Pix" : "Interno (carteira Flech)";
     const valorTxt = precoParaMoeda(Number(item?.valor || 0));
     const linhaOpcional = (rotulo, valor) => valor ? `<p><strong>${escaparHtmlMarketplace(rotulo)}:</strong> ${escaparHtmlMarketplace(String(valor))}</p>` : "";
     abrirModalInfoPerfil("Detalhe da transa\xE7\xE3o", `
@@ -13713,10 +13713,10 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
     if (!Number.isFinite(valor) || valor <= 0) {
       throw new Error("Valor de d\xEDvida inv\xE1lido.");
     }
-    const nomeUsuario = (window.usuarioLogado?.nome || "Entregador Flex").toString().trim() || "Entregador Flex";
+    const nomeUsuario = (window.usuarioLogado?.nome || "Entregador Flech").toString().trim() || "Entregador Flech";
     const partes = nomeUsuario.split(/\s+/).filter(Boolean);
     const firstName = partes[0] || "Entregador";
-    const lastName = partes.slice(1).join(" ") || "Flex";
+    const lastName = partes.slice(1).join(" ") || "Flech";
     const resp = await fetch("https://api.mercadopago.com/v1/payments", {
       method: "POST",
       headers: {
@@ -13726,7 +13726,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
       },
       body: JSON.stringify({
         transaction_amount: Number(valor.toFixed(2)),
-        description: "Flex - quita\xE7\xE3o de d\xEDvida em dinheiro [TESTE LOCAL]",
+        description: "Flech - quita\xE7\xE3o de d\xEDvida em dinheiro [TESTE LOCAL]",
         payment_method_id: "pix",
         payer: { email: obterEmailPagadorTesteLocal(), first_name: firstName, last_name: lastName },
         date_of_expiration: new Date(Date.now() + 30 * 60 * 1e3).toISOString(),
@@ -14186,7 +14186,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
         </div>
 
         <div class="mt-2 h-[4px] w-full overflow-hidden rounded-full bg-slate-100">
-            <div class="h-full rounded-full bg-flexa-orange transition-all duration-300" style="width:${Math.max(0, Math.min(100, rotaResumo.progresso))}%"></div>
+            <div class="h-full rounded-full bg-flech-roxo transition-all duration-300" style="width:${Math.max(0, Math.min(100, rotaResumo.progresso))}%"></div>
         </div>
 
         <div class="mt-2 grid grid-cols-2 gap-2 text-[11px] text-slate-500">
@@ -14202,7 +14202,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
 
         <div class="mt-2 flex items-center justify-between text-[11px] font-semibold text-slate-500">
             <span>${formatarDistancia(rotaResumo.totalDist)} \u2022 ${formatarTempoCompacto(rotaResumo.totalDur)}</span>
-            <span class="text-[12px] font-extrabold text-flexa-orange">${valorTxt}</span>
+            <span class="text-[12px] font-extrabold text-flech-roxo">${valorTxt}</span>
         </div>
     </button>`;
   }
@@ -14273,7 +14273,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
             <section class="mb-3">
                 <div class="mb-2 flex items-center justify-between">
                     <h3 class="text-[16px] font-extrabold text-slate-900">Em rota</h3>
-                    <button type="button" class="text-[12px] font-bold text-flexa-orange" onclick="navegar('view-rotas')">Ver todas</button>
+                    <button type="button" class="text-[12px] font-bold text-flech-roxo" onclick="navegar('view-rotas')">Ver todas</button>
                 </div>
                 <div class="space-y-2">${cardsEmRota}</div>
             </section>
@@ -14281,7 +14281,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
             <section>
                 <div class="mb-2 flex items-center justify-between">
                     <h3 class="text-[16px] font-extrabold text-slate-900">Rotas Recentes</h3>
-                    <button type="button" class="text-[12px] font-bold text-flexa-orange" onclick="navegar('view-rotas')">Ver todas</button>
+                    <button type="button" class="text-[12px] font-bold text-flech-roxo" onclick="navegar('view-rotas')">Ver todas</button>
                 </div>
                 <div class="space-y-2">${cardsRotasRecentes}</div>
             </section>

@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
-    <title>Flex - App</title>
+    <title>Flech - App</title>
+    <link rel="icon" type="image/svg+xml" href="img/favicon-flech.svg">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261129a">
     <script>
       window.tailwind = window.tailwind || {};
       window.tailwind.config = {
@@ -13,9 +14,9 @@
         theme: {
           extend: {
             colors: {
-              flexa: {
-                orange: '#f58220',
-                orangeDark: '#da6f18',
+              flech: {
+                roxo: '#7C3AED',
+                roxoEscuro: '#6D28D9',
                 ink: '#0f172a'
               }
             }
@@ -30,7 +31,7 @@
     <template id="ui-global-header-template">
         <div class="global-header">
             <div class="gh-left">
-                <img src="img/logoflexa.png" alt="Flex" class="gh-logo">
+                <img src="img/logo-flech.svg" alt="Flech" class="gh-logo">
             </div>
             <div class="gh-actions">
                 <button type="button" class="entregador-wallet-chip gh-chip">
@@ -46,8 +47,33 @@
     </template>
 
 <div id="splash-screen">
-    <img src="img/logo.svg" alt="Flex Logo" class="logo-splash">
-
+    <div class="flech-splash-stage">
+        <svg class="flech-splash-target" viewBox="0 0 110 110" aria-hidden="true">
+            <ellipse class="flech-splash-ripple" cx="70" cy="80" rx="20" ry="6.5"/>
+            <ellipse class="flech-splash-ring" cx="70" cy="80" rx="20" ry="6.5"/>
+            <ellipse class="flech-splash-hole" cx="70" cy="80" rx="8.5" ry="3.6"/>
+        </svg>
+        <svg class="flech-splash-arrow-svg" viewBox="0 0 110 110" role="img" aria-label="Flech">
+            <defs>
+                <clipPath id="flech-splash-ground-clip" clipPathUnits="userSpaceOnUse">
+                    <rect x="-400" y="-400" width="900" height="480"/>
+                </clipPath>
+            </defs>
+            <g clip-path="url(#flech-splash-ground-clip)">
+                <g class="flech-splash-arrow-fly">
+                    <g class="flech-splash-trail">
+                        <line x1="26.84" y1="8.44" x2="11.84" y2="-10.31"/>
+                        <line x1="18.25" y1="15.31" x2="-6.75" y2="-15.93"/>
+                        <line x1="9.66" y1="22.19" x2="-1.59" y2="8.14"/>
+                    </g>
+                    <line class="flech-splash-shaft" x1="22" y1="20" x2="75.94" y2="87.42"/>
+                    <polygon class="flech-splash-head" points="71.41,90.40 83.13,96.40 79.84,83.65"/>
+                    <polygon class="flech-splash-feather" points="39.73,36.56 42.07,21.88 33.32,10.94 28.48,22.5"/>
+                    <polygon class="flech-splash-feather" points="34.27,40.94 19.43,40 10.68,29.06 23.02,26.88"/>
+                </g>
+            </g>
+        </svg>
+    </div>
 </div>
 
     <div class="bg-sphere sphere-1"></div>
@@ -57,7 +83,7 @@
 
         <section id="view-auth" class="view">
             <div class="auth-card">
-                <div style="text-align: center; margin-bottom: 20px;"><img src="img/logoflexa.png" alt="Flex" class="flexa-brand-logo auth-logo"></div>
+                <div style="text-align: center; margin-bottom: 20px;"><img src="img/logo-flech.svg" alt="Flech" class="flech-brand-logo auth-logo"></div>
                 <p class="auth-tagline">O futuro da sua logística está aqui.</p>
                 <div class="tabs" id="auth-tabs">
                     <div id="tab-entrar" class="tab active" onclick="alternarAuth('entrar')">Entrar</div>
@@ -74,7 +100,7 @@
                 <form id="form-cadastrar" class="hidden">
                     <div class="auth-cadastro-split">
                         <div class="auth-cadastro-left">
-                            <p class="auth-form-lead">Como você vai usar a Flex?</p>
+                            <p class="auth-form-lead">Como você vai usar a Flech?</p>
                             <div class="option-card option-card-compact card-loja active" id="tipo-cad-loja" onclick="selecionarTipoCadastro('loja')">
                                 <div class="icon-box"><i data-lucide="store" size="24"></i></div>
                                 <div class="content">
@@ -113,7 +139,7 @@
 
         <section id="view-recuperar" class="view">
             <div class="auth-card">
-                <div style="text-align: center; margin-bottom: 30px;"><img src="img/logoflexa.png" alt="Flex" class="flexa-brand-logo auth-logo"></div>
+                <div style="text-align: center; margin-bottom: 30px;"><img src="img/logo-flech.svg" alt="Flech" class="flech-brand-logo auth-logo"></div>
                 <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 10px; text-align: center;">Recuperar senha</h2>
                 <div class="form-group">
                     <label>E-mail</label>
@@ -131,7 +157,7 @@
             <div class="rastreio-pub-shell">
                 <div class="rastreio-pub-header-row">
                     <div class="rastreio-pub-header-spacer"></div>
-                    <img src="img/logoflexa.png" alt="Flex" class="flexa-brand-logo">
+                    <img src="img/logo-flech.svg" alt="Flech" class="flech-brand-logo">
                     <div class="rastreio-pub-header-right">
                         <div class="cliente-app-actions" id="cliente-app-actions" style="display:none;">
                             <button type="button" class="cliente-pub-btn" onclick="abrirAbaCliente('publicidades')"><i data-lucide="circle-play" size="16"></i> Pub</button>
@@ -491,7 +517,7 @@
                     <div class="accordion-card" id="acc-lgpd-conteudo"></div>
                 </div>
                 <div class="menu-item accordion-item" id="acc-sobre-header" onclick="alternarAccordionSobre()">
-                    <div class="item-left"><i data-lucide="info"></i><span>Sobre a Flex Log</span></div>
+                    <div class="item-left"><i data-lucide="info"></i><span>Sobre a Flech Log</span></div>
                     <i data-lucide="chevron-right" size="18" class="arrow"></i>
                 </div>
                 <div class="accordion-body hidden" id="acc-sobre-body">
@@ -562,7 +588,7 @@
                     <i data-lucide="chevron-right" size="18" class="arrow"></i>
                 </div>
                 <div class="menu-item" onclick="abrirSobre()">
-                    <div class="item-left"><i data-lucide="info"></i><span>Sobre a Flex Log</span></div>
+                    <div class="item-left"><i data-lucide="info"></i><span>Sobre a Flech Log</span></div>
                     <i data-lucide="chevron-right" size="18" class="arrow"></i>
                 </div>
             </div>
@@ -923,7 +949,7 @@
      tela (saudação, título) mora no CONTEÚDO, abaixo dele. -->
 <div id="loja-desktop-header" class="loja-desktop-header">
     <div class="loja-desktop-header-actions">
-        <img src="img/logoflexa.png" alt="Flex" class="loja-desktop-header-logo-img">
+        <img src="img/logo-flech.svg" alt="Flech" class="loja-desktop-header-logo-img">
         <button type="button" id="loja-desktop-bell-btn" class="loja-desktop-icon-btn gh-bell" onclick="abrirPainelNotificacoes()" aria-label="Notificações">
             <i data-lucide="bell" size="18"></i>
             <span class="dot"></span>
@@ -1695,7 +1721,7 @@
     <!-- LOGIN ADMIN MASTER -->
     <section id="view-admin-login" class="view hidden">
         <div class="admin-login">
-            <img src="img/logoflexa.png" alt="Flex" class="admin-logo">
+            <img src="img/logo-flech.svg" alt="Flech" class="admin-logo">
             <h2>Login Admin</h2>
             <p>Acesso exclusivo do master</p>
             <div class="admin-form">
@@ -1716,7 +1742,7 @@
         <div class="admin-layout" id="admin-layout">
             <aside class="admin-sidebar" id="admin-sidebar">
                 <div class="admin-sidebar-logo">
-                    <span class="admin-logo-badge"><img src="img/logoflexa.png" alt="Flex"></span>
+                    <span class="admin-logo-badge"><img src="img/logo-flech.svg" alt="Flech"></span>
                     <span class="admin-nav-copy">Console</span>
                 </div>
                 <nav class="admin-nav-list">
@@ -1917,7 +1943,7 @@
                             <div class="admin-panel glass">
                                 <div class="admin-panel-head">
                                     <strong>Ganhos da plataforma (7 dias)</strong>
-                                    <p class="admin-subtle" style="margin:0;">Só a taxa da Flex, já sem o repasse do entregador.</p>
+                                    <p class="admin-subtle" style="margin:0;">Só a taxa da Flech, já sem o repasse do entregador.</p>
                                 </div>
                                 <canvas id="adm-chart-ganhos-mini"></canvas>
                             </div>
@@ -2008,7 +2034,7 @@
                         <div class="admin-section-heading">
                             <p class="admin-kicker">Financeiro da plataforma</p>
                             <h1>Ganhos</h1>
-                            <p class="admin-subtle">Só a taxa que fica com a Flex depois de repassar o entregador — não é o valor total movimentado.</p>
+                            <p class="admin-subtle">Só a taxa que fica com a Flech depois de repassar o entregador — não é o valor total movimentado.</p>
                         </div>
                         <div class="admin-panel-actions admin-overview-actions">
                             <button class="admin-chip" onclick="renderDashboardMaster()"><i data-lucide="refresh-cw" size="14"></i> Atualizar</button>
@@ -2041,7 +2067,7 @@
                             <div class="admin-panel-head">
                                 <div>
                                     <strong>Comparativo histórico</strong>
-                                    <p class="admin-subtle" style="margin:2px 0 0;">O que o lojista paga = o que o entregador recebe + o ganho da Flex.</p>
+                                    <p class="admin-subtle" style="margin:2px 0 0;">O que o lojista paga = o que o entregador recebe + o ganho da Flech.</p>
                                 </div>
                             </div>
                             <div class="admin-cards-grid">
@@ -2057,7 +2083,7 @@
                                 </div>
                                 <div class="admin-card admin-kpi">
                                     <div class="admin-kpi-icon admin-kpi-icon-green"><i data-lucide="wallet" size="18"></i></div>
-                                    <span>Ganho da Flex</span>
+                                    <span>Ganho da Flech</span>
                                     <strong id="adm-ganhos-total-2">R$ 0,00</strong>
                                 </div>
                             </div>
@@ -2245,7 +2271,7 @@
         </div>
     </section>
 
-    <script src="app.js"></script>
+    <script src="app.js?v=20261129a"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </body>
 </html>

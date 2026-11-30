@@ -228,7 +228,7 @@ function ativarModoRastreioSeNecessario() {
             }
         }
 
-        // Se o app já estava carregado (a aba já tinha o Flex aberto e o
+        // Se o app já estava carregado (a aba já tinha o Flech aberto e o
         // link mudou só o hash), o onAuthStateChanged não dispara de novo
         // sozinho — então também mostra a tela direto por aqui.
         if (document.readyState !== 'loading') {
@@ -3186,7 +3186,7 @@ function sincronizarSidebarLojaConta(user) {
 // rotaAtual etc) — só ADICIONA as agregações novas que a versão mobile nunca
 // precisou: rotas Flash em andamento com prazo, cliente mais ativo, clientes
 // inativos há +3 meses e entregador com mais aceites. Layout aprovado no
-// mockup (Artifact "Dashboard Desktop Lojista Flex").
+// mockup (Artifact "Dashboard Desktop Lojista Flech").
 function montarDashboardDesktopLojaHtml({ user, saldoUser, localColeta, rotas, envios, rotaAtual, rotasRecentes, progressoPctRota, distanciaTotal, duracaoTotal, cidadeDestino, statusRotaVisual }) {
     const nomeLoja = (user?.loja || user?.nome || 'Loja').toString().trim() || 'Loja';
 
@@ -4031,7 +4031,7 @@ function renderHeaderGlobal(tipoUsuario = '', saldo = 0) {
         return `
             <div class="global-header">
                 <div class="gh-left">
-                    <img src="img/logoflexa.png" alt="Flex" class="gh-logo">
+                    <img src="img/logo-flech.svg" alt="Flech" class="gh-logo">
                 </div>
                 <div class="gh-actions">
                     ${chipHtml}
@@ -5925,7 +5925,7 @@ async function criarPagamentoPixDevolucaoTesteLocal(pac, rotaId) {
         },
         body: JSON.stringify({
             transaction_amount: Number(valor.toFixed(2)),
-            description: 'Flex - frete de devolução (pedido ' + (pac?.id || '') + ') [TESTE LOCAL]',
+            description: 'Flech - frete de devolução (pedido ' + (pac?.id || '') + ') [TESTE LOCAL]',
             payment_method_id: 'pix',
             payer: { email: obterEmailPagadorTesteLocal(), first_name: firstName, last_name: lastName },
             date_of_expiration: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
@@ -6879,7 +6879,7 @@ async function aceitarRotaMarketplaceEntregador(lojistaUid, rotaId, btn = null) 
         } else if (motivo === 'flash_pendente') {
             alert('Você tem uma entrega Flash/Expresso pendente (prazo de 2h) — finalize essa entrega antes de aceitar outra rota. Veja a aba Rotas > Entregas.');
         } else if (motivo === 'documentos_pendentes') {
-            alert('Seus documentos ainda não foram aprovados pela Flex — envie comprovante de endereço, CNH e documento do veículo em Perfil > Documentos e aguarde a aprovação.');
+            alert('Seus documentos ainda não foram aprovados pela Flech — envie comprovante de endereço, CNH e documento do veículo em Perfil > Documentos e aguarde a aprovação.');
         } else {
             console.warn('Erro ao aceitar rota marketplace:', err);
             alert('Nao foi possivel aceitar essa rota agora. Tente novamente.');
@@ -8195,7 +8195,7 @@ async function renderDashboardMaster() {
     });
 
     // Ganhos da plataforma (pedido do dono 2026-09-27): não é o valor total
-    // movimentado — é só a taxa que fica com a Flex depois de repassar o
+    // movimentado — é só a taxa que fica com a Flech depois de repassar o
     // entregador (calcularTaxaPlataformaRota, a mesma conta usada pra saber
     // quanto o entregador recebe). Só conta rota já CONCLUÍDA — em rota ou
     // buscando ainda pode cancelar, não é ganho de verdade ainda.
@@ -9286,7 +9286,7 @@ async function marcarSaqueComoPago(lojistaUid, saqueId) {
             metodo: 'pix',
             valor,
             descricao: `Saque pago via Pix (${String(saque.pixTipo || '').toUpperCase()}: ${saque.pixChave || '--'})`,
-            remetente: 'Flex (saque)',
+            remetente: 'Flech (saque)',
             destinatario: nomeDestinatario,
             pixChave: saque.pixChave || '--',
             pixTipo: String(saque.pixTipo || '').toUpperCase(),
@@ -9820,10 +9820,10 @@ async function chamarPaymentsProxy(caminho, payload) {
 }
 
 function obterNomeLojistaSeparadoTesteLocal() {
-    const nomeCompleto = (window.usuarioLogado?.nome || 'Lojista Flex').toString().trim();
+    const nomeCompleto = (window.usuarioLogado?.nome || 'Lojista Flech').toString().trim();
     const partes = nomeCompleto.split(/\s+/).filter(Boolean);
     const firstName = partes[0] || 'Lojista';
-    const lastName = partes.slice(1).join(' ') || 'Flex';
+    const lastName = partes.slice(1).join(' ') || 'Flech';
     return { firstName, lastName };
 }
 
@@ -9866,7 +9866,7 @@ async function criarPagamentoPixTesteClienteLocal(rotaDraft) {
         },
         body: JSON.stringify({
             transaction_amount: Number(valor.toFixed(2)),
-            description: 'Flex Rota ' + rotaDraft.id + ' (' + rotaDraft.qtd + ' pacote(s)) [TESTE LOCAL]',
+            description: 'Flech Rota ' + rotaDraft.id + ' (' + rotaDraft.qtd + ' pacote(s)) [TESTE LOCAL]',
             payment_method_id: 'pix',
             payer: {
                 email: obterEmailPagadorTesteLocal(),
@@ -9978,10 +9978,10 @@ async function criarPagamentoPixCobrancaEntregaTesteLocal(pac, rotaId, valorOver
     if (!Number.isFinite(valor) || valor <= 0) {
         throw new Error('Valor de cobrança inválido.');
     }
-    const nomeCliente = (pac?.destinatario || 'Cliente Flex').toString().trim() || 'Cliente Flex';
+    const nomeCliente = (pac?.destinatario || 'Cliente Flech').toString().trim() || 'Cliente Flech';
     const partes = nomeCliente.split(/\s+/).filter(Boolean);
     const firstName = partes[0] || 'Cliente';
-    const lastName = partes.slice(1).join(' ') || 'Flex';
+    const lastName = partes.slice(1).join(' ') || 'Flech';
 
     const resp = await fetch('https://api.mercadopago.com/v1/payments', {
         method: 'POST',
@@ -9992,7 +9992,7 @@ async function criarPagamentoPixCobrancaEntregaTesteLocal(pac, rotaId, valorOver
         },
         body: JSON.stringify({
             transaction_amount: Number(valor.toFixed(2)),
-            description: 'Flex - cobrança na entrega (pedido ' + (pac?.id || '') + ') [TESTE LOCAL]',
+            description: 'Flech - cobrança na entrega (pedido ' + (pac?.id || '') + ') [TESTE LOCAL]',
             payment_method_id: 'pix',
             payer: { email: obterEmailPagadorTesteLocal(), first_name: firstName, last_name: lastName },
             date_of_expiration: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
@@ -10993,7 +10993,7 @@ async function completarCadastroClienteRastreio() {
 
         fecharModalClienteAuth();
         atualizarUiClienteAuth();
-        alert('Cadastro completo! Sua conta Flex já está ativa em todas as lojas parceiras.');
+        alert('Cadastro completo! Sua conta Flech já está ativa em todas as lojas parceiras.');
     } catch (error) {
         alert('Erro ao completar cadastro: ' + traduzirErroFirebaseAuth(error));
     }
@@ -11109,7 +11109,7 @@ function renderBemVindoClienteDeslogado() {
     if (nav) nav.style.display = 'none';
     conteudo.innerHTML = `
         <div class="cliente-boas-vindas">
-            <h2>Bem-vindo(a) à Flex!</h2>
+            <h2>Bem-vindo(a) à Flech!</h2>
             <p>Entre para acompanhar suas entregas, consultar pedidos e gerenciar seus dados.</p>
             <button type="button" class="btn-main" onclick="abrirModalClienteAuth('entrar')">Entrar na minha conta</button>
             <button type="button" class="cliente-text-button" onclick="abrirModalClienteAuth('cadastrar')">Criar uma conta</button>
@@ -11591,7 +11591,7 @@ function renderTelaPerfilCliente() {
                     <div class="menu-item cliente-profile-menu-item" role="button" tabindex="0" onclick="abrirSheetPerfilCliente('ajuda')"><div class="item-left"><i data-lucide="circle-help"></i><span>Central de ajuda</span></div><i data-lucide="chevron-right" size="18" class="arrow"></i></div>
                     <div class="menu-item cliente-profile-menu-item" role="button" tabindex="0" onclick="abrirSheetPerfilCliente('suporte')"><div class="item-left"><i data-lucide="message-square"></i><span>Fale conosco</span></div><i data-lucide="chevron-right" size="18" class="arrow"></i></div>
                     <div class="menu-item cliente-profile-menu-item" role="button" tabindex="0" onclick="abrirSheetPerfilCliente('privacidade')"><div class="item-left"><i data-lucide="shield-check"></i><span>Privacidade e LGPD</span></div><i data-lucide="chevron-right" size="18" class="arrow"></i></div>
-                    <div class="menu-item cliente-profile-menu-item" role="button" tabindex="0" onclick="abrirSheetPerfilCliente('sobre')"><div class="item-left"><i data-lucide="info"></i><span>Sobre a Flex</span></div><i data-lucide="chevron-right" size="18" class="arrow"></i></div>
+                    <div class="menu-item cliente-profile-menu-item" role="button" tabindex="0" onclick="abrirSheetPerfilCliente('sobre')"><div class="item-left"><i data-lucide="info"></i><span>Sobre a Flech</span></div><i data-lucide="chevron-right" size="18" class="arrow"></i></div>
                 </div>
             </div>
             <div class="perfil-footer cliente-profile-footer"><button type="button" class="btn-logout" onclick="sairClienteRastreio()"><i data-lucide="log-out" size="20"></i> Sair da conta</button></div>
@@ -11617,7 +11617,7 @@ function abrirSheetPerfilCliente(secao) {
         html = `<form class="cliente-profile-sheet-form" onsubmit="salvarPerfilCliente(event, 'endereco')"><div class="cliente-form-grid">${campo('CEP', 'cliente-perfil-cep', endereco.cep)}${campo('UF', 'cliente-perfil-uf', endereco.uf, 'text', 'maxlength="2"')}</div>${campo('Rua / Logradouro', 'cliente-perfil-rua', endereco.rua)}<div class="cliente-form-grid">${campo('Número', 'cliente-perfil-num', endereco.num)}${campo('Bairro', 'cliente-perfil-bairro', endereco.bairro)}</div>${campo('Cidade', 'cliente-perfil-cidade', endereco.cidade)}${campo('Complemento', 'cliente-perfil-comp', endereco.comp)}<button type="submit" class="cliente-track-button">Salvar Alterações</button></form>`;
     } else if (secao === 'creditos') {
         titulo = 'Créditos';
-        html = `<div class="info-card cliente-creditos-sheet"><span>CRÉDITOS</span><strong>${creditos}</strong><p>Saldo disponível para usar na Flex.</p><button type="button" class="cliente-track-button" onclick="fecharModalInfoPerfil();abrirAbaCliente('publicidades')">Ver publicidades</button></div>`;
+        html = `<div class="info-card cliente-creditos-sheet"><span>CRÉDITOS</span><strong>${creditos}</strong><p>Saldo disponível para usar na Flech.</p><button type="button" class="cliente-track-button" onclick="fecharModalInfoPerfil();abrirAbaCliente('publicidades')">Ver publicidades</button></div>`;
     } else if (secao === 'ajuda') {
         titulo = 'Central de ajuda';
         html = `<div class="info-card"><h4>Acompanhe seus pedidos</h4><p>Na aba Pedidos, toque em um pedido para consultar o andamento, o pagamento e as taxas. Na aba Início, você acompanha a entrega selecionada.</p></div><div class="info-card"><h4>Precisa falar com a gente?</h4><p>Abra <strong>Fale conosco</strong> para enviar uma mensagem ao suporte.</p></div>`;
@@ -11628,8 +11628,8 @@ function abrirSheetPerfilCliente(secao) {
         titulo = 'Privacidade e LGPD';
         html = `<div class="info-card"><h4>Seus dados</h4><p>Usamos seus dados de contato e endereço para localizar pedidos, organizar entregas e manter você informado sobre o andamento.</p><p>Para consultar, corrigir ou solicitar a exclusão dos seus dados, fale com o suporte pela opção <strong>Fale conosco</strong>.</p></div>`;
     } else {
-        titulo = 'Sobre a Flex';
-        html = `<div class="info-card"><h4>Flex</h4><p>A Flex conecta clientes, lojistas e entregadores para organizar envios e acompanhar entregas.</p></div>`;
+        titulo = 'Sobre a Flech';
+        html = `<div class="info-card"><h4>Flech</h4><p>A Flech conecta clientes, lojistas e entregadores para organizar envios e acompanhar entregas.</p></div>`;
     }
 
     abrirModalInfoPerfil(titulo, html);
@@ -14148,7 +14148,7 @@ async function convidarClienteParaApp(clienteId) {
         if (jaConcluiu) {
             clientes[idx] = { ...clientes[idx], contaClienteUid: globalExistente.uid || 'externo' };
             await saveClientes();
-            alert('Esse cliente já tem uma conta ativa no Flex (própria ou de outra loja). Não é possível reenviar convite de senha temporária.');
+            alert('Esse cliente já tem uma conta ativa no Flech (própria ou de outra loja). Não é possível reenviar convite de senha temporária.');
             return;
         }
 
@@ -14183,8 +14183,8 @@ async function convidarClienteParaApp(clienteId) {
 
         const link = `${window.location.origin}${window.location.pathname}#/cliente`;
         const msg = ehReenvio
-            ? `Olá${cliente.nome ? ', ' + cliente.nome.split(' ')[0] : ''}! Reenviando seu acesso à Flex (o convite anterior ainda não tinha sido usado).\n\nAcesse: ${link}\nSeu login é o seu WhatsApp e a senha temporária é: *${senhaTemp}*\n\nNo primeiro acesso você confirma seus dados e cria sua própria senha.`
-            : `Olá${cliente.nome ? ', ' + cliente.nome.split(' ')[0] : ''}! Agora você pode acompanhar seus pedidos pela Flex.\n\nAcesse: ${link}\nSeu login é o seu WhatsApp e a senha temporária é: *${senhaTemp}*\n\nNo primeiro acesso você confirma seus dados e cria sua própria senha.`;
+            ? `Olá${cliente.nome ? ', ' + cliente.nome.split(' ')[0] : ''}! Reenviando seu acesso à Flech (o convite anterior ainda não tinha sido usado).\n\nAcesse: ${link}\nSeu login é o seu WhatsApp e a senha temporária é: *${senhaTemp}*\n\nNo primeiro acesso você confirma seus dados e cria sua própria senha.`
+            : `Olá${cliente.nome ? ', ' + cliente.nome.split(' ')[0] : ''}! Agora você pode acompanhar seus pedidos pela Flech.\n\nAcesse: ${link}\nSeu login é o seu WhatsApp e a senha temporária é: *${senhaTemp}*\n\nNo primeiro acesso você confirma seus dados e cria sua própria senha.`;
         window.open(`https://wa.me/${paraWhatsappInternacional(whatsapp)}?text=${encodeURIComponent(msg)}`, '_blank');
     } catch (error) {
         alert('Erro ao convidar cliente: ' + traduzirErroFirebaseAuth(error));
@@ -16479,19 +16479,19 @@ function htmlSobre() {
     return `
         <div class="info-card">
             <h4>Nossa proposta</h4>
-            <p>A Flex Log conecta lojistas e entregadores para operacao de envios urbanos com foco em agilidade, transparencia e controle em tempo real.</p>
+            <p>A Flech Log conecta lojistas e entregadores para operacao de envios urbanos com foco em agilidade, transparencia e controle em tempo real.</p>
             <p>O app permite criar envios, montar rotas, rastrear status e organizar pagamentos de forma simples no celular.</p>
         </div>
         <div class="info-card">
             <h4>Versao do app</h4>
-            <p>Flex Log • MVP validacao</p>
+            <p>Flech Log • MVP validacao</p>
             <p>Atualizacao: ${new Date().toLocaleDateString('pt-BR')}</p>
         </div>
     `;
 }
 
 function abrirSobre() {
-    abrirModalInfoPerfil('Sobre a Flex Log', htmlSobre());
+    abrirModalInfoPerfil('Sobre a Flech Log', htmlSobre());
 }
 
 function alternarAccordionSobre() {
@@ -16558,7 +16558,7 @@ function abrirDetalheTransacaoExtrato(id) {
 
     const tipo = String(item?.tipo || '').toUpperCase();
     const isCredito = tipo === 'CREDITO';
-    const metodo = item?.metodo === 'pix' ? 'Pix' : 'Interno (carteira Flex)';
+    const metodo = item?.metodo === 'pix' ? 'Pix' : 'Interno (carteira Flech)';
     const valorTxt = precoParaMoeda(Number(item?.valor || 0));
 
     const linhaOpcional = (rotulo, valor) => valor
@@ -16610,7 +16610,7 @@ async function carregarExtratoPagamento() {
 // Não existe transferência automática (sem integração de payout do Mercado
 // Pago ainda) — isto é só o pedido: o valor é debitado da carteira na hora
 // (pra não continuar disponível pra gastar em dobro enquanto o saque está
-// pendente) e o pagamento em si é feito manualmente pela Flex, na chave Pix
+// pendente) e o pagamento em si é feito manualmente pela Flech, na chave Pix
 // já cadastrada no perfil, fora do app. O painel master (ver
 // renderSaquesPendentesAdmin) é só o controle de "já paguei isso" — não move
 // dinheiro nenhum sozinho. Pedido do dono, 2026-09-17.
@@ -16798,10 +16798,10 @@ async function criarPagamentoPixQuitacaoDividaTesteLocal(valor) {
     if (!Number.isFinite(valor) || valor <= 0) {
         throw new Error('Valor de dívida inválido.');
     }
-    const nomeUsuario = (window.usuarioLogado?.nome || 'Entregador Flex').toString().trim() || 'Entregador Flex';
+    const nomeUsuario = (window.usuarioLogado?.nome || 'Entregador Flech').toString().trim() || 'Entregador Flech';
     const partes = nomeUsuario.split(/\s+/).filter(Boolean);
     const firstName = partes[0] || 'Entregador';
-    const lastName = partes.slice(1).join(' ') || 'Flex';
+    const lastName = partes.slice(1).join(' ') || 'Flech';
 
     const resp = await fetch('https://api.mercadopago.com/v1/payments', {
         method: 'POST',
@@ -16812,7 +16812,7 @@ async function criarPagamentoPixQuitacaoDividaTesteLocal(valor) {
         },
         body: JSON.stringify({
             transaction_amount: Number(valor.toFixed(2)),
-            description: 'Flex - quitação de dívida em dinheiro [TESTE LOCAL]',
+            description: 'Flech - quitação de dívida em dinheiro [TESTE LOCAL]',
             payment_method_id: 'pix',
             payer: { email: obterEmailPagadorTesteLocal(), first_name: firstName, last_name: lastName },
             date_of_expiration: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
@@ -17423,7 +17423,7 @@ function montarCardRotaEntregador(rotaResumo, subtitulo = '') {
         </div>
 
         <div class="mt-2 h-[4px] w-full overflow-hidden rounded-full bg-slate-100">
-            <div class="h-full rounded-full bg-flexa-orange transition-all duration-300" style="width:${Math.max(0, Math.min(100, rotaResumo.progresso))}%"></div>
+            <div class="h-full rounded-full bg-flech-roxo transition-all duration-300" style="width:${Math.max(0, Math.min(100, rotaResumo.progresso))}%"></div>
         </div>
 
         <div class="mt-2 grid grid-cols-2 gap-2 text-[11px] text-slate-500">
@@ -17439,7 +17439,7 @@ function montarCardRotaEntregador(rotaResumo, subtitulo = '') {
 
         <div class="mt-2 flex items-center justify-between text-[11px] font-semibold text-slate-500">
             <span>${formatarDistancia(rotaResumo.totalDist)} • ${formatarTempoCompacto(rotaResumo.totalDur)}</span>
-            <span class="text-[12px] font-extrabold text-flexa-orange">${valorTxt}</span>
+            <span class="text-[12px] font-extrabold text-flech-roxo">${valorTxt}</span>
         </div>
     </button>`;
 }
@@ -17533,7 +17533,7 @@ function renderizarDashboardEntregador(payloadUsuario = null) {
             <section class="mb-3">
                 <div class="mb-2 flex items-center justify-between">
                     <h3 class="text-[16px] font-extrabold text-slate-900">Em rota</h3>
-                    <button type="button" class="text-[12px] font-bold text-flexa-orange" onclick="navegar('view-rotas')">Ver todas</button>
+                    <button type="button" class="text-[12px] font-bold text-flech-roxo" onclick="navegar('view-rotas')">Ver todas</button>
                 </div>
                 <div class="space-y-2">${cardsEmRota}</div>
             </section>
@@ -17541,7 +17541,7 @@ function renderizarDashboardEntregador(payloadUsuario = null) {
             <section>
                 <div class="mb-2 flex items-center justify-between">
                     <h3 class="text-[16px] font-extrabold text-slate-900">Rotas Recentes</h3>
-                    <button type="button" class="text-[12px] font-bold text-flexa-orange" onclick="navegar('view-rotas')">Ver todas</button>
+                    <button type="button" class="text-[12px] font-bold text-flech-roxo" onclick="navegar('view-rotas')">Ver todas</button>
                 </div>
                 <div class="space-y-2">${cardsRotasRecentes}</div>
             </section>
