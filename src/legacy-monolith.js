@@ -2631,6 +2631,11 @@ async function loginReal() {
             alert('Não encontramos uma conta com esse número de WhatsApp.');
             return;
         }
+        // "Manter conectado" (redesign 2027): desmarcado, a sessão expira ao
+        // fechar o navegador (SESSION); marcado (padrão), persiste entre
+        // sessões como sempre persistiu (LOCAL) — ver checkbox em #form-entrar.
+        const manterConectado = document.getElementById('login-manter-conectado')?.classList.contains('fx-on') ?? true;
+        await auth.setPersistence(manterConectado ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION);
         const cred = await auth.signInWithEmailAndPassword(email, senha);
         const snapshot = await db.ref('usuarios/' + cred.user.uid).once('value');
         const dadosUser = snapshot.val();
@@ -17068,45 +17073,56 @@ function aplicarTipoCadastroNaTela() {
     if (cardEntrega) cardEntrega.classList.toggle('active', ehEntregador);
 }
 
-// Substituiu irParaCadastro: antes o tipo (lojista/entregador) era escolhido
-// numa tela à parte (view-inicio) antes de chegar no login/cadastro; agora
-// os dois cartões ficam dentro da própria aba "Cadastre-se", então só
-// precisa marcar a seleção — não navegar pra lugar nenhum.
-//
-// Pedido do dono (2026-10-07): a escolha (cartões) e o formulário nunca
-// ficam visíveis juntos — é sempre um grupo de cada vez. Escolher um
-// cartão avança pro formulário; o link "Voltar" no topo do formulário
-// (ver mostrarEtapaEscolhaTipoCadastro) volta pra escolha.
+// Redesign 2027 (ver design/flech-redesign): o cadastro virou 3 telas
+// cheias de verdade (cadastro-tipo -> cadastro-dados -> cadastro-endereco),
+// trocadas por mostrarPassoAuth — não mais os dois painéis
+// esquerda/direita escondidos dentro do mesmo form. selecionarTipoCadastro
+// só marca o tipo escolhido; quem avança de tela é o botão "Continuar".
 function selecionarTipoCadastro(tipo) {
     tipoCadastroSelecionado = normalizarTipoCadastro(tipo);
     aplicarTipoCadastroNaTela();
-    const esquerda = document.querySelector('#form-cadastrar .auth-cadastro-left');
-    const direita = document.querySelector('#form-cadastrar .auth-cadastro-right');
-    if (esquerda) esquerda.classList.add('hidden');
-    if (direita) direita.classList.remove('hidden');
-    // Esconde as abas Entrar/Cadastre-se enquanto o formulário ocupa esse
-    // espaço (pedido do dono, 2026-10-07) — o link "Voltar" é o único jeito
-    // de navegar daqui em diante, até voltar pra etapa de escolha.
-    document.getElementById('auth-tabs')?.classList.add('hidden');
 }
 
-// Volta pra etapa de escolha do tipo de conta — usado tanto pelo link
-// "Voltar" dentro do formulário quanto toda vez que a aba Cadastre-se é
-// reaberta (começa sempre do zero, nunca lembra o formulário anterior).
-function mostrarEtapaEscolhaTipoCadastro() {
-    const esquerda = document.querySelector('#form-cadastrar .auth-cadastro-left');
-    const direita = document.querySelector('#form-cadastrar .auth-cadastro-right');
-    if (esquerda) esquerda.classList.remove('hidden');
-    if (direita) direita.classList.add('hidden');
-    document.getElementById('auth-tabs')?.classList.remove('hidden');
+// Troca qual "passo" da seção #view-auth fica visível (boas-vindas, login,
+// cadastro-tipo, cadastro-dados, cadastro-endereco). Todos os passos
+// continuam no mesmo DOM (só display:none), então os campos de cadastro
+// preenchidos num passo seguem existindo quando cadastrarReal() roda no
+// passo final — nada de estado duplicado.
+function mostrarPassoAuth(passo) {
+    document.querySelectorAll('#view-auth [data-auth-step]').forEach((el) => {
+        el.classList.toggle('hidden', el.getAttribute('data-auth-step') !== passo);
+    });
+    window.scrollTo(0, 0);
+    if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
-const _alternarAuthComTipoOriginal = alternarAuth;
+// Toggle genérico pros checkboxes visuais novos (.fx-check) — usado por
+// "Manter conectado" (login) e "Aceito os termos" (cadastro-endereco).
+// Estado real é só a classe fx-on no próprio elemento, sem variável à parte.
+function alternarFxCheck(el) {
+    if (!el) return;
+    el.classList.toggle('fx-on');
+}
+
+// Último passo do cadastro (endereço) ainda não salva o endereço de
+// verdade (ver nota na tela) — isso só garante que o aceite dos termos foi
+// marcado antes de criar a conta de verdade.
+function finalizarCadastroComTermos() {
+    const aceite = document.getElementById('cadastro-aceite-termos');
+    if (!aceite || !aceite.classList.contains('fx-on')) {
+        alert('Você precisa aceitar os Termos de uso e a Política de privacidade para continuar.');
+        return;
+    }
+    cadastrarReal();
+}
+
 alternarAuth = function alternarAuthComTipo(modo) {
-    _alternarAuthComTipoOriginal(modo);
-    aplicarTipoCadastroNaTela();
-    if (modo === 'cadastrar') mostrarEtapaEscolhaTipoCadastro();
-    else document.getElementById('auth-tabs')?.classList.remove('hidden');
+    if (modo === 'cadastrar') {
+        aplicarTipoCadastroNaTela();
+        mostrarPassoAuth('cadastro-tipo');
+    } else {
+        mostrarPassoAuth('login');
+    }
 };
 
 cadastrarReal = async function cadastrarRealComTipo() {
@@ -18371,6 +18387,7 @@ export {
   alternarAuth,
   alternarClienteAuthTab,
   alternarFormaCobrancaEntrega,
+  alternarFxCheck,
   alternarStatusUsuarioMaster,
   alternarSubAbaPublicidadeAdmin,
   animarAtivacaoItemMenu,
@@ -18523,6 +18540,7 @@ export {
   filtrarBannersAdminPorPublico,
   filtrarChamadosAdminPorStatus,
   filtrarDocumentosAdminPorStatus,
+  finalizarCadastroComTermos,
   finalizarSplash,
   finalizarSwipeEntSheet,
   finalizarSwipePaginaRota,
@@ -18623,8 +18641,8 @@ export {
   montarOptionsDropdownBusca,
   montarOptionsFiltroMarketplace,
   montarWaypointRota,
-  mostrarEtapaEscolhaTipoCadastro,
   mostrarInfoParadaTrackingLoja,
+  mostrarPassoAuth,
   mostrarTelaAdminDashboard,
   mostrarTelaAdminLogin,
   moverStopEntregadorOrdem,

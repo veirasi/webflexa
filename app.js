@@ -82,6 +82,7 @@
     alternarAuth: () => alternarAuth,
     alternarClienteAuthTab: () => alternarClienteAuthTab,
     alternarFormaCobrancaEntrega: () => alternarFormaCobrancaEntrega,
+    alternarFxCheck: () => alternarFxCheck,
     alternarStatusUsuarioMaster: () => alternarStatusUsuarioMaster,
     alternarSubAbaPublicidadeAdmin: () => alternarSubAbaPublicidadeAdmin,
     animarAtivacaoItemMenu: () => animarAtivacaoItemMenu,
@@ -234,6 +235,7 @@
     filtrarBannersAdminPorPublico: () => filtrarBannersAdminPorPublico,
     filtrarChamadosAdminPorStatus: () => filtrarChamadosAdminPorStatus,
     filtrarDocumentosAdminPorStatus: () => filtrarDocumentosAdminPorStatus,
+    finalizarCadastroComTermos: () => finalizarCadastroComTermos,
     finalizarSplash: () => finalizarSplash,
     finalizarSwipeEntSheet: () => finalizarSwipeEntSheet,
     finalizarSwipePaginaRota: () => finalizarSwipePaginaRota,
@@ -334,8 +336,8 @@
     montarOptionsDropdownBusca: () => montarOptionsDropdownBusca,
     montarOptionsFiltroMarketplace: () => montarOptionsFiltroMarketplace,
     montarWaypointRota: () => montarWaypointRota,
-    mostrarEtapaEscolhaTipoCadastro: () => mostrarEtapaEscolhaTipoCadastro,
     mostrarInfoParadaTrackingLoja: () => mostrarInfoParadaTrackingLoja,
+    mostrarPassoAuth: () => mostrarPassoAuth,
     mostrarTelaAdminDashboard: () => mostrarTelaAdminDashboard,
     mostrarTelaAdminLogin: () => mostrarTelaAdminLogin,
     moverStopEntregadorOrdem: () => moverStopEntregadorOrdem,
@@ -2797,6 +2799,8 @@ ${detalheTxt || (ultimoErroRota?.msg || "Sem detalhe de erro.")}`);
         alert("N\xE3o encontramos uma conta com esse n\xFAmero de WhatsApp.");
         return;
       }
+      const manterConectado = document.getElementById("login-manter-conectado")?.classList.contains("fx-on") ?? true;
+      await auth.setPersistence(manterConectado ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION);
       const cred = await auth.signInWithEmailAndPassword(email, senha);
       const snapshot = await db.ref("usuarios/" + cred.user.uid).once("value");
       const dadosUser = snapshot.val();
@@ -13935,25 +13939,33 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
   function selecionarTipoCadastro(tipo) {
     tipoCadastroSelecionado = normalizarTipoCadastro(tipo);
     aplicarTipoCadastroNaTela();
-    const esquerda = document.querySelector("#form-cadastrar .auth-cadastro-left");
-    const direita = document.querySelector("#form-cadastrar .auth-cadastro-right");
-    if (esquerda) esquerda.classList.add("hidden");
-    if (direita) direita.classList.remove("hidden");
-    document.getElementById("auth-tabs")?.classList.add("hidden");
   }
-  function mostrarEtapaEscolhaTipoCadastro() {
-    const esquerda = document.querySelector("#form-cadastrar .auth-cadastro-left");
-    const direita = document.querySelector("#form-cadastrar .auth-cadastro-right");
-    if (esquerda) esquerda.classList.remove("hidden");
-    if (direita) direita.classList.add("hidden");
-    document.getElementById("auth-tabs")?.classList.remove("hidden");
+  function mostrarPassoAuth(passo) {
+    document.querySelectorAll("#view-auth [data-auth-step]").forEach((el) => {
+      el.classList.toggle("hidden", el.getAttribute("data-auth-step") !== passo);
+    });
+    window.scrollTo(0, 0);
+    if (typeof lucide !== "undefined") lucide.createIcons();
   }
-  var _alternarAuthComTipoOriginal = alternarAuth;
+  function alternarFxCheck(el) {
+    if (!el) return;
+    el.classList.toggle("fx-on");
+  }
+  function finalizarCadastroComTermos() {
+    const aceite = document.getElementById("cadastro-aceite-termos");
+    if (!aceite || !aceite.classList.contains("fx-on")) {
+      alert("Voc\xEA precisa aceitar os Termos de uso e a Pol\xEDtica de privacidade para continuar.");
+      return;
+    }
+    cadastrarReal();
+  }
   alternarAuth = function alternarAuthComTipo(modo) {
-    _alternarAuthComTipoOriginal(modo);
-    aplicarTipoCadastroNaTela();
-    if (modo === "cadastrar") mostrarEtapaEscolhaTipoCadastro();
-    else document.getElementById("auth-tabs")?.classList.remove("hidden");
+    if (modo === "cadastrar") {
+      aplicarTipoCadastroNaTela();
+      mostrarPassoAuth("cadastro-tipo");
+    } else {
+      mostrarPassoAuth("login");
+    }
   };
   cadastrarReal = async function cadastrarRealComTipo() {
     const nome = (document.getElementById("input-nome")?.value || "").trim();
