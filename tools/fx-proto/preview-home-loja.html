@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prévia · Início do lojista (dados de exemplo)</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../styles.css"><link rel="stylesheet" href="../../fx-proto.css">
+</head><body><div class="container"><section class="view active" id="view-dash-loja"><div id="dash-loader-content"></div></section></div>
+<script src="../../fx-ui.js"></script>
+<script>
+/* Prévia para conferir o visual com dados de exemplo — não faz parte do app. */
+const gerarIniciais = t => String(t).split(/\s+/).map(p => p[0]).slice(0, 2).join('');
+const escaparHtmlMarketplace = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const mapearCategoriaEnvio = e => e.categoria;
+const normalizarStatusRotaFiltro = s => s;
+const normalizarStatusEnvioFiltro = s => s;
+const getPacotesDaRota = r => r.pacotes;
+</script>
+<script id="fn"></script>
+<script>
+fetch('../../src/legacy-monolith.js').then(r => r.text()).then(src => {
+  const a = src.indexOf('function fxHue('), b = src.indexOf('function renderizarDashboard(user)');
+  (0, eval)(src.slice(a, b));
+  const agora = Date.now(), d = 86400000;
+  const envios = [
+    { id: 'e1', codigo: '4821', destinatario: 'Marina Costa', endereco: 'R. Harmonia, 412 - Vila Madalena', valor: 12.4, categoria: 'EM_ROTA', criadoEm: agora - 3600e3 },
+    { id: 'e2', codigo: '4820', destinatario: 'Rafael Alves', endereco: 'Av. Rebouças, 3970 - Pinheiros', valor: 9.9, categoria: 'PACOTE_NOVO', pagamentoStatusRaw: 'PAGO', criadoEm: agora - 7200e3 },
+    { id: 'e3', codigo: '4819', destinatario: 'Júlia Lopes', endereco: 'R. Cardeal Arcoverde, 88', valor: 14, categoria: 'ENTREGUE', criadoEm: agora - 9000e3 },
+    { id: 'e4', codigo: '4810', destinatario: 'Bruno Teixeira', endereco: 'R. Aspicuelta, 301', valor: 11, categoria: 'ENTREGUE', criadoEm: agora - d },
+  ];
+  const rotas = [{ id: 'R2041', status: 'EM_ROTA', entregadorNome: 'Diego Santana', pacotes: [{ status: 'ENTREGUE' }, { status: 'ENTREGUE' }, { status: 'EM_ROTA' }, { status: 'EM_ROTA' }, { status: 'EM_ROTA' }], criadoEm: agora }];
+  document.getElementById('dash-loader-content').innerHTML = montarHomeLojaFxHtml({ nomeLoja: 'Ateliê Lume', saudacao: 'Boa tarde', saldo: 1248.9, envios, rotas, rotaAtual: rotas[0] });
+});
+</script>
+</body></html>

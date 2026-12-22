@@ -20,7 +20,7 @@
     // continua lendo `usuarios` inteira, e continua liberado porque quem
     // chama é master de verdade.
     "usuarios": {
-      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('tipo').val() === 'master'",
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
       "$uid": {
         // Cada um lê o próprio nó inteiro numa tacada só (login, perfil,
         // etc) — master também, via ".read" do nível acima (regras do
@@ -83,15 +83,15 @@
         // 2026-09-19, mesma política que 'saques' logo abaixo). Cloud
         // Functions usam o Admin SDK e ignoram estas regras de qualquer forma.
         "financeiro": {
-          ".read": "$uid === auth.uid || root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' || root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin'",
-          ".write": "$uid === auth.uid || root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' || root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin'"
+          ".read": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+          ".write": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
         },
 
         // Dados pessoais dos clientes finais do lojista (nome, telefone,
         // endereço) — nunca devem ser legíveis por outro usuário além do
         // próprio lojista ou um master.
         "clientes": {
-          ".read": "$uid === auth.uid || root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' || root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin'",
+          ".read": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
           ".write": "$uid === auth.uid",
 
           // BUG CORRIGIDO 2026-09-18: `historico[]` guarda o ENVIO no modelo
@@ -150,8 +150,8 @@
         // e ATUALIZAR (marcar como pago) o saque de OUTRO usuário — por isso a
         // escrita não é só do dono aqui, ao contrário do resto do node.
         "saques": {
-          ".read": "$uid === auth.uid || root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' || root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin'",
-          ".write": "$uid === auth.uid || root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' || root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin'"
+          ".read": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+          ".write": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
         },
 
         // Taxa de espera/subida (2026-09-25, ver criarDividaLojistaEntregador):
@@ -173,8 +173,8 @@
         // também precisa ler e ATUALIZAR (responder/fechar) o chamado de
         // OUTRO usuário — mesmo padrão de "saques" acima.
         "chamados": {
-          ".read": "$uid === auth.uid || root.child('usuarios').child(auth.uid).child('tipo').val() === 'master'",
-          ".write": "$uid === auth.uid || root.child('usuarios').child(auth.uid).child('tipo').val() === 'master'"
+          ".read": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+          ".write": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
         },
 
         // Documentos de verificação do entregador — comprovante de
@@ -186,15 +186,15 @@
         // /aceitar-rota-marketplace no backend, que bloqueia aceitar rota
         // enquanto os 3 tipos não estiverem 'aprovado'.
         "documentos": {
-          ".read": "$uid === auth.uid || root.child('usuarios').child(auth.uid).child('tipo').val() === 'master'",
+          ".read": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
           "$tipoDoc": {
-            "url": { ".write": "$uid === auth.uid || root.child('usuarios').child(auth.uid).child('tipo').val() === 'master'" },
-            "nomeArquivo": { ".write": "$uid === auth.uid || root.child('usuarios').child(auth.uid).child('tipo').val() === 'master'" },
-            "enviadoEm": { ".write": "$uid === auth.uid || root.child('usuarios').child(auth.uid).child('tipo').val() === 'master'" },
+            "url": { ".write": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))" },
+            "nomeArquivo": { ".write": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))" },
+            "enviadoEm": { ".write": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))" },
             "status": {
-              ".write": "root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' || ($uid === auth.uid && newData.val() === 'pendente')"
+              ".write": "(root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || ($uid === auth.uid && newData.val() === 'pendente')"
             },
-            "motivoRejeicao": { ".write": "root.child('usuarios').child(auth.uid).child('tipo').val() === 'master'" }
+            "motivoRejeicao": { ".write": "(root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))" }
           }
         }
       }
@@ -334,11 +334,56 @@
       }
     },
 
+    // ===== [CÓDIGO DO AUTENTICADOR DO ADMINISTRADOR] (2026-12-19) =====
+    // Quando adminMfa/{uid}/ativo é true, todas as permissões de master destas
+    // regras exigem a marca "mfa" no token, que só o servidor dá (codigoAdmin).
+    // A chave fica em adminMfaSegredo, sem regra de propósito: ninguém lê pelo app.
+    "adminMfa": {
+      "$uid": { ".read": "auth != null && $uid === auth.uid" }
+    },
+    "adminAcessos": {
+      "$uid": { ".read": "auth != null && $uid === auth.uid && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))" }
+    },
+
     // Banners de publicidade da tela de rastreio público — gerenciados pelo
     // master no painel admin, lidos sem login (mesma tela pública acima).
     "banners": {
       ".read": true,
-      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('tipo').val() === 'master'"
+      ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
+    },
+
+    // ===== [MOEDAS FLECH E QUIZ DOS ANÚNCIOS] (2026-12-19) =====
+    // Respostas certas e orçamento do quiz: só o master. O cliente nunca lê.
+    "bannersQuiz": {
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+      ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
+    },
+    // Saldo e extrato: cada um lê o seu, o master lê todos e ninguém grava pelo
+    // app — só o servidor (responderQuizAnuncio), que não passa por estas regras.
+    "moedas": {
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+      "$uid": {
+        ".read": "auth != null && $uid === auth.uid"
+      }
+    },
+    // Preço livre (2026-12-22): lojas que praticam o próprio preço (ver
+    // [PREÇO LIVRE] no frontend). Só o master liga/desliga; a própria loja
+    // só lê a sua marca.
+    "lojasPrecoLivre": {
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+      ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".validate": "newData.val() === true"
+      }
+    },
+    "moedasConfig": {
+      ".read": "auth != null",
+      ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
+    },
+    "recompensas": {
+      ".read": "auth != null",
+      ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
     },
 
     // ===== [IDENTIDADE GLOBAL DO CLIENTE FINAL] (2026-09-21) =====

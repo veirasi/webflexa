@@ -1,0 +1,8 @@
+<div class="scrim" onclick="fecharSeletorCliente()"></div>
+  <div class="sheet" onclick="event.stopPropagation()" style="max-height:88%">
+    <div class="sheet-h"><h2 class="h-md">Novo pedido</h2><button type="button" class="ab-btn" onclick="fecharSeletorCliente()" aria-label="Fechar"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <label class="search" style="box-shadow:none"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="text" id="buscar-cliente" placeholder="Buscar cliente por nome ou WhatsApp" oninput="renderClientesSelector(this.value)" style="flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:15px;color:var(--ink)"></label>
+    <div class="sec"><h2>Seus clientes</h2><span class="tiny muted">deslize para editar</span></div>
+    <div class="list" id="clientes-sheet-list"></div>
+    <button type="button" class="btn btn-primary mt16" onclick="abrirNovoClientePeloSeletor()"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Novo cliente</button>
+  </div>

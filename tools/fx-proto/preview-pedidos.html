@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prévia · Pedidos (dados de exemplo)</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../styles.css"><link rel="stylesheet" href="../../fx-proto.css">
+</head><body><div class="container"><section class="view active" id="view-novo-envio"><div class="fxs fx-page" id="pg"><div id="envios-list"></div></div></section></div>
+<script src="../../fx-ui.js"></script>
+<script>
+/* Prévia para conferir o visual com dados de exemplo — não faz parte do app. */
+const gerarIniciais = t => String(t).split(/\s+/).map(p => p[0]).slice(0, 2).join('');
+const escaparHtmlMarketplace = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const mapearCategoriaEnvio = e => e.categoria;
+const normalizarFiltroChipEnvio = k => ({ CONCLUIDO: 'ENTREGUE', PAGAMENTO_PENDENTE: 'PAGAMENTO_PENDENTE' })[k] || k;
+Promise.all([fetch('../../src/legacy-monolith.js').then(r => r.text()), fetch('out/app-pedidos-topo.html').then(r => r.text())]).then(([src, topo]) => {
+  const pedaco = (de, ate) => src.slice(src.indexOf(de), src.indexOf(ate, src.indexOf(de)));
+  (0, eval)(pedaco('function fxHue(', 'function renderizarDashboard(user)') + pedaco('function fxDiaRotulo(', 'function renderEnviosHome()'));
+  document.getElementById('pg').insertAdjacentHTML('afterbegin', topo);
+  const agora = Date.now(), d = 86400000;
+  const envios = [
+    ['Marina Costa', '4821', 'R. Harmonia, 412 - Vila Madalena', 12.4, 'EM_ROTA', 1], ['Rafael Alves', '4820', 'Av. Rebouças, 3970 - Pinheiros', 9.9, 'PACOTE_NOVO', 2],
+    ['Júlia Lopes', '4819', 'R. Cardeal Arcoverde, 88', 14, 'ENTREGUE', 3], ['Bruno Teixeira', '4818', 'R. Aspicuelta, 301', 11, 'PACOTE_NOVO', 4],
+    ['Pedro Gomes', '4816', 'R. Teodoro Sampaio, 2100', 9, 'CANCELADO', 26], ['Luana Freitas', '4815', 'R. Girassol, 55', 13.5, 'ENTREGUE', 28],
+  ].map(([n, c, e, v, cat, h], i) => ({ id: 'e' + i, destinatario: n, codigo: c, endereco: e, valor: v, categoria: cat, criadoEm: agora - h * 3600e3 }));
+  document.getElementById('envios-list').innerHTML = montarListaPedidosFxHtml(envios, envios);
+});
+</script>
+</body></html>
