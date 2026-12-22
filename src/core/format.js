@@ -176,16 +176,7 @@ export function formatarEnderecoClienteParaRota(cliente, fallbackEndereco = '') 
 export function parseMoedaParaNumero(valor) {
     if (valor === null || valor === undefined) return 0;
     if (typeof valor === 'number') return valor;
-    // CORRIGIDO 2026-12-22: antes apagava TODO ponto, então "80.50" (o que um
-    // <input type=number> devolve) virava 8050 e "1.5" virava 15. Agora: com
-    // vírgula é formato BR (ponto = milhar); sem vírgula, ponto só é milhar
-    // quando tem grupos de 3 dígitos ("1.234", "12.345.678"); senão é decimal.
-    let limpo = valor.toString().replace('R$', '').replace(/\s/g, '').trim();
-    if (limpo.includes(',')) {
-        limpo = limpo.replace(/\./g, '').replace(',', '.');
-    } else if (/^-?\d{1,3}(\.\d{3})+$/.test(limpo)) {
-        limpo = limpo.replace(/\./g, '');
-    }
+    const limpo = valor.toString().replace('R$', '').trim().replace(/\./g, '').replace(',', '.');
     const numero = Number(limpo);
     return Number.isFinite(numero) ? numero : 0;
 }

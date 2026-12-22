@@ -479,119 +479,10 @@ exports.marketplacePublicoPacotesRaiz = onValueWritten({ ref: '/pacotes/{uid}', 
 // — ver database.rules.json), a única fonte confiável.
 async function requesterEhMasterOuAdmin(requester) {
   if (!requester) return false;
-  // Autenticador ativado: só vale a sessão que passou pelo código (ver codigoAdmin).
-  if (requester.mfa !== true && (await db.ref(`adminMfa/${requester.uid}/ativo`).once('value')).val() === true) return false;
   if (requester.admin === true || requester.role === 'admin') return true;
   const snap = await db.ref(`usuarios/${requester.uid}/tipo`).once('value');
   const tipo = snap.val();
   return tipo === 'master' || tipo === 'admin';
-}
-
-// ===================== [CÓDIGO DO AUTENTICADOR DO ADMINISTRADOR] (2026-12-19) =====================
-// Segunda etapa do login do console (TOTP, o padrão do Google Authenticator).
-// - adminMfaSegredo/{uid}: a chave. Sem regra no banco, então só o servidor lê e grava.
-// - adminMfa/{uid}/ativo: se a pessoa ativou. Com isso ligado, as regras do banco e as rotas de
-//   administrador só aceitam sessões com a marca "mfa", que só este servidor dá (customToken).
-//   Só a senha, portanto, não basta nem indo direto no banco.
-// - adminAcessos/{uid}: registro de acesso com IP e horário.
-// Perdeu o celular? Apague adminMfa/{uid} e adminMfaSegredo/{uid} no console do Firebase.
-const MFA_PASSO_SEG = 30;
-const MFA_MAX_ERROS = 5;
-const MFA_BLOQUEIO_MS = 15 * 60 * 1000;
-const MFA_BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-
-function mfaNovaChave() {
-  // 32 sorteios de 5 bits = 160 bits, já em base32.
-  return Array.from(crypto.randomBytes(32), (b) => MFA_BASE32[b & 31]).join('');
-}
-
-function mfaCodigo(chave, passo) {
-  let bits = '';
-  for (const c of chave) bits += MFA_BASE32.indexOf(c).toString(2).padStart(5, '0');
-  const bytes = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-  const contador = Buffer.alloc(8);
-  contador.writeBigUInt64BE(BigInt(passo));
-  const h = crypto.createHmac('sha1', bytes).update(contador).digest();
-  const o = h[19] & 15;
-  return String((h.readUInt32BE(o) & 0x7fffffff) % 1000000).padStart(6, '0');
-}
-
-// Confere na transação: conta os erros, bloqueia depois de 5 e não aceita o mesmo código duas vezes.
-async function mfaConferir(uid, campo, codigo) {
-  let saida = 'sem_chave';
-  await db.ref(`adminMfaSegredo/${uid}`).transaction((atual) => {
-    saida = 'sem_chave';
-    if (!atual) return atual;
-    const agora = Date.now();
-    if (Number(atual.bloqueadoAte || 0) > agora) { saida = 'bloqueado'; return undefined; }
-    const chave = atual[campo];
-    if (!chave) return undefined;
-    const passoAgora = Math.floor(agora / 1000 / MFA_PASSO_SEG);
-    const passo = [passoAgora, passoAgora - 1, passoAgora + 1].find((p) => p > Number(atual.ultimoPasso || 0)
-      && crypto.timingSafeEqual(Buffer.from(mfaCodigo(chave, p)), Buffer.from(codigo)));
-    if (!passo) {
-      const erros = Number(atual.erros || 0) + 1;
-      saida = erros >= MFA_MAX_ERROS ? 'bloqueado' : 'codigo_errado';
-      return { ...atual, erros: erros >= MFA_MAX_ERROS ? 0 : erros, bloqueadoAte: erros >= MFA_MAX_ERROS ? agora + MFA_BLOQUEIO_MS : 0 };
-    }
-    saida = 'ok';
-    return { ...atual, erros: 0, bloqueadoAte: 0, ultimoPasso: passo };
-  });
-  return saida;
-}
-
-async function mfaRegistrarAcesso(req, uid, tipo) {
-  // O último endereço da lista é o que o Google Cloud viu; os anteriores podem ser inventados.
-  const ip = String(req.get('X-Forwarded-For') || req.ip || '').split(',').pop().trim().slice(0, 60);
-  await db.ref(`adminAcessos/${uid}`).push().set({ em: Date.now(), ip, tipo, aparelho: String(req.get('User-Agent') || '').slice(0, 200) });
-}
-
-async function codigoAdmin(req, res, requester) {
-  const uid = requester.uid;
-  const { acao } = req.body || {};
-  const tipo = (await db.ref(`usuarios/${uid}/tipo`).once('value')).val();
-  if (tipo !== 'master') return res.status(403).json({ error: 'Só administradores', motivo: 'so_admin' });
-  const ativo = (await db.ref(`adminMfa/${uid}/ativo`).once('value')).val() === true;
-  const confirmado = requester.mfa === true;
-
-  if (acao === 'acesso') {
-    if (ativo && !confirmado) return res.status(403).json({ error: 'Falta o código', motivo: 'precisa_codigo' });
-    await mfaRegistrarAcesso(req, uid, 'senha');
-    return res.status(200).json({ ok: true });
-  }
-  if (acao === 'iniciar') {
-    if (ativo) return res.status(409).json({ error: 'O autenticador já está ativado', motivo: 'ja_ativo' });
-    const chave = mfaNovaChave();
-    await db.ref(`adminMfaSegredo/${uid}/pendente`).set(chave);
-    const conta = encodeURIComponent(`Flech:${requester.email || 'administrador'}`);
-    return res.status(200).json({ chave, endereco: `otpauth://totp/${conta}?secret=${chave}&issuer=Flech` });
-  }
-
-  const codigo = String(req.body?.codigo || '').replace(/\D/g, '');
-  if (!['ativar', 'verificar', 'desativar'].includes(acao) || codigo.length !== 6) {
-    return res.status(400).json({ error: 'Código inválido', motivo: 'codigo_errado' });
-  }
-  if (acao === 'ativar' && ativo) return res.status(409).json({ error: 'O autenticador já está ativado', motivo: 'ja_ativo' });
-  if (acao !== 'ativar' && !ativo) return res.status(409).json({ error: 'O autenticador não está ativado', motivo: 'nao_ativo' });
-
-  const resultado = await mfaConferir(uid, acao === 'ativar' ? 'pendente' : 'chave', codigo);
-  if (resultado !== 'ok') return res.status(resultado === 'bloqueado' ? 429 : 400).json({ error: 'Código não aceito', motivo: resultado });
-
-  if (acao === 'desativar') {
-    await db.ref(`adminMfa/${uid}`).remove();
-    await db.ref(`adminMfaSegredo/${uid}`).remove();
-    return res.status(200).json({ ok: true });
-  }
-  // O token vem antes de ligar a exigência: se ele falhar, ninguém fica trancado para fora.
-  const customToken = await admin.auth().createCustomToken(uid, { mfa: true });
-  if (acao === 'ativar') {
-    const chave = (await db.ref(`adminMfaSegredo/${uid}/pendente`).once('value')).val();
-    await db.ref(`adminMfaSegredo/${uid}`).update({ chave, pendente: null });
-    await db.ref(`adminMfa/${uid}`).set({ ativo: true, desde: Date.now() });
-  } else {
-    await mfaRegistrarAcesso(req, uid, 'senha e código').catch((e) => logger.warn('admin_acesso_error', e));
-  }
-  return res.status(200).json({ ok: true, customToken });
 }
 
 // ===================== [LOGIN AUTOMÁTICO DO CLIENTE VIA LINK] (plano
@@ -1289,8 +1180,6 @@ async function liberarRotasAtrasadasServer() {
           aceitoEm: null,
           entregadorNome: null,
           entregadorFoto: null,
-          entregadorVeiculoModelo: null,
-          entregadorVeiculoPlaca: null,
           codigoConfirmacaoColeta: null,
           atualizadoEm: agora
         };
@@ -1496,93 +1385,6 @@ async function consultarPagamentoPixMp(token, paymentId) {
   return data;
 }
 
-// ===== [MOEDAS FLECH — QUIZ DO ANÚNCIO] (2026-12-19) =====
-// O cliente responde o quiz de um anúncio PubFlech e ganha moedas se acertar tudo.
-// A resposta certa fica em bannersQuiz/{id} (só o master lê) e nunca vai para o app; o crédito
-// só acontece aqui, porque moedas/{uid} não aceita gravação do cliente (ver database.rules.json).
-// Regras: só conta de cliente, uma recompensa por anúncio, 2 tentativas, limite de moedas por
-// dia e quantidade de recompensas comprada para o anúncio.
-const QUIZ_MAX_TENTATIVAS = 2;
-const MOEDAS_LIMITE_DIARIO_PADRAO = 100;
-async function responderQuizAnuncio(req, res, requester) {
-  const { anuncioId, respostas } = req.body || {};
-  if (typeof anuncioId !== 'string' || !/^[\w-]{5,60}$/.test(anuncioId) || !Array.isArray(respostas) || !respostas.length || respostas.length > 3) {
-    return res.status(400).json({ error: 'Missing/invalid fields', required: ['anuncioId', 'respostas'] });
-  }
-  const uid = requester.uid;
-  const ler = async (caminho) => (await db.ref(caminho).once('value')).val();
-  const [anuncio, quiz, tipo, limiteCfg] = await Promise.all([
-    ler(`banners/${anuncioId}`), ler(`bannersQuiz/${anuncioId}`), ler(`usuarios/${uid}/tipo`), ler('moedasConfig/limiteDiario')
-  ]);
-  if (tipo !== 'cliente') {
-    return res.status(403).json({ error: 'Só clientes ganham moedas', motivo: 'so_cliente' });
-  }
-  const agora = Date.now();
-  const noAr = anuncio && anuncio.ativo === true && anuncio.publico === 'pubflex' &&
-    (!anuncio.inicio || agora >= Number(anuncio.inicio)) && (!anuncio.fim || agora <= Number(anuncio.fim));
-  const gabarito = Object.values(quiz?.gabarito || {}).map(Number);
-  const moedas = Math.floor(Number(quiz?.moedas || 0));
-  const limite = Math.floor(Number(quiz?.limite || 0));
-  if (!noAr || !gabarito.length || !(moedas > 0) || !(limite > 0)) {
-    return res.status(409).json({ error: 'Quiz indisponível', motivo: 'indisponivel' });
-  }
-  if (respostas.length !== gabarito.length) {
-    return res.status(400).json({ error: 'Responda todas as perguntas', motivo: 'incompleto' });
-  }
-  const acertou = gabarito.every((certa, i) => Number.isInteger(respostas[i]) && respostas[i] === certa);
-  const limiteDiario = Number(limiteCfg) > 0 ? Number(limiteCfg) : MOEDAS_LIMITE_DIARIO_PADRAO;
-  const hoje = new Date(agora).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-
-  // Reserva a recompensa antes de creditar, para nunca pagar além do comprado.
-  const refPagos = db.ref(`bannersQuiz/${anuncioId}/pagos`);
-  let reservou = false;
-  let ultima = false;
-  if (acertou) {
-    const reserva = await refPagos.transaction((atual) => (Number(atual || 0) >= limite ? undefined : Number(atual || 0) + 1));
-    if (!reserva.committed) {
-      await db.ref(`banners/${anuncioId}/quiz/esgotado`).set(true);
-      return res.status(409).json({ error: 'As moedas deste anúncio acabaram', motivo: 'esgotado' });
-    }
-    reservou = true;
-    ultima = Number(reserva.snapshot.val()) >= limite;
-  }
-
-  // Tentativas, limite do dia, saldo e extrato numa transação só (duas respostas ao mesmo tempo não pagam duas vezes).
-  const chaveExtrato = db.ref(`moedas/${uid}/extrato`).push().key;
-  let motivo = '';
-  let creditou = false;
-  try {
-    const t = await db.ref(`moedas/${uid}`).transaction((atual) => {
-      motivo = '';
-      const c = atual || {};
-      const q = c.quiz?.[anuncioId] || {};
-      const tentativas = Number(q.tentativas || 0);
-      const ganhoHoje = c.dia?.data === hoje ? Number(c.dia.total || 0) : 0;
-      if (q.ganhou) motivo = 'ja_ganhou';
-      else if (tentativas >= QUIZ_MAX_TENTATIVAS) motivo = 'sem_tentativas';
-      else if (acertou && ganhoHoje + moedas > limiteDiario) motivo = 'limite_diario';
-      if (motivo) return undefined;
-      c.quiz = { ...(c.quiz || {}), [anuncioId]: { tentativas: tentativas + 1, ganhou: acertou, em: agora } };
-      if (acertou) {
-        c.saldo = Number(c.saldo || 0) + moedas;
-        c.dia = { data: hoje, total: ganhoHoje + moedas };
-        c.extrato = { ...(c.extrato || {}), [chaveExtrato]: { tipo: 'quiz', valor: moedas, titulo: String(anuncio.titulo || anuncio.loja || 'Anúncio').slice(0, 60), anuncioId, em: agora } };
-      }
-      return c;
-    });
-    creditou = t.committed && acertou;
-    if (!t.committed) {
-      return res.status(409).json({ error: 'Quiz já encerrado para você', motivo: motivo || 'indisponivel' });
-    }
-    if (ultima) await db.ref(`banners/${anuncioId}/quiz/esgotado`).set(true);
-    const conta = t.snapshot.val() || {};
-    const usadas = Number(conta.quiz?.[anuncioId]?.tentativas || 0);
-    return res.status(200).json({ acertou, ganhou: acertou ? moedas : 0, saldo: Number(conta.saldo || 0), tentativasRestantes: acertou ? 0 : Math.max(0, QUIZ_MAX_TENTATIVAS - usadas) });
-  } finally {
-    if (reservou && !creditou) await refPagos.transaction((atual) => Math.max(0, Number(atual || 0) - 1));
-  }
-}
-
 // Endpoints: POST /create-pix, POST /check-pix
 // O access token do Mercado Pago nunca sai do servidor. O valor cobrado é
 // sempre recalculado aqui a partir dos envios persistidos (nunca confia em
@@ -1598,7 +1400,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
   }
 
   const path = (req.path || '/').replace(/\/+$/, '') || '/';
-  const rotasValidas = ['/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin'];
+  const rotasValidas = ['/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente'];
   if (!rotasValidas.includes(path)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -1656,12 +1458,6 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
 
     if (path === '/gerar-login-cliente') {
       return await gerarLoginCliente(req, res, requester);
-    }
-    if (path === '/codigo-admin') {
-      return await codigoAdmin(req, res, requester);
-    }
-    if (path === '/responder-quiz-anuncio') {
-      return await responderQuizAnuncio(req, res, requester);
     }
 
     const token = MP_ACCESS_TOKEN.value();
@@ -2474,22 +2270,14 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         }
       }
 
-      const [nomeSnap, fotoSnap, lojistaNomeSnap, lojistaLojaSnap, lojistaFotoSnap, lojistaLogoSnap, veicModeloSnap, veicPlacaSnap] = await Promise.all([
+      const [nomeSnap, fotoSnap, lojistaNomeSnap, lojistaLojaSnap, lojistaFotoSnap, lojistaLogoSnap] = await Promise.all([
         db.ref(`usuarios/${uidEntregador}/nome`).once('value'),
         db.ref(`usuarios/${uidEntregador}/foto`).once('value'),
         db.ref(`usuarios/${lojistaUid}/nome`).once('value'),
         db.ref(`usuarios/${lojistaUid}/loja`).once('value'),
         db.ref(`usuarios/${lojistaUid}/foto`).once('value'),
-        db.ref(`usuarios/${lojistaUid}/logo`).once('value'),
-        // Redesign Flech (2026-12-13, pedido do dono): modelo e placa do veículo
-        // vão junto na rota pro lojista ver na "Rota ao vivo" ("CG 160 · placa").
-        // Gravado na rota (e não liberado nas regras do banco) pra só o lojista
-        // DAQUELA rota ver a placa — e fica o veículo que fez aquela entrega.
-        db.ref(`usuarios/${uidEntregador}/veiculoModelo`).once('value'),
-        db.ref(`usuarios/${uidEntregador}/veiculoPlaca`).once('value')
+        db.ref(`usuarios/${lojistaUid}/logo`).once('value')
       ]);
-      const entregadorVeiculoModelo = String(veicModeloSnap.val() || '').trim().slice(0, 60);
-      const entregadorVeiculoPlaca = String(veicPlacaSnap.val() || '').trim().toUpperCase().slice(0, 12);
       const entregadorNome = String(nomeSnap.val() || 'Entregador');
       const entregadorFoto = String(fotoSnap.val() || '');
       // BUG CORRIGIDO 2026-09-29: mesma causa-raiz do fix de origem/destino
@@ -2506,8 +2294,6 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         entregadorId: uidEntregador,
         entregadorNome,
         entregadorFoto,
-        entregadorVeiculoModelo,
-        entregadorVeiculoPlaca,
         aceitoPor: uidEntregador,
         aceitoEm: agora,
         status: 'EM_ROTA',

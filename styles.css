@@ -8135,15 +8135,7 @@ body.cliente-app-mode .cliente-profile-footer .btn-logout { padding: 13px 16px; 
 .fx-sec { display: flex; align-items: baseline; justify-content: space-between; margin: 26px 2px 12px; }
 .fx-sec h2 { font-size: 16px; font-weight: 650; margin: 0; letter-spacing: -.01em; color: var(--ink); }
 .fx-sec a, .fx-link { font-size: 13.5px; color: var(--brand); font-weight: 600; cursor: pointer; text-decoration: none; background: none; border: 0; padding: 0; font-family: var(--font); }
-/* font-size:inherit é necessário aqui porque o app já tem uma regra global
-   antiga "span, label { font-size: var(--font-label) }" (11px) — sem isso
-   todo <span class="fx-muted"> ou <label class="fx-muted"> sem OUTRA classe
-   que também defina font-size (ex: .fx-tiny) encolhe pra 11px sozinho,
-   mesmo dentro de um título grande. Mesmo motivo por trás de qualquer
-   <span style="color:..."> solto em telas novas: sempre somar
-   font-size:inherit no inline style, ou usar uma classe fx- que já declare
-   font-size (.fx-tiny, .fx-fld-l, .fx-link etc. já são seguras). */
-.fx-muted { color: var(--muted); font-size: inherit; }
+.fx-muted { color: var(--muted); }
 .fx-tiny { font-size: 12px; }
 .fx-center { text-align: center; }
 

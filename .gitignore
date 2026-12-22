@@ -2,7 +2,3 @@ node_modules/
 backup/
 teste/
 backend/firebase-debug.log
-
-# Documentos internos (checklists, relatórios de teste com falhas de segurança):
-# o repositório é PÚBLICO e o GitHub Pages publica tudo que estiver nele.
-docs/
