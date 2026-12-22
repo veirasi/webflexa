@@ -2912,6 +2912,7 @@ function renderizarDashboard(user) {
 
     const tipoUser = obterTipoUsuarioAtual();
     const saldoUser = Number(user?.financeiro?.saldo || 0);
+    const headerHtml = renderHeaderGlobal(tipoUser, saldoUser);
 
     const localColeta = obterCidadeUfUsuarioLogado() || 'Defina o endereco';
 
@@ -2968,11 +2969,12 @@ function renderizarDashboard(user) {
                 ? 'Concluida'
                 : statusRotaVisual.label;
 
-    const tomStatusRecente = (statusTxt) => {
+    const statusRecenteClass = (statusTxt) => {
         const s = normalizarStatusRotaFiltro(statusTxt);
-        if (s === 'CONCLUIDO') return 'ok';
-        if (s === 'CANCELADO') return 'danger';
-        return 'brand';
+        if (s === 'CONCLUIDO') return 'home-recent-status-entregue';
+        if (s === 'EM_ROTA') return 'home-recent-status-processo';
+        if (s === 'CANCELADO') return 'home-recent-status-cancelado';
+        return 'home-recent-status-processo';
     };
     const listaRotasRecentes = rotasRecentes.length
         ? rotasRecentes.map((rota) => {
@@ -2980,16 +2982,18 @@ function renderizarDashboard(user) {
             const statusVisual = getStatusVisualRota(statusNorm);
             const pacotes = getPacotesDaRota(rota);
             const qtdPacotes = pacotes.length;
-            const tom = tomStatusRecente(statusNorm);
             return `
-                <button type="button" class="fx-row" onclick="abrirModalDetalheRota('${String(rota.id).replace(/'/g, "\\'")}')">
-                    <span class="fx-tile fx-tile-${tom}"><i data-lucide="map" size="18"></i></span>
-                    <span class="fx-row-m"><b>Rota #${rota.id || '--'}</b><small>${qtdPacotes} pacote(s)</small></span>
-                    <span class="fx-bd fx-bd-${tom}">${statusVisual.label}</span>
+                <button type="button" class="home-recent-item" onclick="abrirModalDetalheRota('${String(rota.id).replace(/'/g, "\\'")}')">
+                    <span class="home-recent-avatar"><i data-lucide="map"></i></span>
+                    <span class="home-recent-main">
+                        <strong>Rota #${rota.id || '--'}</strong>
+                        <small>${qtdPacotes} pacote(s)</small>
+                    </span>
+                    <span class="home-recent-status ${statusRecenteClass(statusNorm)}">${statusVisual.label}</span>
                 </button>
             `;
         }).join('')
-        : '<div class="fx-muted fx-tiny fx-center" style="padding:16px 0;">Nenhuma rota recente para exibir.</div>';
+        : '<div class="home-empty-inline">Nenhuma rota recente para exibir.</div>';
 
     const cardEmRota = rotaAtual
         ? `
@@ -3029,8 +3033,13 @@ function renderizarDashboard(user) {
     // (Buscando/Em rota) — sem rota ativa, a seção inteira fica invisível, não só o card.
     const secaoEmRotaHtml = rotaAtual
         ? `
-            <div class="fx-sec"><h2>Em rota</h2><a onclick="navegar('view-rotas')">Ver todas</a></div>
-            ${cardEmRota}
+            <section class="home-section">
+                <div class="home-section-head">
+                    <h3>Em Rota</h3>
+                    <button type="button" onclick="navegar('view-rotas')">Ver todas</button>
+                </div>
+                ${cardEmRota}
+            </section>
         `
         : '';
 
@@ -3043,41 +3052,24 @@ function renderizarDashboard(user) {
         if (typeof lucide !== 'undefined') lucide.createIcons();
         iniciarTimerFlashEntregador();
     } else {
-        const nomeLoja = (user?.loja || user?.nome || 'Loja').toString().trim() || 'Loja';
-        const horaAtual = new Date().getHours();
-        const saudacaoHome = horaAtual < 12 ? 'Bom dia' : horaAtual < 18 ? 'Boa tarde' : 'Boa noite';
-
-        // "Hoje" só conta o que dá pra provar com dado real (criadoEm) — sem
-        // inventar médias/tendências que o app não rastreia (ver memória
-        // "fabricated number... judged worse than omitting" do painel admin).
-        const envioCriadoHoje = (envio) => new Date(Number(envio?.criadoEm || 0)).toDateString() === new Date().toDateString();
-        const pedidosHojeCount = envios.filter(envioCriadoHoje).length;
-        const entreguesHojeCount = envios.filter((e) => envioCriadoHoje(e) && normalizarStatusEnvioFiltro(e.statusRaw || '') === 'ENTREGUE').length;
-        const rotasEmAndamentoCount = rotas.filter((r) => {
-            const st = normalizarStatusRotaFiltro(r?.status || r?.pagamentoStatus || 'CRIADA');
-            return st === 'EM_ROTA' || st === 'BUSCANDO';
-        }).length;
-
         container.innerHTML = `
+        ${headerHtml}
         <div class="home-screen">
-            <div class="fx-screen-top">
-                <div class="fx-greeting">
-                    <span class="fx-av">${gerarIniciais(nomeLoja)}</span>
-                    <div><small>${saudacaoHome},</small><strong>${escaparHtmlMarketplace(nomeLoja)}</strong></div>
+            <div class="home-location-strip">
+                <span class="home-truck-icon"><i data-lucide="truck"></i></span>
+                <div class="home-address-text">
+                    <small>Local de coleta</small>
+                    <strong>${localColeta}</strong>
                 </div>
-                <button type="button" class="fx-ab-btn gh-bell" onclick="abrirPainelNotificacoes()">
-                    <i data-lucide="bell" size="20"></i>
-                    <span class="dot"></span>
-                </button>
             </div>
 
             <div class="home-search-row">
-                <div class="fx-search">
-                    <i data-lucide="search" size="18"></i>
-                    <input type="text" id="home-busca-input" placeholder="Buscar cliente ou pedido" autocomplete="off" oninput="buscarClienteOuPedidoHome(this.value)">
+                <div class="home-search-pill">
+                    <i data-lucide="search"></i>
+                    <input type="text" id="home-busca-input" class="home-search-input" placeholder="Buscar cliente ou pedido" autocomplete="off" oninput="buscarClienteOuPedidoHome(this.value)">
                 </div>
-                <button type="button" class="fx-ab-btn" onclick="abrirModalRastrearRotas()">
-                    <i data-lucide="scan-line" size="18"></i>
+                <button type="button" class="home-search-action" onclick="abrirModalRastrearRotas()">
+                    <i data-lucide="scan-line"></i>
                 </button>
             </div>
 
@@ -3088,30 +3080,26 @@ function renderizarDashboard(user) {
 
                 <div id="banner-lojista-home" class="rastreio-pub-banners hidden"></div>
 
-                <div class="fx-hero fx-mt16">
-                    <small>Saldo disponível</small>
-                    <div class="fx-big">${precoParaMoeda(saldoUser)}</div>
-                    <div class="fx-mt16"><button type="button" class="fx-btn fx-btn-sm" style="background:#ffffff1a;color:#fff;border:1px solid #ffffff2e;" onclick="abrirPagamento()"><i data-lucide="receipt" size="16"></i>Ver extrato</button></div>
-                </div>
-
-                <div class="fx-g4 fx-mt20">
-                    <button type="button" class="fx-qa" onclick="abrirSeletorCliente()"><span><i data-lucide="plus" size="24"></i></span>Novo pedido</button>
-                    <button type="button" class="fx-qa" onclick="navegar('view-rotas')"><span><i data-lucide="route" size="24"></i></span>Criar rota</button>
-                    <button type="button" class="fx-qa" onclick="abrirModalRastrearRotas()"><span><i data-lucide="locate-fixed" size="24"></i></span>Rastrear</button>
-                    <button type="button" class="fx-qa" onclick="navegar('view-chat')"><span><i data-lucide="message-circle" size="24"></i></span>Chat</button>
-                </div>
-
-                <div class="fx-sec"><h2>Hoje</h2></div>
-                <div class="fx-g3">
-                    <div class="fx-kpi"><small><i data-lucide="box" size="15"></i>Pedidos</small><b>${pedidosHojeCount}</b></div>
-                    <div class="fx-kpi"><small><i data-lucide="check" size="15"></i>Entregues</small><b>${entreguesHojeCount}</b></div>
-                    <div class="fx-kpi"><small><i data-lucide="route" size="15"></i>Em rota</small><b>${rotasEmAndamentoCount}</b></div>
+                <div class="home-quick-grid">
+                    <button type="button" class="home-quick-card" onclick="navegar('view-rotas')">
+                        <strong class="home-quick-title">Nova Rota</strong>
+                        <img src="img/moto.png" alt="Nova Rota" class="home-quick-image home-quick-image-moto">
+                    </button>
+                    <button type="button" class="home-quick-card" onclick="abrirSeletorCliente()">
+                        <strong class="home-quick-title">Novo Envio</strong>
+                        <img src="img/box1.png" alt="Novo Envio" class="home-quick-image home-quick-image-box">
+                    </button>
                 </div>
 
                 ${secaoEmRotaHtml}
 
-                <div class="fx-sec"><h2>Rotas recentes</h2><a onclick="navegar('view-rotas')">Ver todas</a></div>
-                <div class="fx-list">${listaRotasRecentes}</div>
+                <section class="home-section">
+                    <div class="home-section-head">
+                        <h3>Rotas Recentes</h3>
+                        <button type="button" onclick="navegar('view-rotas')">Ver todas</button>
+                    </div>
+                    <div class="home-recent-list">${listaRotasRecentes}</div>
+                </section>
             </div>
         </div>
     `;
