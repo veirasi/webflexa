@@ -155,9 +155,9 @@ screen({
     <div class="body no-tab">
       <div style="margin:6px 0 26px">${logoMark(56)}</div>
       <h1 class="h-lg">Bem-vindo de volta</h1>
-      <p class="lead">Entre com o WhatsApp cadastrado.</p>
+      <p class="lead">Entre com seu WhatsApp ou e-mail.</p>
       <div class="mt24">
-        ${afld('WhatsApp', { id: 'whatsapp-login', type: 'tel', prefix: '+55', ph: '(11) 98765-4321', extra: 'inputmode="tel" autocomplete="tel"' })}
+        ${afld('Usuário', { id: 'whatsapp-login', type: 'text', icon: 'user', ph: 'WhatsApp ou e-mail', extra: 'autocomplete="username" autocapitalize="off" spellcheck="false"' })}
         ${afld('Senha', { id: 'pass-login', type: 'password', icon: 'lock', ph: 'Sua senha', suffix: eye('pass-login'), extra: 'autocomplete="current-password"' })}
         <div class="flex between" style="margin:-2px 2px 22px"><label class="flex tiny" style="gap:8px;font-size:13.5px;cursor:pointer">${fxCheck('login-manter-conectado', true)}Manter conectado</label><a class="link" onclick="navegar('view-recuperar')">Esqueci a senha</a></div>
         <button type="button" class="btn btn-primary" onclick="loginReal()">Entrar</button>
@@ -204,7 +204,7 @@ screen({
         <div class="note hidden" id="fx-cad-google-aviso"><span><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg></span><span>Conta Google conectada: <b id="fx-cad-google-email"></b>. Você vai entrar sempre pelo botão do Google, sem senha.</span></div>
       </div>
     </div>
-    <div class="foot"><button type="button" class="btn btn-primary" onclick="mostrarPassoAuth('cadastro-endereco')">Continuar ${ic('arrowR', 18)}</button></div>`),
+    <div class="foot"><button type="button" class="btn btn-primary" id="fx-cad-continuar" onclick="fxAvancarCadastro()">Continuar ${ic('arrowR', 18)}</button></div>`),
 });
 
 screen({
@@ -216,7 +216,7 @@ screen({
       <div class="mt20">
         ${afld('CEP', { id: 'fx-cad-cep', icon: 'pin', ph: '00000-000', suffix: '<span id="fx-cep-badge" class="bd bd-ok hidden">Encontrado</span>', extra: 'inputmode="numeric" maxlength="9" autocomplete="postal-code" oninput="fxMascaraCep(this); fxBuscarCep(this.value)"' })}
         <div class="card hidden" id="fx-cep-card" style="padding:0;overflow:hidden">
-          <div style="height:120px">${mapSVG({ h: 120, pts: [{ x: 195, y: 70, t: 'store' }], seed: 2 })}</div>
+          <div id="fx-cep-mapa" style="height:140px;position:relative">${mapSVG({ h: 140, pts: [{ x: 195, y: 70, t: 'store' }], seed: 2 })}</div>
           <div style="padding:14px 16px"><b id="fx-cep-rua">Endereço</b><div class="tiny muted" id="fx-cep-local" style="margin-top:3px"></div></div>
         </div>
         <div class="note amber hidden mt12" id="fx-cep-geral"><span>${ic('info', 18)}</span><span id="fx-cep-geral-txt">Esse é um CEP geral da cidade. Digite a rua e o bairro abaixo.</span></div>
@@ -225,13 +225,14 @@ screen({
         ${afld('Bairro', { id: 'fx-cad-bairro', ph: 'Pinheiros' })}
         <div class="fld-2">${afld('Cidade', { id: 'fx-cad-cidade', ph: 'Cidade' })}${afld('UF', { id: 'fx-cad-uf', ph: 'UF', extra: 'maxlength="2"' })}</div>
         ${afld('Ponto de referência <span class="muted" style="font-weight:400">(opcional)</span>', { id: 'fx-cad-ref', ph: 'Ao lado da padaria' })}
-        <label class="flex" style="font-size:14px;gap:10px;align-items:flex-start">${fxCheck('cadastro-aceite-termos')}<span>Li e aceito os <a class="link">Termos de uso</a> e a <a class="link">Política de privacidade</a></span></label>
+        <label class="flex" style="font-size:14px;gap:10px;align-items:flex-start">${fxCheck('cadastro-aceite-termos')}<span>Li e aceito os <a class="link" onclick="event.preventDefault();event.stopPropagation();fxEmBreve('Termos de uso')">Termos de uso</a> e a <a class="link" onclick="event.preventDefault();event.stopPropagation();abrirPrivacidadeLgpd()">Política de privacidade</a></span></label>
       </div>
     </div>
-    <div class="foot"><button type="button" class="btn btn-primary" onclick="fxFinalizarCadastro()">Criar minha conta</button></div>`),
+    <div class="foot"><button type="button" class="btn btn-primary" id="fx-cad-criar" onclick="fxFinalizarCadastro()">Criar minha conta</button></div>`),
 });
 
 screen({
+  // FUTURO — fora do fluxo desde 22/12: código pelo WhatsApp precisa de serviço pago. Nada abre esta tela.
   id: 'app-verificar-codigo', group: 'app', title: 'App · confirmar WhatsApp',
   html: () => P(`${ab("mostrarPassoAuth('cadastro-endereco')")}
     <div class="body no-tab" style="display:flex;flex-direction:column">
@@ -264,7 +265,7 @@ screen({
 const chipFiltro = (chave, rotulo, on = false) => `<button type="button" class="chip ${on ? 'active' : ''}" data-envio-filter="${chave}" onclick="selecionarFiltroEnvios('${chave}', this)">${rotulo} <em></em></button>`;
 screen({
   id: 'app-pedidos-topo', group: 'app', title: 'App · pedidos topo',
-  html: () => `<div class="ab"><span class="ab-sp"></span><div class="ab-t"><h1>Pedidos</h1></div><div class="ab-r"><button type="button" class="ab-btn" onclick="document.getElementById('fx-busca-pedidos').focus()" aria-label="Filtrar">${ic('filter', 20)}</button></div></div>
+  html: () => `<div class="ab"><span class="ab-sp"></span><div class="ab-t"><h1>Pedidos</h1></div><div class="ab-r"><button type="button" class="ab-btn" id="fx-btn-filtro-pedidos" onclick="fxAbrirFiltroPedidos()" aria-label="Filtrar">${ic('filter', 20)}</button></div></div>
         <label class="search">${ic('search', 18)}<input type="text" id="fx-busca-pedidos" placeholder="Buscar nome, código ou bairro" autocomplete="off" oninput="fxFiltrarPedidos(this.value)" style="flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:15px;color:var(--ink)"></label>
         <div class="chips mt12" id="envio-filter-row">${chipFiltro('TODOS', 'Todos', true)}${chipFiltro('PACOTE_NOVO', 'Novos')}${chipFiltro('PAGAMENTO_PENDENTE', 'Pagamento')}${chipFiltro('EM_ROTA', 'Em rota')}${chipFiltro('CONCLUIDO', 'Entregues')}${chipFiltro('CANCELADO', 'Cancelados')}</div>`,
 });
@@ -287,8 +288,8 @@ screen({
     <div class="steps" style="padding:0 20px;margin:0 0 6px"><div class="steps-bar" id="envio-progress-dots"><i class="dot active" data-step="1"></i><i class="dot" data-step="2"></i><i class="dot" data-step="3"></i><i class="dot" data-step="4"></i></div></div>
     <div class="body no-tab envio-sheet-content">
       <div id="modal-envio-step-1">
-        <div class="sec" style="margin-top:6px"><h2>Cliente</h2><a onclick="fecharModalEnvioDetalhes();abrirSeletorCliente()">Trocar</a></div>
-        <div class="opt active" style="cursor:default">${tile('user', 'brand')}<div class="row-m"><b id="card-nome">---</b><small id="card-endereco">---</small><small class="flex" style="gap:5px;color:var(--ok);font-weight:600">${ic('whats', 13)}<span id="card-whatsapp">---</span></small></div></div>
+        <div class="sec" style="margin-top:6px"><h2>Cliente</h2><a onclick="fecharModalEnvioDetalhes();abrirModalNovoCliente()">+ Novo cliente</a></div>
+        <div class="opt active" style="cursor:pointer" onclick="fecharModalEnvioDetalhes();abrirSeletorCliente()" title="Trocar cliente"><span id="fx-card-av">${tile('user', 'brand')}</span><div class="row-m"><b id="card-nome">---</b><small><span id="card-whatsapp">---</span> · <span id="card-endereco">---</span></small></div><span style="color:var(--muted)">${ic('chevD', 18)}</span></div>
         <span id="destino-personalizado-badge" class="bd bd-amber hidden mt8">Endereço alterado pra este envio</span>
         <a class="link" style="display:inline-block;margin:10px 2px 0" onclick="abrirEdicaoDestinoEnvio()">Entregar em outro endereço</a>
         <div id="edicao-destino-envio" class="card hidden mt12">
@@ -330,7 +331,7 @@ screen({
           <div class="fx-prazo active" id="srv-std" onclick="selecionarServico('Standard')"><span class="fx-prazo-ck">${ic('check', 13)}</span><span class="fx-prazo-ic" style="background:var(--blue-soft,#e6efff);color:var(--blue,#2f6bff)">${ic('truck', 18)}</span><b class="fx-prazo-t">até 24 h</b><span class="fx-prazo-n">Start</span></div>
           <div class="fx-prazo" id="srv-flash" onclick="selecionarServico('Flash')"><span class="fx-prazo-ck">${ic('check', 13)}</span><span class="fx-prazo-ic" style="background:var(--amber-soft,#fff3dc);color:var(--amber,#d98a00)">${ic('zap', 18)}</span><b class="fx-prazo-t">até 2 h</b><span class="fx-prazo-n">Flash</span></div>
         </div>
-        <div class="mt16"><span class="fld-l" style="display:block;margin-bottom:7px">Observações para o entregador</span><label class="inp" style="height:auto;min-height:84px;align-items:flex-start;padding:14px 16px"><input type="text" id="input-obs-envio" placeholder="Portão azul, interfone 32. Deixar com o porteiro se não atender."></label></div>
+        <div class="mt16"><span class="fld-l" style="display:block;margin-bottom:7px">Observações para o entregador</span><label class="inp" style="height:auto;min-height:84px;align-items:flex-start;padding:14px 16px"><textarea id="input-obs-envio" rows="3" maxlength="300" placeholder="Portão azul, interfone 32. Deixar com o porteiro se não atender." style="flex:1;width:100%;border:0;outline:0;background:none;resize:vertical;font:inherit;font-size:15px;color:var(--ink);min-height:56px"></textarea></label></div>
       </div>
 
       <!-- Passo 2 · Escolha o transporte (mesmos ids/classes que o app usa para preço, bloqueio e seleção) -->
@@ -418,12 +419,14 @@ screen({
     <div class="sheet-h"><h2 class="h-md" id="novo-cliente-title">Novo cliente</h2><button type="button" class="ab-btn" onclick="fecharModalNovoCliente()" aria-label="Fechar">${ic('x', 18)}</button></div>
     ${afld('Nome completo', { id: 'new-cli-nome', icon: 'user', ph: 'Rafael Alves' })}
     ${afld('WhatsApp', { id: 'new-cli-tel', type: 'tel', prefix: '+55', ph: '(11) 97654-1122', extra: 'maxlength="15" inputmode="tel"' })}
+    <div class="fx-busca-end hidden" id="fx-cli-busca-g">${afld('Buscar endereço', { id: 'new-cli-busca', icon: 'search', ph: 'Digite rua e número', extra: 'autocomplete="off" oninput="fxBuscaEnderecoDigitado(this.value)"' })}<div class="fx-sug hidden" id="fx-cli-sug"></div><div class="tiny muted fx-busca-ou">ou preencha pelo CEP</div></div>
     ${afld('CEP', { id: 'new-cli-cep', icon: 'pin', ph: '05402-600', extra: 'maxlength="9" inputmode="numeric" oninput="fxCepClienteDigitado(this.value)" onchange="fxCepClienteDigitado(this.value)" onblur="fxCepClienteDigitado(this.value)"', suffix: '<span id="fx-cli-cep-badge" class="bd bd-ok hidden">OK</span>' })}
     <div class="card hidden" id="fx-cli-cep-card" style="margin:-4px 0 14px;padding:12px 14px;background:var(--surface-2);box-shadow:none;border:0"><b id="fx-cli-cep-rua" style="display:block;font-size:14px">Endereço</b><div class="tiny muted" id="fx-cli-cep-local" style="margin-top:2px"></div></div>
     ${afld('Rua', { id: 'new-cli-rua', ph: 'Av. Rebouças' })}
     <div class="fld-2">${afld('Número', { id: 'new-cli-num', ph: '3970' })}${afld('Complemento', { id: 'new-cli-comp', ph: 'Ap 81' })}</div>
     ${afld('Bairro', { id: 'new-cli-bairro', ph: 'Pinheiros' })}
     <div class="fld-2">${afld('Cidade', { id: 'new-cli-cidade', ph: 'Cidade', extra: 'readonly' })}${afld('UF', { id: 'new-cli-estado', ph: 'UF', extra: 'readonly' })}</div>
+    <button type="button" class="fx-pino-link" id="fx-cli-pino-btn" onclick="fxAjustarPinoCliente()">${ic('pin', 16)}<span id="fx-cli-pino-txt">Ajustar local no mapa</span></button>
     ${afld('Observação <span class="muted" style="font-weight:400">(opcional)</span>', { id: 'new-cli-obs', ph: 'Próximo ao mercado' })}
     <button type="button" class="btn btn-primary mt8" id="btn-salvar-cliente" onclick="salvarNovoCliente()">Salvar e usar no pedido</button>
   </div>`,
@@ -460,18 +463,18 @@ screen({
 screen({
   id: 'app-criar-rota', group: 'app', title: 'App · criar rota',
   html: () => `<div class="scr">
-    <div class="ab"><button type="button" class="ab-btn" id="rota-flow-back" onclick="fxVoltarRota(event)" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1 id="rota-flow-title">Criar rota</h1><small id="rota-flow-step-label">Passo 1 de 3</small></div><div class="ab-r"><button type="button" class="ab-btn" onclick="closeModal()" aria-label="Fechar">${ic('x', 20)}</button></div></div>
+    <div class="ab"><button type="button" class="ab-btn" id="rota-flow-back" onclick="fxVoltarRota(event)" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1 id="rota-flow-title">Criar rota</h1><small id="rota-flow-step-label">Passo 1 de 3</small></div><div class="ab-r"><span class="ab-sp"></span></div></div>
     <div class="body no-tab">
       <section id="rota-flow-step-1">
         <div class="map-wrap" style="height:170px">${mapSVG({ h: 170, pts: [{ x: 70, y: 130, t: 'store' }, { x: 140, y: 60, n: 1 }, { x: 220, y: 100, n: 2 }, { x: 300, y: 55, n: 3 }, { x: 330, y: 130, n: 4 }], seed: 6 })}
           <span class="float-pill" style="left:10px;bottom:10px;height:32px;font-size:12.5px">${ic('globe', 15)} <span id="rota-selected-cities">0/3 cidades</span></span></div>
         <p class="tiny muted" style="margin:12px 2px 0;line-height:1.45">Uma rota tem um tipo só de serviço (tudo Flash ou tudo Start) e até 3 cidades.</p>
-        <div class="flex between" style="margin:14px 2px 10px"><b id="rota-selected-total">0 pacotes selecionados</b></div>
+        <div class="flex between" style="margin:14px 2px 10px"><b id="rota-selected-total">0 pacotes pendentes</b><a class="link" id="fx-rota-sel-todos" onclick="fxSelecionarTodosRota()">Selecionar todos</a></div>
         <div class="list" id="rota-pending-list"></div>
       </section>
 
       <section id="fx-rota-step-coleta" class="hidden">
-        <div class="card flex">${tile('store', 'amber')}<div class="grow"><small class="muted tiny">Local de coleta</small><b style="display:block;font-size:15px" id="fx-rota-coleta-local">Endereço da sua loja</b></div></div>
+        <div class="card flex">${tile('store', 'amber')}<div class="grow"><small class="muted tiny">Local de coleta</small><b style="display:block;font-size:15px" id="fx-rota-coleta-local">Endereço da sua loja</b></div><a class="link" onclick="fxTrocarColetaRota()">Trocar</a></div>
         <div class="sec"><h2>Quando coletar</h2></div>
         <!-- ESTÁTICO — backend pendente: horário de coleta na rota. Hoje a rota vai na hora para os entregadores ("Agora"); "Em 30 min" e "Agendar" só mostram aviso. -->
         <div class="seg" data-seg><button type="button" class="on" onclick="return false">Agora</button><button type="button" onclick="fxEmBreve('Coleta em 30 min')">Em 30 min</button><button type="button" onclick="fxEmBreve('Agendar coleta')">Agendar</button></div>
@@ -481,12 +484,15 @@ screen({
         <!-- ESTÁTICO — backend pendente: etiqueta "Otimizada". A ordem é a da seleção; o app ainda não otimiza (dono pediu manter, fluxo depois). -->
         <div class="sec"><h2>Ordem das paradas</h2><span class="bd bd-ok">${ic('zap', 12)} Otimizada</span></div>
         <div class="card"><div class="tl" id="fx-rota-ordem"></div></div>
-        <div class="g3 mt12"><div class="kpi" style="padding:12px"><small>Paradas</small><b style="font-size:19px" id="fx-rota-paradas">0</b></div><div class="kpi" style="padding:12px"><small>Cidades</small><b style="font-size:19px" id="fx-rota-cidades">0/3</b></div><div class="kpi" style="padding:12px"><small>Frete</small><b style="font-size:19px" id="fx-rota-frete">—</b></div></div>
+        <div class="g3 mt12"><div class="kpi" style="padding:12px"><small>Distância</small><b style="font-size:19px" id="fx-rota-dist">—</b></div><div class="kpi" style="padding:12px"><small>Tempo</small><b style="font-size:19px" id="fx-rota-tempo">—</b></div><div class="kpi" style="padding:12px"><small>Cidades</small><b style="font-size:19px" id="fx-rota-cidades">0/3</b></div></div>
+        <span style="display:none"><span id="fx-rota-paradas">0</span><span id="fx-rota-frete"></span></span>
       </section>
 
       <section id="rota-flow-step-2" class="hidden">
         <div class="card" id="rota-pagamento-preview">
-          <div class="kv"><span>Pacotes selecionados</span><b id="rota-preview-qtd">0</b></div>
+          <span id="rota-preview-qtd" style="display:none">0</span>
+          <div class="kv"><span id="fx-rota-pg-linha">Pacotes</span><b id="fx-rota-pg-frete">—</b></div>
+          <div class="kv" id="fx-rota-pg-taxa-row"><span>Taxa da plataforma</span><b id="fx-rota-pg-taxa">—</b></div>
           <div class="kv total"><span>Total</span><b id="rota-preview-total">R$ 0,00</b></div>
         </div>
         <div id="rota-pagamento-detalhes">
@@ -495,7 +501,8 @@ screen({
           <div class="opt active" id="fx-rota-pix-opt">${tile('qr', 'ok')}<div class="row-m"><b>Pix</b><small>Aprovação em segundos</small></div><span class="radio"></span></div>
           <div class="card mt16 center" id="fx-rota-pix-box" style="padding:20px">
             <div style="width:176px;height:176px;margin:0 auto;border-radius:18px;padding:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center"><img id="rota-pix-qr-img" alt="QR Code Pix" style="width:152px;height:152px;visibility:hidden"></div>
-            <div id="rota-pix-status" class="rota-pix-status rota-pix-status-pending" style="margin-top:14px">Aguardando geração do código...</div>
+            <div class="flex" id="fx-rota-pix-expira" style="justify-content:center;margin-top:14px;gap:6px;display:none"><span class="tiny muted">Expira em</span><b class="mono" id="fx-rota-pix-expira-t" style="color:var(--brand)">30:00</b></div>
+            <div id="rota-pix-status" class="rota-pix-status rota-pix-status-pending" style="margin-top:8px">Aguardando geração do código...</div>
             <div class="inp mt12" style="height:48px"><span class="mono" id="rota-pix-code" style="font-size:12.5px;color:var(--ink);flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left">--</span><button type="button" id="rota-pix-copy-btn" onclick="copiarCodigoPixRota()" style="color:var(--brand)" aria-label="Copiar código Pix">${ic('copy', 18)}</button></div>
             <span id="rota-pix-copy-feedback" class="tiny" style="color:var(--ok);font-weight:600"></span>
             <div id="rota-pix-ambiente" class="tiny muted"></div>
@@ -511,7 +518,7 @@ screen({
         <div class="card mt16"><small class="muted">ID da rota</small><div class="mono" id="rota-created-id" style="font-size:24px;font-weight:700;letter-spacing:.06em">R00000000</div></div>
       </section>
     </div>
-    <div class="foot"><button type="button" id="rota-flow-action-btn" class="btn btn-primary" onclick="fxAcaoRota()">Pagamento</button></div>
+    <div class="foot" id="fx-rota-foot"><div class="foot-sum" id="fx-rota-foot-sum"><span class="muted" id="fx-rota-foot-qtd">0 pacotes selecionados</span><b id="fx-rota-foot-total">R$ 0,00</b></div><button type="button" id="rota-flow-action-btn" class="btn btn-primary" onclick="fxAcaoRota()">Continuar</button></div>
   </div>`,
 });
 
@@ -523,10 +530,10 @@ screen({
   html: () => `
   <div id="envio-detalhe-vazio" class="hidden">Selecione um pedido pra ver os detalhes.</div>
   <div id="envio-detalhe-conteudo" class="scr hidden">
-    <div class="ab"><button type="button" class="ab-btn" onclick="fecharModalDetalheEnvio()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1 id="envio-detalhe-pedido">Pedido #----</h1><small>Criado em <span id="envio-detalhe-criado-em">--</span></small></div><div class="ab-r"><span class="ab-sp"></span></div></div>
+    <div class="ab"><button type="button" class="ab-btn" onclick="fecharModalDetalheEnvio()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1 id="envio-detalhe-pedido">#----</h1><small id="envio-detalhe-criado-em">--</small></div><div class="ab-r"><button type="button" class="ab-btn" onclick="fxMenuDetalheEnvio()" aria-label="Mais opções">${ic('dots', 20)}</button></div></div>
     <div class="body no-tab" id="envio-detalhe-body">
       <div class="card">
-        <div class="flex between"><span id="envio-detalhe-status" class="bd bd-brand">Pendente</span><span class="tiny muted"><span id="envio-detalhe-distancia">--</span> · <span id="envio-detalhe-duracao">--</span></span></div>
+        <div class="flex between"><span id="envio-detalhe-status" class="bd bd-brand">Pendente</span><span class="tiny muted" id="fx-detalhe-previsao"><span id="envio-detalhe-distancia">--</span> · <span id="envio-detalhe-duracao">--</span></span></div>
         <div class="fx-linha-tempo mt16" id="fx-linha-tempo">
           ${['Criado', 'Pago', 'Coletado', 'Em rota', 'Entregue'].map((l, i) => `<div class="fx-lt-i" data-i="${i}"><span class="tl-d">${i + 1}</span><small>${l}</small></div>`).join('')}
           <div class="fx-lt-linha"><i></i></div>
@@ -541,9 +548,9 @@ screen({
         <span>Informe este código ao entregador quando ele voltar à loja:</span>
         <b class="mono" id="envio-detalhe-codigo-devolucao" style="font-size:20px;letter-spacing:.1em">----</b>
       </div>
-      <div class="map-wrap mt12" style="height:170px;background:var(--surface-2)"><iframe id="envio-detalhe-map" title="Mapa do envio" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="about:blank" style="width:100%;height:100%;border:0;display:block"></iframe></div>
+      <div class="map-wrap mt12" style="height:160px;background:var(--surface-2)"><iframe id="envio-detalhe-map" title="Mapa do envio" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="about:blank" style="width:100%;height:100%;border:0;display:block"></iframe></div>
       <div class="sec"><h2>Cliente</h2></div>
-      <div class="card flex">${tile('user', 'brand')}<div class="grow" style="min-width:0"><b id="envio-detalhe-cliente" style="display:block">--</b><small class="tiny muted" id="envio-detalhe-whatsapp">--</small></div><button type="button" class="ab-btn" onclick="fxWhatsDetalhe()" aria-label="WhatsApp do cliente">${ic('whats', 19)}</button></div>
+      <div class="card flex"><span id="fx-detalhe-cli-av">${tile('user', 'brand')}</span><div class="grow" style="min-width:0"><b id="envio-detalhe-cliente" style="display:block">--</b><div class="tiny muted" id="fx-detalhe-cli-end" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">--</div><span id="envio-detalhe-whatsapp" style="display:none">--</span></div><button type="button" class="ab-btn" onclick="fxWhatsDetalhe()" aria-label="WhatsApp do cliente">${ic('whats', 19)}</button><button type="button" class="ab-btn" onclick="fxLigarDetalhe()" aria-label="Ligar para o cliente">${ic('phone', 18)}</button></div>
       <!-- ESTÁTICO — backend pendente: avaliação da entrega pelo lojista (nota não é salva). Só aparece em pedido entregue/concluído (fxAtualizarDetalheEnvio). -->
       <div id="fx-detalhe-avaliar" style="display:none">
         <div class="sec"><h2>Avalie a entrega</h2></div>
@@ -555,27 +562,22 @@ screen({
       </div>
       <div class="sec"><h2>Pacote e valores</h2></div>
       <div class="card">
-        ${kvRow('Tipo de serviço', 'envio-detalhe-servico')}
-        ${kvRow('Veículo', 'envio-detalhe-veiculo')}
-        ${kvRow('Tamanho do pacote', 'envio-detalhe-tamanho')}
-        ${kvRow('Valor do conteúdo', 'envio-detalhe-valor-conteudo')}
+        <div class="kv"><span>Pacote</span><b style="text-align:right"><span id="envio-detalhe-tamanho">--</span><span id="fx-detalhe-desc-curta"></span></b></div>
+        <div class="kv"><span>Serviço</span><b><span id="envio-detalhe-servico">--</span> · <span id="envio-detalhe-veiculo">--</span></b></div>
+        ${kvRow('Valor do produto', 'envio-detalhe-valor-conteudo')}
         <div class="kv" id="envio-detalhe-cobranca-row" style="display:none"><span>Cobrança na entrega</span><b id="envio-detalhe-cobranca">--</b></div>
-        <div class="kv total" id="envio-detalhe-frete-row"><span>Valor do frete</span><span class="flex" style="gap:8px"><b id="envio-detalhe-valor-frete">--</b><button type="button" id="envio-detalhe-frete-editar-btn" class="bd bd-brand hidden" style="cursor:pointer;border:0" onclick="iniciarEdicaoFreteEnvio()">editar</button></span></div>
+        <div class="kv" id="envio-detalhe-frete-row"><span>Frete (loja paga)</span><span class="flex" style="gap:8px"><b id="envio-detalhe-valor-frete">--</b><button type="button" id="envio-detalhe-frete-editar-btn" class="bd bd-brand hidden" style="cursor:pointer;border:0" onclick="iniciarEdicaoFreteEnvio()">editar</button></span></div>
         <div class="kv hidden" id="envio-detalhe-frete-edicao-row" style="align-items:center"><span>Novo frete</span><span class="flex" style="gap:6px"><span class="inp" style="height:40px;width:120px;padding:0 10px"><em class="pre" style="padding-right:6px">R$</em><input type="text" id="envio-detalhe-frete-input" inputmode="decimal" placeholder="0,00"></span><button type="button" class="ab-btn" style="width:36px;height:36px;color:var(--ok)" onclick="salvarFreteEditadoEnvio()" title="Salvar">${ic('check', 16)}</button><button type="button" class="ab-btn" style="width:36px;height:36px;color:var(--danger)" onclick="cancelarEdicaoFreteEnvio()" title="Cancelar">${ic('x', 16)}</button></span></div>
+        <div class="kv" id="fx-detalhe-rota-row" style="display:none"><span>Rota</span><b class="link" id="fx-detalhe-rota" style="cursor:pointer;color:var(--brand)" onclick="fxAbrirRotaDoDetalhe()">--</b></div>
       </div>
-      <div class="sec"><h2>Endereços</h2></div>
-      <div class="card">
-        <div class="row">${tile('store', 'amber')}<div class="row-m"><small>Origem</small><b id="envio-detalhe-origem" style="white-space:normal;font-size:14px">--</b></div></div>
-        <div class="row">${tile('pin', 'brand')}<div class="row-m"><small>Destino</small><b id="envio-detalhe-destino" style="white-space:normal;font-size:14px">--</b></div></div>
+      <!-- Observações e endereços completos (o protótipo não tem; mantidos porque o entregador e a loja precisam deles). Só aparecem quando há conteúdo. -->
+      <div id="fx-detalhe-obs-card" class="card mt12" style="display:none">
+        <small class="muted">Observações para o entregador</small><p id="envio-detalhe-observacoes" style="margin:4px 0 0;font-size:14.5px">--</p>
       </div>
-      <a id="envio-detalhe-link-mapa" class="btn btn-md btn-line mt12" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none">${ic('nav', 17)} Abrir rota no Google Maps</a>
-      <div class="sec"><h2>Conteúdo</h2></div>
-      <div class="card">
-        <small class="muted">Descrição</small><p id="envio-detalhe-descricao" style="margin:4px 0 12px;font-size:14.5px">--</p>
-        <small class="muted">Observações</small><p id="envio-detalhe-observacoes" style="margin:4px 0 0;font-size:14.5px">--</p>
-      </div>
+      <div style="display:none"><span id="envio-detalhe-descricao"></span><span id="envio-detalhe-origem"></span><span id="envio-detalhe-destino"></span><a id="envio-detalhe-link-mapa"></a></div>
+      <div class="note mt12"><span>${ic('lock', 18)}</span><span>O cliente recebe o <b>código de entrega</b> pelo WhatsApp só quando o entregador chega. Ninguém mais vê esse código.</span></div>
     </div>
-    <div class="foot"><div class="btns"><button type="button" class="btn btn-md btn-danger" onclick="excluirEnvioAtualNoModal()">${ic('trash', 17)} Excluir</button><button type="button" id="fx-detalhe-avisar" class="btn btn-md btn-primary" style="flex:2" onclick="fxWhatsDetalhe(true)">${ic('share', 17)} Avisar cliente</button></div></div>
+    <div class="foot"><div class="btns"><button type="button" id="fx-detalhe-cancelar" class="btn btn-md btn-danger" onclick="excluirEnvioAtualNoModal()">Cancelar</button><button type="button" id="fx-detalhe-avisar" class="btn btn-md btn-primary" style="flex:2" onclick="fxEnviarRastreioDetalhe()">${ic('share', 17)} Enviar rastreio</button></div></div>
   </div>`,
 });
 
@@ -586,12 +588,13 @@ screen({
   html: () => `<div class="scr">
     <div class="map-full" style="height:56%">
       ${mapSVG({ h: 440, route: 'M50 380 C 80 330, 110 310, 150 290 S 210 250, 220 230', ahead: 'M220 230 C 250 200, 280 190, 300 175 S 330 140, 320 125', pts: [{ x: 50, y: 380, t: 'store' }, { x: 100, y: 318, t: 'done' }, { x: 300, y: 175, n: '•' }], rider: [220, 230], heading: 35, seed: 8 })}
-      <div id="track-loja-map-wrap" style="display:none;position:absolute;inset:0">
+      <div id="track-loja-map-wrap" style="display:none;position:absolute;inset:0;z-index:2;background:var(--surface-2)">
         <iframe id="track-loja-map-frame" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Localização do entregador" style="width:100%;height:100%;border:0;display:block"></iframe>
         <small id="track-loja-geo-status" class="float-pill" style="left:12px;bottom:56px;height:30px;font-size:12px">--</small>
       </div>
+      <small id="track-loja-sem-gps" class="float-pill" style="left:12px;bottom:56px;height:30px;font-size:12px;z-index:3">${ic('info', 14)} Mapa ilustrativo · aguardando o GPS do entregador</small>
     </div>
-    <div class="ab ab-float"><button type="button" class="ab-btn" onclick="fecharModalTrackingLoja()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"></div><div class="ab-r"><!-- ESTÁTICO — backend pendente: compartilhar a rota (não existe link público da rota inteira). --><button type="button" class="ab-btn" onclick="fxEmBreve('Compartilhar rota')" aria-label="Compartilhar">${ic('share', 18)}</button></div></div>
+    <div class="ab ab-float"><button type="button" class="ab-btn" onclick="fecharModalTrackingLoja()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"></div><div class="ab-r"><!-- Compartilhar a rota foi removido (pedido do dono 22/12): cada pedido já tem o próprio link de rastreio. --><span class="ab-sp"></span></div></div>
     <span class="float-pill" style="top:64px;left:50%;translate:-50% 0;z-index:21"><i class="live"></i><span class="mono">#<span id="track-loja-id">--</span></span> · ao vivo</span>
     <div class="sheet-in" style="top:49%;overflow:auto;padding-bottom:40px;scrollbar-width:none">
       <div class="grab"></div>
@@ -599,7 +602,7 @@ screen({
         <img id="track-driver-foto" src="img/avatar.png" alt="Entregador" style="width:52px;height:52px;border-radius:30%;object-fit:cover;flex:none;background:var(--surface-2)">
         <div class="grow" style="min-width:0"><b id="track-driver-nome" style="display:block;font-size:17px">--</b><small class="tiny muted" id="track-driver-rol">Entregador</small></div>
         <button type="button" class="ab-btn" id="track-driver-chat" title="Mensagem">${ic('chat', 19)}</button>
-        <button type="button" class="ab-btn" id="track-driver-call" title="Falar com o entregador no WhatsApp">${ic('phone', 18)}</button>
+        <button type="button" class="ab-btn" id="track-driver-call" title="Ligar ou abrir o WhatsApp">${ic('phone', 18)}</button>
       </div>
       <!-- Números da rota: o protótipo não mostra; ficam ocultos (o app ainda preenche). --><div class="g3 mt16" style="display:none">
         <div class="card-flat" style="padding:12px"><small class="tiny muted">Pacotes</small><b style="display:block" id="track-loja-pacotes">--</b></div>
@@ -629,13 +632,15 @@ screen({
   id: 'app-chat-thread', group: 'app', title: 'App · chat conversa',
   html: () => `<div id="chat-thread-vazio" class="hidden">Selecione uma conversa pra ver as mensagens.</div>
   <div id="chat-thread-conteudo" class="scr hidden">
-    <div class="ab"><button type="button" class="ab-btn" onclick="voltarListaChats()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1 id="chat-thread-title">Conversa</h1><small id="chat-thread-subtitle">--</small></div><div class="ab-r"><span class="ab-sp"></span></div></div>
-    <div id="chat-image-preview" style="display:none;padding:0 14px"></div>
+    <div class="ab"><button type="button" class="ab-btn" onclick="voltarListaChats()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1 id="chat-thread-title">Conversa</h1><small id="chat-thread-subtitle">--</small></div><div class="ab-r"><button type="button" class="ab-btn" onclick="fxLigarChat()" aria-label="Ligar">${ic('phone', 18)}</button></div></div>
     <div class="body no-tab msgs" id="chat-messages" style="padding-bottom:16px"></div>
+    <div id="chat-image-preview" style="display:none;padding:0 14px 10px;flex:none"></div>
     <div style="display:flex;gap:8px;padding:0 14px 10px;overflow-x:auto;scrollbar-width:none;flex:none">${['Pode deixar na portaria', 'Ligue para o cliente', 'Volte para a loja', 'Já estou indo'].map((t) => `<button type="button" class="chip" onclick="fxRespostaRapida(this)">${t}</button>`).join('')}</div>
     <div class="composer">
       <input id="chat-input-image" type="file" accept="image/*" style="display:none" onchange="selecionarImagemChat(event)">
-      <button type="button" class="ab-btn" style="box-shadow:none" onclick="abrirSeletorImagemChat()" aria-label="Enviar imagem">${ic('image', 18)}</button>
+      <input id="chat-input-camera" type="file" accept="image/*" capture="environment" style="display:none" onchange="selecionarImagemChat(event)">
+      <button type="button" class="ab-btn" style="box-shadow:none" onclick="abrirCameraChat()" aria-label="Tirar foto">${ic('camera', 18)}</button>
+      <button type="button" class="ab-btn" style="box-shadow:none" onclick="abrirSeletorImagemChat()" aria-label="Anexar foto da galeria">${ic('paperclip', 18)}</button>
       <label class="inp"><input id="chat-input-text" type="text" placeholder="Mensagem" onkeydown="if(event.key==='Enter'){enviarMensagemChat();}"></label>
       <button type="button" class="ab-btn" style="background:var(--brand);color:#fff;border:0" onclick="enviarMensagemChat()" aria-label="Enviar">${ic('send', 18)}</button>
     </div>
@@ -655,9 +660,10 @@ screen({
         <input type="file" id="pf-foto-input" accept="image/*" style="display:none" onchange="onFotoPerfilDesktopSelecionada(this)">
       </div>
       <h1 class="h-md mt12" id="perfil-nome-display">Nome da loja</h1>
-      <p class="tiny muted" style="margin:4px 0 0"><a class="link" id="perfil-insta-display" href="#" target="_blank" rel="noopener noreferrer">@instagram</a></p>
-      <div class="flex" style="justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="bd bd-brand">Lojista</span><span class="bd bd-ok"><span id="perfil-whatsapp-display">--</span></span></div>
-      <p class="tiny muted" style="margin:8px 0 0"><span id="perfil-email-display">--</span></p>
+      <p class="tiny muted" style="margin:4px 0 0"><a class="link" id="perfil-insta-display" href="#" target="_blank" rel="noopener noreferrer">@instagram</a><span id="fx-perfil-desde"></span></p>
+      <!-- "★ —": ESTÁTICO — backend pendente: avaliação da loja pelos entregadores (ainda não existe nota). -->
+      <div class="flex" style="justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="bd bd-ok" id="fx-perfil-selo">Conta ativa</span><span class="bd bd-amber" title="Avaliações em breve">★ —</span></div>
+      <div style="display:none"><span id="perfil-whatsapp-display">--</span><span id="perfil-email-display">--</span></div>
     </div>
     <div class="list mt16">
       ${accRow('acc-dados-conta-header', 'alternarAccordionDadosConta()', 'store', 'brand', 'Dados da loja', 'Nome, Instagram e WhatsApp')}
@@ -677,12 +683,14 @@ screen({
         ${afld('Complemento', { id: 'pf-end-comp', ph: 'Loja 2' })}
         <button type="button" class="btn btn-md btn-primary" onclick="salvarEnderecoDesktop()">Salvar endereço</button>
       </div>
-      <div class="row fx-acc" onclick="navegar('view-novo-envio')">${tile('users', 'blue')}<div class="row-m"><b>Meus clientes e pedidos</b><small>Ver e editar</small></div>${ic('chevR', 18)}</div>
+      <div class="row fx-acc" onclick="fxAbrirMeusClientes()">${tile('users', 'blue')}<div class="row-m"><b>Meus clientes</b><small id="fx-perfil-clientes">Ver e editar</small></div>${ic('chevR', 18)}</div>
       <div class="row fx-acc" onclick="abrirPagamento()">${tile('receipt', 'ok')}<div class="row-m"><b>Financeiro</b><small>Saldo, extrato e Pix</small></div>${ic('chevR', 18)}</div>
     </div>
     <div class="list mt12">
       <div class="row fx-acc" onclick="abrirPainelNotificacoes()">${tile('bell', 'brand')}<div class="row-m"><b>Notificações</b><small>Rotas, pagamentos e avisos</small></div>${ic('chevR', 18)}</div>
       <div class="row">${tile('moon', 'ink')}<div class="row-m"><b>Tema escuro</b><small>Telas novas no modo noturno</small></div><span class="tg" id="fx-tema-toggle" onclick="fxAlternarTema()"><i></i></span></div>
+      <div class="row fx-acc" onclick="fxAlternarAjudaLoja()">${tile('help', 'blue')}<div class="row-m"><b>Ajuda e suporte</b><small>Respondemos em minutos</small></div><span class="fx-acc-seta" id="fx-ajuda-seta">${ic('chevR', 18)}</span></div>
+      <div id="fx-ajuda-grupo" class="hidden" style="padding-left:12px">
       ${accRow('acc-ajuda-header', 'alternarAccordionAjuda()', 'help', 'blue', 'Central de ajuda', 'Dúvidas frequentes')}
       <div class="hidden fx-acc-body fx-legacy" id="acc-ajuda-body"><div id="acc-ajuda-conteudo"></div></div>
       ${accRow('acc-suporte-header', 'alternarAccordionSuporteChamados()', 'chat', 'brand', 'Fale conosco', 'Abra um chamado')}
@@ -691,6 +699,7 @@ screen({
       <div class="hidden fx-acc-body fx-legacy" id="acc-lgpd-body"><div id="acc-lgpd-conteudo"></div></div>
       ${accRow('acc-sobre-header', 'alternarAccordionSobre()', 'info', 'amber', 'Sobre a Flech', 'Versão e termos')}
       <div class="hidden fx-acc-body fx-legacy" id="acc-sobre-body"><div id="acc-sobre-conteudo"></div></div>
+      </div>
     </div>
     <button type="button" class="btn btn-danger mt16" onclick="logoutReal()">${ic('logout', 18)} Sair da conta</button>`,
 });
@@ -700,7 +709,7 @@ screen({
 screen({
   id: 'app-financeiro', group: 'app', title: 'App · financeiro',
   html: () => `<div class="scr">
-    <div class="ab"><button type="button" class="ab-btn" onclick="fecharModalPagamento()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1><span class="fx-so-loja">Financeiro</span><span class="fx-so-ent">Carteira</span></h1></div><div class="ab-r"><button type="button" class="ab-btn fx-so-ent" onclick="fxEmBreve('Escolher período da carteira')" aria-label="Período">${ic('calendar', 20)}</button><button type="button" class="ab-btn" onclick="carregarExtratoPagamento()" aria-label="Atualizar">${ic('refresh', 18)}</button></div></div>
+    <div class="ab"><button type="button" class="ab-btn" onclick="fecharModalPagamento()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1><span class="fx-so-loja">Financeiro</span><span class="fx-so-ent">Carteira</span></h1></div><div class="ab-r"><button type="button" class="ab-btn fx-so-ent" onclick="fxEmBreve('Escolher período da carteira')" aria-label="Período">${ic('calendar', 20)}</button><button type="button" class="ab-btn fx-so-ent" onclick="carregarExtratoPagamento()" aria-label="Atualizar">${ic('refresh', 18)}</button><button type="button" class="ab-btn fx-so-loja" onclick="fxBaixarExtrato()" aria-label="Baixar extrato">${ic('download', 19)}</button></div></div>
     <div class="body no-tab">
       <div class="hero">
         <div class="flex between"><small><span class="fx-so-loja">Saldo disponível</span><span class="fx-so-ent">Disponível para saque</span></small><span class="bd bd-glass">${ic('zap', 12)} <span class="fx-so-loja">Pix na hora</span><span class="fx-so-ent">Pix em até 1 h</span></span></div>
@@ -720,15 +729,18 @@ screen({
         <div class="card-h"><div><small class="muted tiny">Esta semana</small><div style="font-size:24px;font-weight:720;letter-spacing:-.03em" id="fx-ent-semana-total">R$ 0,00</div></div><span class="delta" id="fx-ent-semana-delta" style="font-weight:600;font-size:13px"></span></div>
         <div id="fx-ent-semana-barras"></div>
       </div>
-      <div class="g3 mt20">
+      <div class="note mt16 fx-pend-aviso hidden" id="fx-pend-aviso" onclick="fxAbrirPendencias()" style="cursor:pointer"><span>${ic('alert', 18)}</span><span id="fx-pend-aviso-txt">Você tem pendências.</span></div>
+      <div class="g4 mt20">
+        <button type="button" class="qa" onclick="fxAbrirPendencias()"><span class="fx-pend-atalho">${ic('alert', 24)}<i class="fx-pend-n hidden" id="fx-pend-n"></i></span>Pendências</button>
         <button type="button" class="qa" onclick="fxFinFolha('pix')"><span>${ic('key', 24)}</span>Chave Pix</button>
         <button type="button" class="qa" onclick="fxFinFolha('banco')"><span>${ic('store', 24)}</span>Banco</button>
         <button type="button" class="qa" onclick="fxFinFolha('historico')"><span>${ic('clock', 24)}</span>Saques</button>
       </div>
       <div class="note mt16 fx-fin-aviso-pix hidden" onclick="fxFinFolha('pix')" style="cursor:pointer"><span>${ic('info', 18)}</span><span>Cadastre sua <b>chave Pix</b> para poder sacar. <a class="link">Cadastrar</a></span></div>
-      <div class="sec"><h2><span class="fx-so-loja">Extrato</span><span class="fx-so-ent">Ganhos por rota</span></h2><a onclick="carregarExtratoPagamento()">Atualizar</a></div>
-      ${seg(['7 dias', '30 dias', '90 dias'], 1)}
-      <div class="list mt12" id="pag-extrato-list"></div>
+      <div class="seg mt16" id="fx-extrato-periodo">${['7 dias', '30 dias', '90 dias'].map((t, i) => `<button type="button" class="${i === 1 ? 'on' : ''}" onclick="fxExtratoPeriodo(${[7, 30, 90][i]}, this)">${t}</button>`).join('')}</div>
+      <div class="sec"><h2><span class="fx-so-loja">Extrato</span><span class="fx-so-ent">Ganhos por rota</span></h2><a class="fx-so-loja flex" style="gap:5px" id="fx-extrato-filtro" onclick="fxExtratoFiltro()" aria-label="Filtrar extrato">${ic('filter', 15)}<span id="fx-extrato-filtro-txt" style="font-size:13px">Tudo</span></a><a class="fx-so-ent" onclick="carregarExtratoPagamento()">Atualizar</a></div>
+      <div class="list" id="pag-extrato-list"></div>
+      <p class="tiny muted center hidden" id="fx-extrato-vazio-filtro" style="padding:18px 0">Nenhuma movimentação nesse período.</p>
       <button type="button" class="btn btn-md btn-line mt12 hidden" id="fx-extrato-mais" onclick="fxExtratoCompleto()">Ver extrato completo</button>
       <div style="display:none"><span id="fx-fin-pix-resumo"></span><span id="fx-fin-banco-resumo"></span></div>
     </div>
@@ -768,6 +780,14 @@ screen({
         <div class="fld-2">${afld('Agência', { id: 'pag-bank-agencia', ph: '0001' })}${afld('Conta', { id: 'pag-bank-conta', ph: '12345-6' })}</div>
         ${afld('Titular', { id: 'pag-bank-titular', icon: 'user', ph: 'Nome do titular' })}
         <button type="button" class="btn btn-primary mt8" onclick="fxSalvarFin()">Salvar dados bancários</button>
+      </div>
+    </div>
+
+    <div id="fx-fin-folha-pendencias" class="fx-folha hidden">
+      <div class="scrim" onclick="fxFinFolha(null)"></div>
+      <div class="sheet" style="max-height:86%;overflow:auto">
+        <div class="sheet-h"><h2 class="h-md">Pendências</h2><button type="button" class="ab-btn" onclick="fxFinFolha(null)" aria-label="Fechar">${ic('x', 18)}</button></div>
+        <div class="list" id="fx-pend-lista"></div>
       </div>
     </div>
 
@@ -886,22 +906,31 @@ screen({
   html: () => `<div class="scrim" onclick="fecharModalPerfil()"></div>
   <div class="sheet fx-sheet-anim" id="sheet-perfil" style="max-height:92%">
     <div class="sheet-h"><h2 class="h-md">Dados da conta</h2><button type="button" class="ab-btn" onclick="fecharModalPerfil()" aria-label="Fechar">${ic('x', 18)}</button></div>
-    <div class="center" style="margin-bottom:18px">
-      <div style="display:inline-block;position:relative;cursor:pointer" onclick="document.getElementById('input-foto').click()">
-        <img id="edit-preview-img" src="img/avatar.png" alt="Foto" style="width:88px;height:88px;border-radius:30%;object-fit:cover;background:var(--surface-2)">
-        <span style="position:absolute;right:-4px;bottom:-4px;width:30px;height:30px;border-radius:10px;background:var(--ink);color:var(--bg);display:grid;place-items:center;border:3px solid var(--surface)">${ic('camera', 14)}</span>
+    <!-- LJ-9 (teste do dono 22/12): novo visual — cartão do perfil e campos em grupos. -->
+    <div class="fx-perfil-topo">
+      <div style="position:relative;cursor:pointer;flex:none" onclick="document.getElementById('input-foto').click()">
+        <img id="edit-preview-img" src="img/avatar.png" alt="Foto" style="width:72px;height:72px;border-radius:30%;object-fit:cover;background:var(--surface-2)">
+        <span style="position:absolute;right:-4px;bottom:-4px;width:28px;height:28px;border-radius:10px;background:var(--ink);color:var(--bg);display:grid;place-items:center;border:3px solid var(--surface)">${ic('camera', 13)}</span>
         <input type="file" id="input-foto" accept="image/*" style="display:none" onchange="previewImagem(this)">
       </div>
-      <div class="tiny muted mt8">Toque na foto para alterar</div>
+      <div style="min-width:0"><b id="fx-perfil-topo-nome">Sua conta</b><small id="fx-perfil-topo-tipo">Toque na foto para alterar</small></div>
     </div>
+    <div class="fx-grupo"><div class="fx-grupo-t">Perfil</div>
     ${afld('Nome', { id: 'edit-nome', icon: 'user', ph: 'Seu nome' })}
     ${afld('Instagram', { id: 'edit-instagram', prefix: '@', ph: 'sualoja' })}
+    </div>
+    <div class="fx-grupo"><div class="fx-grupo-t">Contato</div>
     ${afld('WhatsApp', { id: 'edit-whatsapp', type: 'tel', prefix: '+55', ph: '(11) 98765-4321' })}
-    ${grpVeic(afld('CNH', { id: 'edit-cnh', icon: 'file', ph: 'Número da CNH' }))}
-    ${grpVeic(`<label class="fld"><span class="fld-l">Tipo de veículo</span><span class="inp">${ic('moto', 18)}<select id="edit-veiculo-tipo" style="flex:1;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink)"><option value="" disabled selected>Selecione o tipo</option><option value="Bicicleta">Bicicleta</option><option value="Patinete">Patinete</option><option value="Scooter">Scooter</option><option value="Moto">Moto</option><option value="Carro">Carro</option><option value="Van">Van</option><option value="Caminhão">Caminhão</option></select></span></label>`)}
-    ${grpVeic(`<div class="fld-2">${afld('Marca', { id: 'edit-veiculo-marca', ph: 'Honda' })}${afld('Modelo', { id: 'edit-veiculo-modelo', ph: 'CG 160' })}</div>`)}
-    ${grpVeic(`<div class="fld-2">${afld('Ano', { id: 'edit-veiculo-ano', ph: '2024', extra: 'inputmode="numeric" maxlength="4"' })}${afld('Cor', { id: 'edit-veiculo-cor', ph: 'Preta' })}</div>`)}
-    ${grpVeic(afld('Placa', { id: 'edit-veiculo-placa', ph: 'AAA0A00' }))}
+    ${afld('E-mail', { id: 'edit-email', type: 'email', icon: 'lock', ph: '—', extra: 'readonly tabindex="-1"' })}
+    <p class="tiny muted" style="margin:-6px 2px 12px">O e-mail é usado para entrar e recuperar a senha. Para trocar, fale com o suporte.</p>
+    </div>
+    ${grpVeic(`<div class="fx-grupo"><div class="fx-grupo-t">Veículo e CNH</div>
+    ${afld('CNH', { id: 'edit-cnh', icon: 'file', ph: 'Número da CNH' })}
+    ${`<label class="fld"><span class="fld-l">Tipo de veículo</span><span class="inp">${ic('moto', 18)}<select id="edit-veiculo-tipo" style="flex:1;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink)"><option value="" disabled selected>Selecione o tipo</option><option value="Bicicleta">Bicicleta</option><option value="Patinete">Patinete</option><option value="Scooter">Scooter</option><option value="Moto">Moto</option><option value="Carro">Carro</option><option value="Van">Van</option><option value="Caminhão">Caminhão</option></select></span></label>`}
+    ${`<div class="fld-2">${afld('Marca', { id: 'edit-veiculo-marca', ph: 'Honda' })}${afld('Modelo', { id: 'edit-veiculo-modelo', ph: 'CG 160' })}</div>`}
+    ${`<div class="fld-2">${afld('Ano', { id: 'edit-veiculo-ano', ph: '2024', extra: 'inputmode="numeric" maxlength="4"' })}${afld('Cor', { id: 'edit-veiculo-cor', ph: 'Preta' })}</div>`}
+    ${afld('Placa', { id: 'edit-veiculo-placa', ph: 'AAA0A00' })}
+    </div>`)}
     <button type="button" class="btn btn-primary mt8" onclick="salvarPerfil()">Salvar alterações</button>
   </div>`,
 });
@@ -910,11 +939,18 @@ screen({
   html: () => `<div class="scrim" onclick="fecharModalEndereco()"></div>
   <div class="sheet" style="max-height:92%">
     <div class="sheet-h"><h2 class="h-md">Meu endereço</h2><button type="button" class="ab-btn" onclick="fecharModalEndereco()" aria-label="Fechar">${ic('x', 18)}</button></div>
+    <!-- LJ-9: mapa do endereço salvo + campos em grupos. -->
+    <div class="card" style="padding:0;overflow:hidden;margin-bottom:12px">
+      <div id="fx-end-mapa" style="height:130px;position:relative">${mapSVG({ h: 130, pts: [{ x: 195, y: 64, t: 'store' }], seed: 5 })}</div>
+      <div style="padding:12px 14px"><b id="fx-end-resumo">Endereço</b><div class="tiny muted" id="fx-end-resumo-sub" style="margin-top:2px">Confira se o pino está no lugar certo</div></div>
+    </div>
+    <div class="fx-grupo"><div class="fx-grupo-t">Endereço</div>
     ${afld('CEP', { id: 'end-cep', type: 'tel', icon: 'pin', ph: '00000-000', extra: 'maxlength="9" oninput="fxMascaraCep(this)" onblur="buscarCEP(this.value)"' })}
     ${afld('Rua', { id: 'end-rua', ph: 'Nome da rua' })}
-    <div class="fld-2">${afld('Número', { id: 'end-num', ph: '123' })}${afld('Bairro', { id: 'end-bairro', ph: 'Bairro' })}</div>
+    <div class="fld-2">${afld('Número', { id: 'end-num', ph: '123' })}${afld('Complemento', { id: 'end-comp', ph: 'Apto, bloco, loja' })}</div>
+    ${afld('Bairro', { id: 'end-bairro', ph: 'Bairro' })}
     <div class="fld-2">${afld('Cidade', { id: 'end-cidade', ph: 'Cidade', extra: 'readonly' })}${afld('UF', { id: 'end-uf', ph: 'UF', extra: 'readonly' })}</div>
-    ${afld('Complemento', { id: 'end-comp', ph: 'Apto, bloco, loja' })}
+    </div>
     <button type="button" class="btn btn-primary mt8" onclick="salvarEndereco()">Salvar endereço</button>
   </div>`,
 });

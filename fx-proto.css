@@ -31,6 +31,127 @@ body #main-nav .nav-center-plus span{display:none}
 .fxs .fx-swipe-c{position:relative;z-index:1;background:var(--surface);cursor:pointer}
 .fxs.fx-sheet-wrap{position:fixed;inset:0;z-index:80}
 .fxs.fx-sheet-wrap .sheet{max-width:430px;margin:0 auto}
+.fxs.fx-sheet-wrap .dialog{left:50%;right:auto;width:min(390px,calc(100% - 40px));translate:-50% -50%}
+.fxs.fx-sheet-wrap.fx-dialogo-wrap,#fx-menu-detalhe{z-index:99000}
+/* Endereço: sugestões do Google e ajuste do pino (pedido do dono 22/12, "como Uber/99") */
+.fx-busca-end{position:relative;margin-bottom:6px}
+.fx-busca-ou{text-align:center;margin:2px 0 10px}
+.fx-sug{position:absolute;left:0;right:0;top:74px;z-index:30;background:var(--surface);border-radius:14px;box-shadow:0 12px 32px rgba(20,16,40,.18);overflow:hidden}
+.fx-sug button{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:11px 14px;border:0;background:none;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+.fx-sug button+button{border-top:1px solid var(--line)}
+.fx-sug button:hover{background:var(--surface-2)}
+.fx-sug small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.fx-pino-link{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:2px 0 12px;font:inherit;font-size:13.5px;font-weight:600;color:var(--brand);cursor:pointer}
+.fx-pino-link.ok{color:var(--ok,#16a34a)}
+#fx-pino{position:fixed;inset:0;z-index:99500;display:flex;flex-direction:column;background:var(--bg)}
+#fx-pino .fx-pino-mapa{position:relative;flex:1;min-height:0}
+#fx-pino .fx-pino-mapa>div:first-child{position:absolute;inset:0}
+#fx-pino .fx-pino-alvo{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);pointer-events:none;color:var(--brand);filter:drop-shadow(0 4px 6px rgba(0,0,0,.3));z-index:2}
+#fx-pino .fx-pino-sombra{position:absolute;left:50%;top:50%;width:10px;height:4px;margin:-2px 0 0 -5px;border-radius:50%;background:rgba(0,0,0,.35);z-index:1;pointer-events:none}
+#fx-pino .fx-pino-topo{position:absolute;top:14px;left:14px;right:14px;z-index:3;display:flex;gap:10px;align-items:center;background:var(--surface);border-radius:16px;padding:12px 14px;box-shadow:0 8px 24px rgba(20,16,40,.16)}
+#fx-pino .fx-pino-topo b{display:block;font-size:15px}
+#fx-pino .fx-pino-topo span{font-size:12.5px;color:var(--muted)}
+#fx-pino .fx-pino-pe{background:var(--surface);padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;margin-top:-18px;position:relative;z-index:3;box-shadow:0 -6px 24px rgba(20,16,40,.10)}
+#fx-pino .fx-pino-end{font-size:14px;font-weight:600;margin-bottom:4px}
+#fx-pino .fx-pino-dica{font-size:12.5px;color:var(--muted);margin-bottom:14px}
+#fx-pino .fx-pino-bts{display:flex;gap:10px}
+#fx-pino .fx-pino-bts .btn{flex:1}
+
+.fxs.fx-buscando-wrap{position:fixed;inset:0;z-index:98000;background:rgb(12 9 20 / .45)}
+.fxs .radio.on{border-color:var(--brand)}
+/* ET-1 (teste do dono 22/12): placeholder do código de entrega estourava a tela por causa do espaçamento entre letras. */
+#ent-sheet-code-input::placeholder,#ent-sheet-coleta-code-input::placeholder,.ent-sheet-code-box input::placeholder,#ent-sheet-devolucao-code-input::placeholder{letter-spacing:normal;font-size:15px;font-family:inherit;font-weight:500}
+#ent-sheet-code-input,#ent-sheet-coleta-code-input,.ent-sheet-code-box input{min-width:0;max-width:100%;text-overflow:ellipsis}
+/* LJ-1: carrossel de banners igual ao protótipo (desliza para os lados + bolinhas) também no início do lojista. */
+.fxs .fx-car:has(.rastreio-pub-banners.hidden){display:none}
+.fxs .fx-car .rastreio-pub-banners{display:flex!important;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;aspect-ratio:auto!important;max-height:none!important;height:auto!important;border-radius:0!important;background:none!important;box-shadow:none!important;scrollbar-width:none;margin:0 -18px!important;padding:2px 18px 6px!important;scroll-padding:0 18px;width:auto!important;max-width:none!important;overflow-y:hidden}
+.fxs .fx-car .rastreio-pub-banners.hidden{display:none!important}
+.fxs .fx-car .rastreio-pub-banners::-webkit-scrollbar{display:none}
+.fxs .fx-car .rastreio-pub-banners::after{display:none}
+.fxs .fx-car .rastreio-pub-banner-item{position:relative!important;inset:auto!important;flex:0 0 86%;opacity:1!important;visibility:visible!important;transform:none!important;pointer-events:auto!important;scroll-snap-align:start;border-radius:20px;overflow:hidden;aspect-ratio:2.5/1;display:block;box-shadow:var(--shadow)}
+.fxs .fx-car .rastreio-pub-banners .rastreio-pub-banner-item:only-child{flex-basis:100%}
+.fxs .fx-car .rastreio-pub-banner-item img{width:100%;height:100%;object-fit:cover;display:block}
+.fxs .fx-car .rastreio-pub-banner-item::after{content:"PATROCINADO";position:absolute;top:10px;right:10px;padding:3px 8px;border-radius:7px;background:#000000a6;color:#fff;font-size:10px;font-weight:700;letter-spacing:.06em}
+.fxs .fx-car .fx-dots{margin-top:6px}
+.fxs .fx-car .fx-dots i{background:var(--surface-3)}
+.fxs .fx-car .fx-dots i.on{background:var(--brand)}
+/* LJ-8: Meus clientes. */
+.fxs.fx-mc-wrap{position:fixed;inset:0;z-index:9000;background:var(--bg);overflow:auto}
+.fxs.fx-mc-wrap .scr{min-height:100%}
+.fxs .fx-mc-row{width:100%;background:none;border:0;text-align:left;color:inherit;cursor:pointer;font:inherit}
+.fxs .fx-mc-end{display:flex;gap:12px;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--surface);margin-bottom:10px}
+.fxs .fx-mc-end.principal{border-color:color-mix(in srgb,var(--ok) 45%,var(--line));box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 10%,transparent)}
+.fxs .fx-mc-end-ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--surface-2);color:var(--muted)}
+.fxs .fx-mc-end.principal .fx-mc-end-ic{background:color-mix(in srgb,var(--ok) 14%,var(--surface));color:var(--ok)}
+.fxs .fx-mc-end-l{font-size:14px;margin-top:4px}
+.fxs .fx-mc-end small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.fxs .fx-mc-add{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:48px;border:1.5px dashed var(--line);border-radius:16px;background:none;color:var(--brand);font:600 14.5px inherit;cursor:pointer}
+/* LJ-9: dados da conta e endereço em grupos. */
+.fxs .fx-perfil-topo{display:flex;align-items:center;gap:14px;padding:14px;margin-bottom:12px;border-radius:20px;background:linear-gradient(135deg,color-mix(in srgb,var(--brand) 12%,var(--surface)),var(--surface))}
+.fxs .fx-perfil-topo b{display:block;font-size:17px}
+.fxs .fx-perfil-topo small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.fxs .fx-grupo{border:1px solid var(--line);border-radius:18px;padding:14px 14px 4px;margin-bottom:12px;background:var(--surface)}
+.fxs .fx-grupo-t{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 2px 10px}
+.fxs #edit-email{color:var(--muted)}
+/* LJ-6: detalhe do pedido dentro da rota, enxuto. */
+.fxs #fx-btn-filtro-pedidos{position:relative}
+.fxs #fx-btn-filtro-pedidos.fx-filtro-on{background:var(--brand-soft);color:var(--brand)}
+.fxs #fx-btn-filtro-pedidos.fx-filtro-on::after{content:'';position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 2px var(--surface)}
+.fxs .fx-fp-aviso{display:flex;align-items:center;gap:8px;margin:4px 0 12px;padding:9px 12px;border-radius:14px;background:var(--brand-soft);color:var(--brand);font-size:13px;font-weight:600}
+.fxs .fx-fp-aviso span{flex:1}
+.fxs .fx-fp-aviso button{border:0;background:none;color:var(--brand);font:inherit;text-decoration:underline;cursor:pointer}
+.fxs .fx-rd-det{margin-top:8px;padding:0;display:flex;flex-direction:column;gap:9px}
+.fxs .fx-rd-cab{display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer}
+.fxs .fx-rd-cab>div:first-child{flex:1;min-width:0}
+.fxs .fx-rd-bts{display:flex;flex-direction:column;gap:8px;margin-top:2px}
+.fxs .fx-rd-bt{flex:none;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 10px;border:0;border-radius:12px;background:var(--brand-soft);color:var(--brand);font-family:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;transition:transform .12s}
+.fxs .fx-rd-bt:active{transform:scale(.97)}
+.fxs .fx-rd-bt.wa{background:#e3f7eb;color:#128c4a}
+[data-theme="dark"] .fxs .fx-rd-bt.wa{background:#12341f;color:#4ade80}
+.fxs .fx-rd-ics{display:flex;gap:6px;flex:none}
+.fxs .fx-rd-ic{width:34px;height:34px;border-radius:12px;border:0;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);cursor:pointer;transition:transform .12s}
+.fxs .fx-rd-ic:active{transform:scale(.92)}
+.fxs .fx-rd-ic.wa{background:#e3f7eb;color:#128c4a}
+[data-theme="dark"] .fxs .fx-rd-ic.wa{background:#12341f;color:#4ade80}
+.fxs .fx-rd-chev{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:10px;color:var(--muted);transition:transform .18s}
+.fxs .fx-rd-tag{flex:none;display:inline-flex;margin-right:-4px}
+.fxs .fx-rd-pe{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px}
+.fxs .fx-rd-i.aberto .fx-rd-chev{transform:rotate(180deg)}
+.fxs .fx-rd-linha{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fxs .fx-rd-l{display:flex;gap:8px;align-items:center;font-size:13.5px;line-height:1.4;color:var(--ink-2)}
+.fxs .fx-rd-l>span{flex:1;min-width:0}
+.fxs .tl .fx-rd-l b{display:inline;color:var(--ink);font-weight:600;font-size:inherit}
+.fxs .fx-rd-l>svg{flex:none;align-self:flex-start;margin-top:2px;color:var(--muted)}
+.fxs .fx-dev{padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 26px -18px #0004}
+.fxs .fx-dev-txt{margin:12px 0 14px;font-size:13.5px;line-height:1.45;color:var(--ink-2)}
+.fxs .fx-dev-ou{display:flex;align-items:center;gap:10px;margin:16px 0 12px;color:var(--muted);font-size:12.5px}
+.fxs .fx-dev-ou::before,.fxs .fx-dev-ou::after{content:"";flex:1;height:1px;background:var(--line)}
+.fxs .fx-dev-qr{display:block;width:168px;height:168px;margin:0 auto 12px;border-radius:12px}
+.fxs .fx-dev-pix{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:14px;background:var(--surface-2)}
+.fxs .fx-dev-pix .mono{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--ink-2)}
+.fxs .fx-dev-esp{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;font-size:13px;color:var(--ink-2)}
+.fxs .fx-dev-dot{width:8px;height:8px;border-radius:50%;background:var(--warn,#f59e0b);animation:fxDevPulse 1.2s infinite}
+@keyframes fxDevPulse{50%{opacity:.25}}
+.fxs .fx-dev-teste{display:block;width:100%;margin-top:12px;padding:8px;border:1px dashed var(--line);border-radius:12px;background:none;font:inherit;font-size:12.5px;color:var(--muted);cursor:pointer}
+.fxs .fx-dev-cod{display:block;margin-top:8px;font-size:28px;letter-spacing:6px;color:var(--brand)}
+.fxs .tile-danger{background:var(--danger-soft);color:var(--danger)}
+.fxs .fx-rd-det .kv{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.fxs .fx-rd-det .kv span{color:var(--muted)}
+.fxs .fx-rd-det .kv b{text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fxs .fx-rd-obs{display:flex;gap:8px;align-items:flex-start;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--surface);font-size:13px;color:var(--ink)}
+.fxs .fx-rd-obs svg{flex:none;margin-top:2px;color:var(--muted)}
+.fxs .fx-rd-ver{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;padding:2px 0;border:0;background:none;color:var(--brand);font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+/* EN-2: erros do cadastro e botão apagado enquanto falta algo. */
+.fxs .fld.fx-erro .inp,.fxs .inp.fx-erro{border-color:var(--danger)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 14%,transparent)}
+.fxs .fx-erro .check,.fxs .check.fx-erro{border-color:var(--danger)}
+.fxs .fx-erro-msg{color:var(--danger);font-size:12.5px;font-weight:600;margin:-8px 4px 12px}
+.fxs .btn.fx-btn-off{opacity:.5}
+/* LJ-2: prévia do anexo do chat compacta, logo acima do campo de mensagem. */
+.fxs .fx-chat-prev{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--shadow)}
+.fxs .fx-chat-prev img{width:56px;height:56px;object-fit:cover;border-radius:12px;flex:none}
+.fxs .fx-chat-prev span{flex:1;min-width:0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fxs .fx-chat-prev b{display:block;color:var(--ink);font-size:14px}
+.fxs .radio.on::after{content:'';width:11px;height:11px;border-radius:99px;background:var(--brand)}
 .fxs .opt.active{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 5%,var(--surface));box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 12%,transparent)}
 .fxs .opt.active .radio{border-color:var(--brand)}
 .fxs .opt.active .radio::after{content:'';width:11px;height:11px;border-radius:99px;background:var(--brand)}
@@ -162,8 +283,21 @@ body:not(.usuario-entregador) #main-nav [data-nav-target="view-perfil"]{order:5}
 /* Chat fora da barra de abas (protótipo: entra pelo atalho do Início, Rota ao vivo, Coleta e Entrega). */
 #main-nav #nav-chat{display:none!important}
 .fxs .qa .fx-chat-atalho,.fxs .ab-r .fx-chat-atalho{position:relative}
+.fxs .qa .fx-pend-atalho{position:relative}
+.fxs .fx-pend-n{position:absolute;top:-4px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger);color:#fff;font:700 11px/18px inherit;font-style:normal;text-align:center}
 .fxs .fx-chat-atalho.has-unread::after{content:'';position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:99px;background:var(--amber);border:2px solid var(--surface);box-shadow:0 0 0 3px color-mix(in srgb,var(--amber) 28%,transparent)}
 .fxs .qa .fx-chat-atalho.has-unread::after{top:4px;right:4px}
+.fxs .fx-sino,.gh-bell{position:relative!important}
+.fxs .fx-sino .fx-sino-n,.gh-bell .fx-sino-n,i.fx-sino-n{position:absolute!important;display:block!important;top:3px;right:3px;left:auto;bottom:auto;width:auto!important;min-width:18px;height:18px!important;padding:0 5px!important;margin:0!important;border-radius:99px!important;background:var(--danger,#e5484d)!important;color:#fff!important;font:700 11px/18px var(--font,system-ui,sans-serif)!important;font-style:normal!important;letter-spacing:0;text-align:center;box-shadow:0 0 0 2px var(--surface,#fff);pointer-events:none;box-sizing:border-box;z-index:2}
+.fxs .fx-sino .fx-sino-n.hidden,.gh-bell .fx-sino-n.hidden,i.fx-sino-n.hidden{display:none!important}
+.gh-bell .fx-sino-n{top:-5px!important;right:-5px!important}
+.gh-bell.has-unread .dot{display:none!important}
+.fx-chat-cont{position:relative!important}
+.fx-chat-cont>.fx-sino-n{top:-6px!important;right:-8px!important}
+.fxs .qa .fx-chat-cont>.fx-sino-n{top:0!important;right:0!important}
+.loja-sidebar-link.fx-chat-cont>.fx-sino-n{top:50%!important;right:12px!important;transform:translateY(-50%)}
+.fxs .fx-chat-n{display:inline-block;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--brand);color:#fff;font:700 11px/20px var(--font,system-ui);font-style:normal;text-align:center;margin-top:4px;box-sizing:border-box}
+.fxs .fx-chat-n.hidden{display:none}
 .fxs .fx-entrega-chat{position:absolute!important;z-index:22;top:calc(env(safe-area-inset-top,0px) + 12px);right:14px}
 /* Cabeçalho do cliente: marca à esquerda, ações à direita (redesign 2026-12-13). */
 .rastreio-pub-header-row{grid-template-columns:auto 1fr!important;margin:6px 0 18px!important}
@@ -1052,6 +1186,7 @@ body:not(.usuario-entregador) #modal-pagamento .fx-so-ent{display:none!important
 .fxs.fx-rastreio{display:block;padding:0 0 30px;background:none}
 .fxs .fx-rastreio-mapa{height:300px;border-radius:24px;overflow:hidden;position:relative;background:var(--surface-2)}
 .fxs .fx-rastreio-mapa iframe{width:100%;height:100%;border:0;display:block}
+.fxs iframe[src*="google.com/maps"]{background:var(--surface-2)}
 .fxs .fx-rastreio-mapa svg{width:100%;height:100%;display:block}
 .fxs .fx-rastreio-folha{position:relative;margin-top:-34px;padding:8px 18px 22px;border-radius:30px;background:var(--surface);box-shadow:0 -16px 40px -16px rgb(20 16 40 / .3)}
 .fxs .fx-rastreio-folha .grab{width:40px;height:5px;border-radius:9px;background:var(--surface-3);margin:4px auto 14px}

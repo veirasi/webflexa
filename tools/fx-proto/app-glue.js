@@ -10,6 +10,10 @@ window.FX_PLACEHOLDERS = {
 window.fxSelecionarTipo = function (tipo) {
   window.fxTipoCadastro = tipo;
   if (tipo !== 'cliente' && typeof window.selecionarTipoCadastro === 'function') window.selecionarTipoCadastro(tipo);
+  // EN-3 (teste do dono 22/12): escolher "cliente" depois de "entregador" deixava a CNH na tela.
+  const gCnh = document.getElementById('group-cnh');
+  if (gCnh) gCnh.classList.toggle('hidden', tipo !== 'entrega');
+  if (window.fxValidarCadastroAoVivo) window.fxValidarCadastroAoVivo();
   document.querySelectorAll('[data-fx-tipo-card]').forEach((c) => c.classList.toggle('active', c.dataset.fxTipoCard === tipo));
   document.querySelectorAll('[data-fx-so]').forEach((el) => el.classList.toggle('hidden', !el.dataset.fxSo.split(' ').includes(tipo)));
   const lbl = document.getElementById('label-nome');
@@ -58,8 +62,11 @@ window.fxBuscarCep = async function (valor) {
   const geral = document.getElementById('fx-cep-geral');
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
   if (cep.length !== 8) { if (card) card.classList.add('hidden'); if (badge) badge.classList.add('hidden'); if (geral) geral.classList.add('hidden'); return; }
+  // Trocou o CEP: apaga rua/bairro/cidade/UF do CEP anterior antes de buscar.
+  if (cep !== window.fxCadCepCamposDe) { ['fx-cad-rua', 'fx-cad-bairro', 'fx-cad-cidade', 'fx-cad-uf'].forEach((id) => set(id, '')); window.fxCadCepCamposDe = cep; }
   try {
     const res = await fetch('https://viacep.com.br/ws/' + cep + '/json/');
+    if (String(document.getElementById('fx-cad-cep')?.value || '').replace(/\D/g, '') !== cep) return; // já digitou outro CEP
     const d = await res.json();
     if (d.erro) throw new Error('cep');
     set('fx-cad-cidade', d.localidade); set('fx-cad-uf', d.uf);
@@ -71,6 +78,8 @@ window.fxBuscarCep = async function (valor) {
     document.getElementById('fx-cep-rua').textContent = d.logradouro || (d.localidade + '/' + d.uf);
     document.getElementById('fx-cep-local').textContent = ehGeral ? 'CEP geral da cidade' : [d.bairro, d.localidade && (d.localidade + '/' + d.uf)].filter(Boolean).join(' · ');
     if (card) card.classList.remove('hidden');
+    // EN-2: mapa de verdade do CEP (Google Maps) no lugar do desenho.
+    if (window.fxMapaCep) window.fxMapaCep([d.logradouro, d.bairro, d.localidade, d.uf, cep].filter(Boolean).join(', '));
     if (badge) { badge.textContent = ehGeral ? 'CEP geral' : 'Encontrado'; badge.className = ehGeral ? 'bd bd-amber' : 'bd bd-ok'; }
     if (ehGeral) { const r = document.getElementById('fx-cad-rua'); if (r) r.focus(); }
   } catch (e) {
@@ -83,14 +92,80 @@ window.fxBuscarCep = async function (valor) {
   }
 };
 
+/* EN-2 (teste do dono 22/12): o "Continuar" e o "Criar minha conta" deixavam avançar
+   com campo vazio ou errado. Agora cada passo é conferido: o botão fica apagado enquanto
+   falta algo e, ao tocar, o campo com problema fica vermelho com o motivo embaixo. */
+const fxCadVal = (id) => String(document.getElementById(id)?.value || '').trim();
+const fxCadVisivel = (id) => { const el = document.getElementById(id); return !!el && !el.closest('.hidden'); };
+const fxDigitos = (v) => String(v || '').replace(/\D/g, '');
+function fxWhatsOk(v) { let d = fxDigitos(v); if (/^55\d{10,11}$/.test(d)) d = d.slice(2); return /^[1-9]\d(9\d{8}|[2-8]\d{7})$/.test(d); }
+function fxErrosPassoCadastro(passo) {
+  const tipo = window.fxTipoCadastro || 'loja';
+  const e = [];
+  if (passo === 'dados') {
+    if (fxCadVal('input-nome').length < 2) e.push(['input-nome', tipo === 'loja' ? 'Digite o nome da loja.' : 'Digite seu nome.']);
+    if (fxCadVisivel('fx-cad-responsavel') && fxCadVal('fx-cad-responsavel').length < 2) e.push(['fx-cad-responsavel', 'Digite seu nome.']);
+    if (tipo === 'entrega' && fxDigitos(fxCadVal('input-cnh')).length !== 11) e.push(['input-cnh', 'A CNH tem 11 números.']);
+    if (!fxWhatsOk(fxCadVal('input-whatsapp-cad'))) e.push(['input-whatsapp-cad', 'WhatsApp com DDD, ex.: (11) 98765-4321.']);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(fxCadVal('fx-cad-email'))) e.push(['fx-cad-email', 'Digite um e-mail válido.']);
+    if (fxCadVisivel('fx-cad-senha-bloco') && !/^(?=.*[A-Za-z])(?=.*\d).{6,}$/.test(document.getElementById('pass-cad')?.value || '')) e.push(['pass-cad', 'Mínimo 6 caracteres, com letras e números.']);
+  }
+  if (passo === 'endereco') {
+    if (fxDigitos(fxCadVal('fx-cad-cep')).length !== 8) e.push(['fx-cad-cep', 'O CEP tem 8 números.']);
+    if (fxCadVal('fx-cad-rua').length < 3) e.push(['fx-cad-rua', 'Digite a rua.']);
+    if (!fxCadVal('fx-cad-num')) e.push(['fx-cad-num', 'Digite o número (ou "s/n").']);
+    if (fxCadVal('fx-cad-bairro').length < 2) e.push(['fx-cad-bairro', 'Digite o bairro.']);
+    if (fxCadVal('fx-cad-cidade').length < 2) e.push(['fx-cad-cidade', 'Digite a cidade.']);
+    if (!/^[A-Za-z]{2}$/.test(fxCadVal('fx-cad-uf'))) e.push(['fx-cad-uf', 'UF com 2 letras.']);
+    const aceite = document.getElementById('cadastro-aceite-termos');
+    if (!aceite || !aceite.classList.contains('fx-on')) e.push(['cadastro-aceite-termos', 'Aceite os Termos de uso e a Política de privacidade.']);
+  }
+  return e;
+}
+function fxMostrarErrosCadastro(passo, erros) {
+  const raiz = document.querySelector(`#view-auth [data-auth-step="cadastro-${passo}"]`) || document;
+  raiz.querySelectorAll('.fx-erro').forEach((x) => x.classList.remove('fx-erro'));
+  raiz.querySelectorAll('.fx-erro-msg').forEach((x) => x.remove());
+  erros.forEach(([id, msg]) => {
+    const el = document.getElementById(id); if (!el) return;
+    const caixa = el.closest('.fld') || el.closest('label') || el;
+    caixa.classList.add('fx-erro');
+    const m = document.createElement('div'); m.className = 'fx-erro-msg'; m.textContent = msg;
+    caixa.insertAdjacentElement('afterend', m);
+  });
+  if (erros.length) { const p = document.getElementById(erros[0][0]); if (p && p.focus && p.tagName === 'INPUT') p.focus(); }
+}
+window.fxValidarCadastroAoVivo = function () {
+  const b2 = document.getElementById('fx-cad-continuar'); if (b2) b2.classList.toggle('fx-btn-off', fxErrosPassoCadastro('dados').length > 0);
+  const b3 = document.getElementById('fx-cad-criar'); if (b3) b3.classList.toggle('fx-btn-off', fxErrosPassoCadastro('endereco').length > 0);
+};
+document.addEventListener('input', (ev) => {
+  if (!ev.target.closest || !ev.target.closest('#view-auth')) return;
+  const caixa = ev.target.closest('.fx-erro');
+  if (caixa) { caixa.classList.remove('fx-erro'); const m = caixa.nextElementSibling; if (m && m.classList.contains('fx-erro-msg')) m.remove(); }
+  window.fxValidarCadastroAoVivo();
+});
+document.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('#cadastro-aceite-termos')) setTimeout(window.fxValidarCadastroAoVivo, 0); });
+window.fxAvancarCadastro = function () {
+  const erros = fxErrosPassoCadastro('dados');
+  fxMostrarErrosCadastro('dados', erros);
+  if (erros.length) return;
+  window.mostrarPassoAuth && window.mostrarPassoAuth('cadastro-endereco');
+  setTimeout(window.fxValidarCadastroAoVivo, 0);
+};
+
 window.fxFinalizarCadastro = function () {
+  const erros = fxErrosPassoCadastro('endereco');
+  fxMostrarErrosCadastro('endereco', erros);
+  if (erros.length) return;
   const aceite = document.getElementById('cadastro-aceite-termos');
   if (!aceite || !aceite.classList.contains('fx-on')) { alert('Você precisa aceitar os Termos de uso e a Política de privacidade para continuar.'); return; }
   if (window.fxTipoCadastro === 'cliente') {
-    // Cadastro de cliente ainda não tem back-end: segue o fluxo visual até o código.
-    const tel = document.getElementById('input-whatsapp-cad')?.value || '';
-    const alvo = document.getElementById('fx-otp-telefone'); if (alvo) alvo.textContent = tel || 'seu WhatsApp';
-    window.mostrarPassoAuth && window.mostrarPassoAuth('verificar-codigo');
+    // Cadastro de cliente ainda não cria a conta (fica para o dia do cliente).
+    // A etapa "Digite o código" pelo WhatsApp foi TIRADA do fluxo (pedido do dono, 22/12):
+    // precisa de serviço pago de mensagens. A tela app-verificar-codigo continua no código,
+    // sem ninguém abrir — FUTURO, ver docs/redesign-backend-pendente.md.
+    window.fxEmBreve && window.fxEmBreve('Cadastro de cliente');
     return;
   }
   // A tela nova não tem "confirmar senha": a confirmação usa a mesma senha digitada.
@@ -145,7 +220,15 @@ function fxRotaCabecalho(passo, titulo, botao) {
 window.fxMontarOrdemRota = function () {
   const itens = [...document.querySelectorAll('#rota-pending-list .fx-pend.selected')];
   const ordem = document.getElementById('fx-rota-ordem');
-  if (ordem) ordem.innerHTML = itens.map((it, i) => `<div class="tl-i"><span class="tl-d">${i + 1}</span><div><b>${it.dataset.nome || 'Cliente'}</b><small>${it.dataset.cidade || ''}</small></div><time>${it.dataset.frete || ''}</time></div>`).join('') || '<p class="tiny muted" style="margin:0">Nenhum pacote selecionado.</p>';
+  // Ordem real da rota (por proximidade, a mesma que vai para o entregador) e horário estimado de cada parada.
+  const resumo = typeof window.fxRotaDraftResumo === 'function' ? window.fxRotaDraftResumo() : null;
+  const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const hora = (min) => new Date(Date.now() + min * 60000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const paradas = resumo && resumo.paradas.length ? resumo.paradas : itens.map((it) => ({ nome: it.dataset.nome, endereco: it.dataset.cidade }));
+  const passo = resumo && resumo.min > 0 && paradas.length ? resumo.min / paradas.length : 0;
+  if (ordem) ordem.innerHTML = paradas.map((p, i) => `<div class="tl-i"><span class="tl-d">${i + 1}</span><div><b>${esc(p.nome || 'Cliente')}</b><small>${esc(p.endereco || '')}</small></div>${passo ? `<time>~${hora(passo * (i + 1))}</time>` : ''}</div>`).join('') || '<p class="tiny muted" style="margin:0">Nenhum pacote selecionado.</p>';
+  const dist = document.getElementById('fx-rota-dist'); if (dist) dist.textContent = resumo && resumo.km > 0 ? `${resumo.km.toFixed(1).replace('.', ',')} km` : '—';
+  const tempo = document.getElementById('fx-rota-tempo'); if (tempo) tempo.textContent = resumo && resumo.min > 0 ? (resumo.min >= 60 ? `~${Math.floor(resumo.min / 60)}h${String(Math.round(resumo.min % 60)).padStart(2, '0')}` : `~${Math.round(resumo.min)} min`) : '—';
   const p = document.getElementById('fx-rota-paradas'); if (p) p.textContent = itens.length;
   const c = document.getElementById('fx-rota-cidades'); const sc = document.getElementById('rota-selected-cities'); if (c && sc) c.textContent = sc.textContent.replace(' cidades', '');
   const f = document.getElementById('fx-rota-frete'); const tot = document.getElementById('rota-preview-total'); if (f && tot) f.textContent = tot.textContent;
@@ -171,16 +254,54 @@ window.fxMontarOrdemRota = function () {
   }
   const loc = document.getElementById('fx-rota-coleta-local'); const uf = document.getElementById('local-coleta-cidade-uf'); if (loc && uf && uf.textContent.trim() && uf.textContent.trim() !== '--') loc.textContent = uf.textContent.trim();
 };
+// Rodapé do criar rota: a soma ("5 pacotes selecionados · R$ 64,50") só no passo 1, como no protótipo.
+function fxRotaRodape() {
+  const sum = document.getElementById('fx-rota-foot-sum');
+  const foot = document.getElementById('fx-rota-foot');
+  const passo1 = fxVis('rota-flow-step-1');
+  if (sum) sum.style.display = passo1 ? '' : 'none';
+  if (foot) foot.classList.toggle('foot-card', passo1);
+  const b = document.getElementById('rota-flow-action-btn');
+  if (b && passo1) b.innerHTML = `Continuar ${window.FX ? FX.ic('arrowR', 18) : ''}`;
+}
+window.fxRotaRodape = fxRotaRodape;
+window.fxTrocarColetaRota = function () { fxEmBreve('Trocar o local de coleta'); }; // ESTÁTICO — backend pendente: coleta em outro endereço (hoje é sempre o endereço da loja).
+// "Expira em 29:59" do Pix da rota: o Pix vale 30 min a partir de quando o código aparece.
+(function () {
+  let fim = 0, timer = null;
+  function pintar() {
+    const box = document.getElementById('fx-rota-pix-expira'); const t = document.getElementById('fx-rota-pix-expira-t');
+    if (!box || !t) return;
+    const resta = Math.max(0, fim - Date.now());
+    box.style.display = fim ? 'flex' : 'none';
+    t.textContent = `${String(Math.floor(resta / 60000)).padStart(2, '0')}:${String(Math.floor(resta / 1000) % 60).padStart(2, '0')}`;
+    t.style.color = resta < 60000 ? 'var(--danger)' : 'var(--brand)';
+    if (!resta) { clearInterval(timer); timer = null; }
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const code = document.getElementById('rota-pix-code');
+    if (!code) return;
+    new MutationObserver(() => {
+      const txt = (code.textContent || '').trim();
+      if (txt && txt !== '--' && txt.length > 20) { fim = Date.now() + 30 * 60000; if (!timer) timer = setInterval(pintar, 1000); }
+      else { fim = 0; }
+      pintar();
+    }).observe(code, { childList: true, characterData: true, subtree: true });
+  });
+})();
 window.fxAcaoRota = async function () {
   if (fxVis('fx-rota-step-coleta')) {
     document.getElementById('fx-rota-step-coleta').classList.add('hidden');
     document.getElementById('rota-flow-step-2').classList.remove('hidden');
     fxRotaCabecalho('Passo 3 de 3', 'Pagamento', null);
-    const b = document.getElementById('rota-flow-action-btn'); if (b) b.textContent = 'Já paguei · verificar';
+    const b = document.getElementById('rota-flow-action-btn'); if (b) b.textContent = 'Já paguei · publicar rota';
+    window.fxPintarResumoPagamentoRota?.();
+    fxRotaRodape();
     return;
   }
   const estavaNoPasso1 = fxVis('rota-flow-step-1');
   if (typeof window.acaoPrincipalModalRota === 'function') await window.acaoPrincipalModalRota();
+  setTimeout(fxRotaRodape, 0);
   if (estavaNoPasso1 && fxVis('rota-flow-step-2')) {
     window.fxMontarOrdemRota();
     document.getElementById('rota-flow-step-2').classList.add('hidden');
@@ -231,7 +352,8 @@ window.fxAtualizarDetalheEnvio = function () {
 window.fxWhatsDetalhe = function (aviso) {
   const num = (document.getElementById('envio-detalhe-whatsapp')?.textContent || '').replace(/\D/g, '');
   if (!num) { alert('Este cliente não tem WhatsApp cadastrado.'); return; }
-  const pedido = document.getElementById('envio-detalhe-pedido')?.textContent || 'seu pedido';
+  const cod = (document.getElementById('envio-detalhe-pedido')?.textContent || '').trim();
+  const pedido = cod ? `Seu pedido ${cod}` : 'Seu pedido';
   const txt = aviso ? `Olá! ${pedido} foi registrado e você vai receber o código de entrega por aqui.` : '';
   window.open(`https://wa.me/${num.length <= 11 ? '55' + num : num}${txt ? '?text=' + encodeURIComponent(txt) : ''}`, '_blank');
 };
@@ -278,6 +400,7 @@ document.addEventListener('DOMContentLoaded', () => {
    "Extrato" abre o financeiro já no extrato. */
 window.fxAbrirFinanceiro = function (modo) {
   if (typeof window.abrirPagamento === 'function') window.abrirPagamento();
+  setTimeout(() => window.fxAtualizarPendencias?.(), 400);
   setTimeout(() => {
     if (modo === 'saldo') window.fxAbrirAddSaldo(true);
     if (modo === 'extrato') { const el = document.getElementById('pag-extrato-list'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
@@ -331,7 +454,7 @@ window.fxSalvarFin = async function () {
 document.addEventListener('DOMContentLoaded', () => {
   const orig = window.abrirPagamento;
   if (typeof orig !== 'function' || orig.__fx) return;
-  const novo = function () { const r = orig.apply(this, arguments); window.fxFinFolha(null); setTimeout(window.fxAtualizarResumoFin, 900); setTimeout(window.fxAtualizarResumoFin, 2500); return r; };
+  const novo = function () { const r = orig.apply(this, arguments); window.fxFinFolha(null); setTimeout(window.fxAtualizarResumoFin, 900); setTimeout(window.fxAtualizarResumoFin, 2500); setTimeout(() => window.fxAtualizarPendencias?.(), 600); return r; };
   novo.__fx = true; window.abrirPagamento = novo;
 });
 
@@ -372,6 +495,15 @@ window.fxFiltroNotif = function (btn, cat) {
     l.classList.toggle('hidden', !vis);
     const sec = l.previousElementSibling; if (sec) sec.classList.toggle('hidden', !vis);
   });
+  // Aba sem nenhum aviso: mostra uma mensagem em vez da tela em branco.
+  const lista = document.getElementById('notificacoes-lista');
+  if (!lista) return;
+  lista.querySelector('.fx-notif-vazio')?.remove();
+  const algum = [...lista.querySelectorAll('.fx-notif')].some((r) => !r.classList.contains('hidden'));
+  if (!algum && lista.querySelector('.fx-notif')) {
+    const txt = cat === 'pag' ? ['Nenhum aviso de pagamento', 'Entradas e saídas da carteira aparecem aqui.'] : ['Nenhum aviso de rota', 'Aceites, coletas e entregas aparecem aqui.'];
+    lista.insertAdjacentHTML('beforeend', `<div class="center fx-notif-vazio" style="padding:40px 12px">${window.FX?.tile ? FX.tile(cat === 'pag' ? 'wallet' : 'moto', 'brand') : ''}<b style="display:block;font-size:15px;margin-top:12px">${txt[0]}</b><small class="muted">${txt[1]}</small></div>`);
+  }
 };
 
 /* Novo cliente: CEP busca sozinho ao completar 8 números e mostra a tag (OK verde, como no protótipo). */
@@ -397,12 +529,25 @@ window.fxCardCepCliente = function (d) {
 };
 // Busca própria do Novo cliente: não depende de outra função; com tempo-limite.
 let fxCepClienteUltimo = '';
+// CEP a que pertencem a rua/bairro/cidade/UF que estão nos campos agora.
+// Trocou o CEP → esses campos são apagados ANTES da busca, para nunca sobrar
+// rua ou cidade do CEP anterior (erro apontado no teste de 22/12).
+let fxCepClienteCamposDe = '';
+window.fxCepClienteSincronizar = function () {
+  fxCepClienteCamposDe = String(document.getElementById('new-cli-cep')?.value || '').replace(/\D/g, '');
+  fxCepClienteUltimo = fxCepClienteCamposDe.length === 8 ? fxCepClienteCamposDe : '';
+};
 let fxCepClienteTimer = null;
 window.fxCepClienteDigitado = function (valor) {
   const cep = String(valor || '').replace(/[^0-9]/g, '');
   if (cep.length !== 8) { fxCepClienteUltimo = ''; window.fxBadgeCepCliente(null); window.fxCardCepCliente(null); return; }
   if (cep === fxCepClienteUltimo) return;
   fxCepClienteUltimo = cep;
+  const trocouCep = cep !== fxCepClienteCamposDe;
+  if (trocouCep) {
+    ['new-cli-rua', 'new-cli-bairro', 'new-cli-cidade', 'new-cli-estado'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
+    fxCepClienteCamposDe = cep;
+  }
   window.fxBadgeCepCliente('busca');
   clearTimeout(fxCepClienteTimer);
   fxCepClienteTimer = setTimeout(async () => {
@@ -417,8 +562,10 @@ window.fxCepClienteDigitado = function (valor) {
       if (cep !== fxCepClienteUltimo) return; // o usuário já mudou o CEP
       if (!d || d.erro) throw new Error('cep');
       liberar(false);
-      if (d.logradouro) set('new-cli-rua', d.logradouro);
-      if (d.bairro) set('new-cli-bairro', d.bairro);
+      // Mesmo CEP de antes (só redigitou): não troca a rua/bairro que já estavam.
+      const vazio = (id) => !String(document.getElementById(id)?.value || '').trim();
+      if (d.logradouro && (trocouCep || vazio('new-cli-rua'))) set('new-cli-rua', d.logradouro);
+      if (d.bairro && (trocouCep || vazio('new-cli-bairro'))) set('new-cli-bairro', d.bairro);
       set('new-cli-cidade', d.localidade);
       set('new-cli-estado', d.uf);
       window.fxBadgeCepCliente('ok');
@@ -692,6 +839,19 @@ window.fxCarrosselBanners = function (wrapId, dotsId) {
 
 /* Elementos ESTÁTICOS do redesign (backend pendente): ao tocar, mostra um aviso rápido
    em vez de não fazer nada. Lista completa em docs/redesign-backend-pendente.md. */
+// Aviso rápido no rodapé (mesmo visual do "em breve").
+window.fxToast = function (texto) {
+  let t = document.getElementById('fx-toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'fx-toast';
+    t.style.cssText = 'position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));translate:-50% 0;z-index:99995;max-width:88vw;padding:11px 16px;border-radius:14px;background:#17141f;color:#fff;font:600 13.5px Geist,system-ui,sans-serif;box-shadow:0 12px 30px -12px #0008;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center';
+    document.body.appendChild(t);
+  }
+  t.textContent = texto;
+  t.style.opacity = '1';
+  clearTimeout(t._fx); t._fx = setTimeout(() => { t.style.opacity = '0'; }, 2600);
+};
 window.fxEmBreve = function (nome) {
   let t = document.getElementById('fx-toast');
   if (!t) {

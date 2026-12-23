@@ -424,7 +424,34 @@ function preencherPerfilLojista() {
     aplicarFotoComPlaceholder(fotoEl, dados.foto || '');
     if (whatsEl) whatsEl.innerText = dados.whatsapp || '--';
     if (emailEl) emailEl.innerText = dados.email || firebase.auth().currentUser?.email || '--';
+    // Protótipo: "· lojista desde mar/2025", selo da conta e "N cadastrados".
+    const desdeEl = document.getElementById('fx-perfil-desde');
+    const criada = Number(dados.criadoEm || dados.dataCadastro || 0) || Date.parse(firebase.auth().currentUser?.metadata?.creationTime || '') || 0;
+    if (desdeEl) {
+        const mes = criada ? new Date(criada).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }).replace('.', '').replace(' de ', '/') : '';
+        const temInsta = Boolean(String(dados.instagram || '').trim());
+        if (instaEl) instaEl.style.display = temInsta ? '' : 'none';
+        desdeEl.textContent = mes ? `${temInsta ? ' · ' : ''}lojista desde ${mes}` : '';
+    }
+    const seloEl = document.getElementById('fx-perfil-selo');
+    if (seloEl) {
+        const suspensa = String(dados.status || '').toLowerCase() === 'suspenso';
+        seloEl.textContent = suspensa ? 'Conta suspensa' : 'Conta ativa';
+        seloEl.className = `bd ${suspensa ? 'bd-danger' : 'bd-ok'}`;
+    }
+    const cliEl = document.getElementById('fx-perfil-clientes');
+    if (cliEl) {
+        const n = Array.isArray(clientes) ? clientes.length : Object.keys(dados.clientes || {}).length;
+        cliEl.textContent = n ? `${n} ${n === 1 ? 'cadastrado' : 'cadastrados'}` : 'Nenhum cadastrado ainda';
+    }
 }
+// "Ajuda e suporte" (uma linha no protótipo) abre as 4 opções que o app já tem.
+window.fxAlternarAjudaLoja = function () {
+    const g = document.getElementById('fx-ajuda-grupo'); if (!g) return;
+    const abrir = g.classList.contains('hidden');
+    g.classList.toggle('hidden', !abrir);
+    const seta = document.getElementById('fx-ajuda-seta'); if (seta) seta.style.transform = abrir ? 'rotate(90deg)' : '';
+};
 
 function preencherPerfilEntregador() {
     const dados = window.usuarioLogado || {};
@@ -497,7 +524,20 @@ function geocodeBateComCidadeUf(primeiro, cityEsperada, ufEsperada) {
     const ufOk = !ufEsp || (ufComp === ufEsp);
     return cidadeOk && ufOk;
 }
-async function geocodificarPorCampos(campos = {}) {
+// Precisão do ponto (pedido do dono 22/12: "bloquear"): o Google às vezes devolve
+// só o centro da cidade ou de um CEP geral quando não acha a rua. Isso daria
+// frete errado, então esse resultado é recusado. Aceita: rua/número/local, ou o
+// centro de um CEP de rua (CEP que não termina em 000).
+const FX_TIPOS_GEO_PRECISOS = ['street_address', 'premise', 'subpremise', 'route', 'establishment', 'point_of_interest', 'intersection', 'street_number'];
+function fxGeocodePreciso(primeiro, cep = '') {
+    const tipos = Array.isArray(primeiro?.types) ? primeiro.types : [];
+    if (tipos.some((t) => FX_TIPOS_GEO_PRECISOS.includes(t))) return true;
+    const cepDig = String(cep || '').replace(/\D/g, '');
+    if (tipos.includes('postal_code') && cepDig.length === 8 && !cepDig.endsWith('000')) return true;
+    return false;
+}
+async function geocodificarPorCampos(campos = {}, opts = {}) {
+    const exigirPreciso = opts.preciso !== false;
     if (!GOOGLE_MAPS_KEY) return null;
     const rua = (campos.rua || '').toString().trim();
     const num = (campos.num || '').toString().trim();
@@ -540,6 +580,10 @@ async function geocodificarPorCampos(campos = {}) {
                 });
                 return null;
             }
+            if (exigirPreciso && !fxGeocodePreciso(primeiro, cep)) {
+                setUltimoErroRota('impreciso', { enderecoGoogle, tipos: primeiro?.types || [], formatted: primeiro?.formatted_address || null });
+                return null;
+            }
             return geo;
         }
         setUltimoErroRota('Google Geocoding por campos falhou.', { status: resultado?.status || null, enderecoGoogle });
@@ -554,8 +598,194 @@ function getClienteById(id) {
     return clientes.find((c) => c.id === id) || null;
 }
 
+// Devolve true quando o lojista confirmou o local no mapa (quem chamou tenta de novo).
+async function fxAvisoEnderecoNaoLocalizado() {
+    if (resumoRevisaoAtual?.fxFaltaGeo === 'loja') {
+        await fxDialogo({ icone: 'pin', tom: 'amber', titulo: 'Endereço da loja sem local exato', texto: 'Confira o endereço da sua loja no Perfil. Sem o ponto exato da coleta não dá para calcular o frete.', botaoCancelar: 'Voltar', botaoOk: 'Entendi' });
+        return false;
+    }
+    const cliente = getClienteById(clienteSelecionadoId);
+    if (!cliente) return false;
+    const r = await fxDialogo({
+        icone: 'pin', tom: 'amber',
+        titulo: 'Confirme o local da entrega',
+        texto: 'O mapa não achou a porta exata deste endereço (só a região). Arraste o mapa até o local certo para calcular o frete, ou corrija o endereço do cliente.',
+        opcoes: [], botaoCancelar: 'Corrigir endereço', botaoOk: 'Ajustar no mapa'
+    });
+    if (!r) return false;
+    if (!r.ok) { if (r.botao) abrirEditarCliente(cliente.id); return false; }
+    const campos = extrairCamposEnderecoCliente(cliente);
+    const geo = await fxAjustarPino({ campos, titulo: cliente.nome || 'Cliente' });
+    if (!geo) return false;
+    cliente.geo = geo;
+    cliente.geoSig = assinaturaEndereco(campos);
+    cliente.geoFonte = 'pino';
+    await saveClientes();
+    resumoRevisaoAtual.destinoGeo = geo;
+    window.fxToast?.('Local confirmado.');
+    return true;
+}
+
+// ===== [PINO NO MAPA] (pedido do dono 22/12: "como Uber/99") =====
+// O mapa anda por baixo de um pino fixo no centro; o lojista confirma a porta.
+// Usado quando o Google não acha a rua exata (cidade pequena, rua nova, CEP geral).
+async function fxAjustarPino({ campos = {}, titulo = '', inicial = null } = {}) {
+    let gm;
+    try { gm = await carregarGoogleMapsJs(); } catch (_) { alert('Não foi possível abrir o mapa agora. Verifique a internet.'); return null; }
+    let centro = normalizarGeo(inicial);
+    if (!centro) centro = normalizarGeo(await geocodificarPorCampos(campos, { preciso: false }).catch(() => null));
+    if (!centro) centro = normalizarGeo(await geocodificarEndereco([campos.cidade, campos.estado || campos.uf, 'Brasil'].filter(Boolean).join(', ')).catch(() => null));
+    if (!centro) centro = normalizarGeo(window.usuarioLogado?.endereco?.geo) || { lat: -3.7319, lon: -38.5267 };
+    const endTxt = [campos.rua && `${campos.rua}${campos.num ? ', ' + campos.num : ''}`, campos.bairro, campos.cidade && `${campos.cidade}${(campos.estado || campos.uf) ? '/' + (campos.estado || campos.uf) : ''}`].filter(Boolean).join(' · ');
+    const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    return new Promise((resolve) => {
+        document.getElementById('fx-pino')?.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'fx-pino';
+        wrap.className = 'fxs';
+        const pinSvg = '<svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
+        wrap.innerHTML = `<div class="fx-pino-mapa"><div id="fx-pino-gm"></div><span class="fx-pino-sombra"></span><span class="fx-pino-alvo">${pinSvg}</span>
+            <div class="fx-pino-topo"><div style="flex:1;min-width:0"><b>${esc(titulo || 'Local da entrega')}</b><span>Arraste o mapa até a porta do cliente</span></div></div></div>
+            <div class="fx-pino-pe"><div class="fx-pino-end">${esc(endTxt || 'Endereço do cliente')}</div><div class="fx-pino-dica">O entregador vai até o ponto do pino, e o frete é calculado por ele.</div>
+            <div class="fx-pino-bts"><button type="button" class="btn btn-ghost" data-a="cancelar">Cancelar</button><button type="button" class="btn btn-primary" data-a="ok">Confirmar local</button></div></div>`;
+        (document.getElementById('container') || document.body).appendChild(wrap);
+        const mapa = new gm.Map(wrap.querySelector('#fx-pino-gm'), {
+            center: { lat: centro.lat, lng: centro.lon }, zoom: 17, disableDefaultUI: true, zoomControl: true, gestureHandling: 'greedy', clickableIcons: false
+        });
+        const fim = (val) => { wrap.remove(); resolve(val); };
+        wrap.querySelector('[data-a="cancelar"]').onclick = () => fim(null);
+        wrap.querySelector('[data-a="ok"]').onclick = () => {
+            const c = mapa.getCenter();
+            fim(c ? normalizarGeo({ lat: c.lat(), lon: c.lng(), updatedAt: Date.now() }) : null);
+        };
+    });
+}
+
+// Local escolhido no formulário do cliente (pino ou sugestão), ainda não salvo.
+// Só vale se o endereço do formulário continuar o mesmo de quando foi escolhido.
+let fxGeoPendenteCliente = null;
+function fxCamposFormCliente() {
+    const v = (id) => (document.getElementById(id)?.value || '').trim();
+    return { cep: v('new-cli-cep'), rua: v('new-cli-rua'), num: v('new-cli-num'), bairro: v('new-cli-bairro'), cidade: v('new-cli-cidade'), estado: v('new-cli-estado'), uf: v('new-cli-estado'), comp: v('new-cli-comp') };
+}
+function fxGeoPendenteValido() {
+    if (!fxGeoPendenteCliente) return null;
+    return fxGeoPendenteCliente.sig === assinaturaEndereco(fxCamposFormCliente()) ? fxGeoPendenteCliente : null;
+}
+function fxAtualizarBotaoPino() {
+    const btn = document.getElementById('fx-cli-pino-btn');
+    const txt = document.getElementById('fx-cli-pino-txt');
+    const p = fxGeoPendenteValido();
+    if (btn) btn.classList.toggle('ok', !!p);
+    if (txt) txt.textContent = p ? (p.fonte === 'pino' ? 'Local confirmado no mapa · ajustar' : 'Local encontrado · ajustar no mapa') : 'Ajustar local no mapa';
+}
+window.fxAjustarPinoCliente = async function () {
+    const campos = fxCamposFormCliente();
+    if (!campos.rua || !campos.cidade) { alert('Preencha ao menos rua e cidade antes de ajustar no mapa.'); return; }
+    const atual = fxGeoPendenteValido()?.geo || (clienteEmEdicaoId ? fxGeoClienteSeAtual({ ...getClienteById(clienteEmEdicaoId), ...campos }) : null);
+    const geo = await fxAjustarPino({ campos, titulo: (document.getElementById('new-cli-nome')?.value || '').trim() || 'Local da entrega', inicial: atual });
+    if (!geo) return;
+    fxGeoPendenteCliente = { geo, fonte: 'pino', sig: assinaturaEndereco(campos) };
+    fxAtualizarBotaoPino();
+};
+
+// ===== [SUGESTÕES DE ENDEREÇO] =====
+// Usa o "Places API (New)" do Google. Se o serviço não estiver ligado na chave,
+// o campo de busca fica escondido e tudo funciona pelo CEP como antes.
+let fxPlacesEstado = 'desconhecido'; // 'ok' | 'off'
+let fxPlacesToken = null;
+let fxBuscaTimer = null;
+async function fxPlacesLib() {
+    const gm = await carregarGoogleMapsJs();
+    return gm.importLibrary ? gm.importLibrary('places') : null;
+}
+async function fxProbarPlaces() {
+    if (fxPlacesEstado !== 'desconhecido') return fxPlacesEstado === 'ok';
+    try {
+        const lib = await fxPlacesLib();
+        if (!lib?.AutocompleteSuggestion) throw new Error('sem lib');
+        await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: 'Rua', includedRegionCodes: ['br'] });
+        fxPlacesEstado = 'ok';
+    } catch (_) { fxPlacesEstado = 'off'; }
+    return fxPlacesEstado === 'ok';
+}
+window.fxPrepararBuscaEndereco = async function () {
+    const g = document.getElementById('fx-cli-busca-g');
+    const inp = document.getElementById('new-cli-busca');
+    if (inp) inp.value = '';
+    document.getElementById('fx-cli-sug')?.classList.add('hidden');
+    if (!g) return;
+    g.classList.toggle('hidden', !(await fxProbarPlaces()));
+};
+window.fxBuscaEnderecoDigitado = function (texto) {
+    clearTimeout(fxBuscaTimer);
+    const box = document.getElementById('fx-cli-sug');
+    if (!box) return;
+    if (String(texto || '').trim().length < 4) { box.classList.add('hidden'); return; }
+    fxBuscaTimer = setTimeout(async () => {
+        try {
+            const lib = await fxPlacesLib();
+            if (!fxPlacesToken) fxPlacesToken = new lib.AutocompleteSessionToken();
+            const origem = normalizarGeo(window.usuarioLogado?.endereco?.geo);
+            const req = { input: texto, includedRegionCodes: ['br'], sessionToken: fxPlacesToken, language: 'pt-BR' };
+            if (origem) req.origin = { lat: origem.lat, lng: origem.lon };
+            const { suggestions } = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions(req);
+            const itens = (suggestions || []).map((s) => s.placePrediction).filter(Boolean).slice(0, 5);
+            const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            window.fxSugAtuais = itens;
+            box.innerHTML = itens.map((p, i) => `<button type="button" onclick="fxEscolherSugestao(${i})"><span style="color:var(--muted);margin-top:2px">📍</span><span><b style="font-weight:600">${esc(p.mainText?.text || p.text?.text)}</b><small>${esc(p.secondaryText?.text || '')}</small></span></button>`).join('');
+            box.classList.toggle('hidden', !itens.length);
+        } catch (err) {
+            console.warn('Sugestões de endereço indisponíveis:', err?.message || err);
+            box.classList.add('hidden');
+        }
+    }, 300);
+};
+window.fxEscolherSugestao = async function (i) {
+    const pred = window.fxSugAtuais?.[i];
+    const box = document.getElementById('fx-cli-sug');
+    box?.classList.add('hidden');
+    if (!pred) return;
+    try {
+        const place = pred.toPlace();
+        await place.fetchFields({ fields: ['addressComponents', 'location', 'types'] });
+        fxPlacesToken = null; // fim da sessão de busca
+        const comp = (tipo, curto = false) => { const c = (place.addressComponents || []).find((x) => x.types?.includes(tipo)); return c ? (curto ? c.shortText : c.longText) : ''; };
+        const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+        const cep = comp('postal_code');
+        set('new-cli-cep', cep ? formatarCep(cep) : '');
+        set('new-cli-rua', comp('route'));
+        set('new-cli-num', comp('street_number'));
+        set('new-cli-bairro', comp('sublocality_level_1') || comp('sublocality') || comp('neighborhood'));
+        set('new-cli-cidade', comp('administrative_area_level_2') || comp('locality'));
+        set('new-cli-estado', comp('administrative_area_level_1', true));
+        window.fxCepClienteSincronizar?.();
+        window.fxBadgeCepCliente?.(cep ? 'ok' : null);
+        const busca = document.getElementById('new-cli-busca');
+        if (busca) busca.value = pred.text?.text || '';
+        const loc = place.location;
+        const temNumero = !!comp('street_number');
+        if (loc && temNumero) {
+            fxGeoPendenteCliente = { geo: normalizarGeo({ lat: loc.lat(), lon: loc.lng(), updatedAt: Date.now() }), fonte: 'sugestao', sig: assinaturaEndereco(fxCamposFormCliente()) };
+        } else {
+            fxGeoPendenteCliente = null;
+        }
+        fxAtualizarBotaoPino();
+        if (!temNumero) document.getElementById('new-cli-num')?.focus();
+    } catch (err) {
+        console.warn('Falha ao abrir a sugestão:', err?.message || err);
+        alert('Não foi possível usar essa sugestão. Preencha pelo CEP.');
+    }
+};
+
+
 function getGeoCliente(cliente) {
     return normalizarGeo(cliente?.geo);
+}
+function fxGeoClienteSeAtual(cliente) {
+    const geo = getGeoCliente(cliente);
+    if (!geo || !cliente?.geoSig) return null;
+    return cliente.geoSig === assinaturaEndereco(extrairCamposEnderecoCliente(cliente)) ? geo : null;
 }
 
 async function initClientes() {
@@ -610,6 +840,9 @@ function fecharModalEnvioDetalhes() {
 }
 
 function abrirModalNovoCliente() {
+    fxGeoPendenteCliente = null;
+    setTimeout(() => { fxAtualizarBotaoPino(); window.fxPrepararBuscaEndereco?.(); }, 0);
+    window.fxCepClienteSincronizar?.();
     window.fxBadgeCepCliente?.(null);
     window.fxCardCepCliente?.(null);
     const modal = document.getElementById('modal-novo-cliente');
@@ -635,6 +868,7 @@ function abrirModalNovoCliente() {
 function fecharModalNovoCliente() {
     const modal = document.getElementById('modal-novo-cliente');
     if (!modal) return;
+    setTimeout(() => window.fxMeusClientesRender?.(), 300);
     modal.classList.remove('is-open');
     setTimeout(() => {
         modal.style.display = 'none';
@@ -799,11 +1033,15 @@ function irParaPasso2(id, nome, endereco, whats) {
     const whatsEl = document.getElementById('card-whatsapp');
 
     if (nomeEl) nomeEl.innerText = nome || 'Cliente';
+    const avEl = document.getElementById('fx-card-av');
+    if (avEl && window.FX) avEl.innerHTML = FX.av(fxIniciais(nome || 'Cliente'), fxHue(nome || 'Cliente'), 44);
     if (enderecoEl) enderecoEl.innerText = endereco || '--';
     if (whatsEl) whatsEl.innerText = whats || '--';
 
     resumoRevisaoAtual.destino = montarEnderecoParaCalculo(cliente, endereco || '');
-    resumoRevisaoAtual.destinoGeo = getGeoCliente(cliente);
+    // Só aproveita a coordenada guardada se ela for do endereço ATUAL do cliente
+    // (mesma assinatura). Senão fica vazia e é buscada de novo (teste de 22/12).
+    resumoRevisaoAtual.destinoGeo = fxGeoClienteSeAtual(cliente);
     resumoRevisaoAtual.origemGeo = normalizarGeo(window.usuarioLogado?.endereco?.geo);
     resumoRevisaoAtual.distanciaKm = null;
     resumoRevisaoAtual.duracaoMin = null;
@@ -890,6 +1128,11 @@ function alternarAuth(modo) {
 }
 
 function confirmarEnvioFinal() {
+    // Última trava: sem distância calculada não cria pedido (frete sairia errado).
+    if (!Number.isFinite(Number(resumoRevisaoAtual?.distanciaKm)) || resumoRevisaoAtual?.distanciaKm === null) {
+        fxAvisoEnderecoNaoLocalizado();
+        return;
+    }
     setModalEnvioStep(4);
     if (typeof lucide !== 'undefined') lucide.createIcons();
 
@@ -1087,6 +1330,7 @@ async function buscarEndereco(opts = {}) {
         const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
         const dados = await res.json();
         if (dados?.erro) {
+            ['new-cli-rua', 'new-cli-bairro', 'new-cli-cidade', 'new-cli-estado'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
             liberarCidadeEstadoManual(true);
             window.fxBadgeCepCliente?.('erro');
             if (!silencioso) alert('CEP não encontrado. Preencha cidade e estado manualmente.');
@@ -1208,11 +1452,18 @@ async function salvarNovoCliente() {
                 comp: (comp || '').trim(),
                 obs: (obs || '').trim()
             };
-            const geo = await fxGeoComLimite(geocodificarCliente(clientes[idx]));
+            const pend = fxGeoPendenteValido();
+            const manterPino = !enderecoMudou && clienteAtual.geoFonte === 'pino' && normalizarGeo(clienteAtual.geo);
+            const geo = pend ? pend.geo : (manterPino ? normalizarGeo(clienteAtual.geo) : await fxGeoComLimite(geocodificarCliente(clientes[idx])));
             if (geo) {
                 clientes[idx].geo = normalizarGeo(geo);
                 clientes[idx].geoSig = assinaturaEndereco(clientes[idx]);
+                clientes[idx].geoFonte = pend ? pend.fonte : (manterPino ? 'pino' : 'google');
             } else {
+                delete clientes[idx].geoFonte;
+                // Não achou a coordenada do endereço NOVO: apaga a do endereço antigo,
+                // para o frete nunca ser calculado com o ponto errado.
+                if (enderecoMudou) { delete clientes[idx].geo; delete clientes[idx].geoSig; }
                 geoFalhouAoSalvar = true;
             }
         }
@@ -1236,10 +1487,12 @@ async function salvarNovoCliente() {
             frequente: false,
             envios: 0
         };
-        const geo = await fxGeoComLimite(geocodificarCliente(novoCliente));
+        const pend = fxGeoPendenteValido();
+        const geo = pend ? pend.geo : await fxGeoComLimite(geocodificarCliente(novoCliente));
         if (geo) {
             novoCliente.geo = normalizarGeo(geo);
             novoCliente.geoSig = assinaturaEndereco(novoCliente);
+            novoCliente.geoFonte = pend ? pend.fonte : 'google';
         } else {
             geoFalhouAoSalvar = true;
         }
@@ -1298,8 +1551,18 @@ async function salvarNovoCliente() {
         renderClientesSelector(document.getElementById('buscar-cliente')?.value || '');
     }
 
+    fxGeoPendenteCliente = null;
     if (geoFalhouAoSalvar) {
-        alert('Cliente salvo, mas não foi possível localizar esse endereço no mapa agora (confira rua, número, bairro, cidade e CEP). O sistema vai tentar de novo automaticamente, mas por enquanto o mapa do entregador pode não abrir no lugar certo para esse cliente.');
+        // Não achou a porta exata: pede para confirmar no mapa (como Uber/99).
+        const cli = getClienteById(clienteSelecionadoId);
+        if (cli) {
+            const campos = extrairCamposEnderecoCliente(cli);
+            const r = await fxDialogo({ icone: 'pin', tom: 'amber', titulo: 'Confirme o local no mapa', texto: 'Cliente salvo, mas o mapa não achou a porta exata desse endereço. Arraste o mapa até o local certo; sem isso o pedido não calcula o frete.', botaoCancelar: 'Depois', botaoOk: 'Ajustar no mapa' });
+            if (r?.ok) {
+                const geo = await fxAjustarPino({ campos, titulo: cli.nome || 'Cliente' });
+                if (geo) { cli.geo = geo; cli.geoSig = assinaturaEndereco(campos); cli.geoFonte = 'pino'; await saveClientes(); window.fxToast?.('Local confirmado.'); }
+            }
+        }
     }
 
     irParaPasso2(clienteSelecionadoId, nome, enderecoCompleto, tel);
@@ -2049,6 +2312,10 @@ async function geocodificarEndereco(endereco, cidadeEsperada = '', ufEsperada = 
                 });
                 return null;
             }
+            if (!fxGeocodePreciso(primeiro, (textoBase.match(/\d{5}-?\d{3}/) || [''])[0])) {
+                setUltimoErroRota('impreciso', { textoBase, tipos: primeiro?.types || [], formatted: primeiro?.formatted_address || null });
+                return null;
+            }
             return geo;
         }
         setUltimoErroRota('Google Geocoding por endereco falhou.', { status: resultado?.status || null, textoBase });
@@ -2073,6 +2340,11 @@ async function garantirGeoClienteSelecionado() {
     if (!cliente) return null;
     const geoAtual = getGeoCliente(cliente);
     const assinaturaAtual = assinaturaEndereco(extrairCamposEnderecoCliente(cliente));
+    // Local confirmado pelo lojista (pino) ou escolhido nas sugestões: vale enquanto o endereço for o mesmo.
+    if (geoAtual && ['pino', 'sugestao'].includes(cliente.geoFonte) && cliente.geoSig === assinaturaAtual) {
+        resumoRevisaoAtual.destinoGeo = geoAtual;
+        return geoAtual;
+    }
     const precisaRegeocodificar = FORCAR_REGEOCODIFICACAO ||
         !geoAtual ||
         !geoNoBrasil(geoAtual) ||
@@ -2122,6 +2394,109 @@ function carregarGoogleMapsJs() {
 
     return googleMapsLoaderPromise;
 }
+
+// EN-2 (teste do dono 22/12): mapa real do CEP no cadastro ("Onde os
+// entregadores coletam?" / "Onde você mora?"). Se o Google Maps não carregar,
+// fica o desenho que já estava no cartão.
+let fxMapaCepTimer = null;
+window.fxMapaCep = function (endereco, boxId = 'fx-cep-mapa') {
+    clearTimeout(fxMapaCepTimer);
+    fxMapaCepTimer = setTimeout(async () => {
+        const box = document.getElementById(boxId);
+        if (!box || !endereco) return;
+        try {
+            const gm = await carregarGoogleMapsJs();
+            const geo = await new Promise((ok, er) => new gm.Geocoder().geocode({ address: endereco, region: 'br' }, (r, st) => (st === 'OK' && r?.[0] ? ok(r[0].geometry.location) : er(new Error(st)))));
+            box.fxGeo = geo;
+            // Teste do dono 23/12 ("só aparece um pedaço do mapa"): o mapa era criado
+            // com a folha ainda fechada (tamanho zero) e o Google desenhava só um
+            // pedaço. Agora só cria quando o espaço tem tamanho, e recentra sempre
+            // que o tamanho muda (folha abrindo, tela girando, janela redimensionada).
+            const criar = () => {
+                if (box.fxMapa) return;
+                box.innerHTML = '';
+                box.fxMapa = new gm.Map(box, { center: box.fxGeo, zoom: 16, disableDefaultUI: true, gestureHandling: 'none', clickableIcons: false, keyboardShortcuts: false });
+                box.fxPino = new gm.Marker({ map: box.fxMapa, position: box.fxGeo });
+            };
+            if (!box.fxRO && typeof ResizeObserver !== 'undefined') {
+                box.fxRO = new ResizeObserver(() => {
+                    if (!box.clientWidth || !box.clientHeight || !box.fxGeo) return;
+                    if (!box.fxMapa) { criar(); return; }
+                    gm.event.trigger(box.fxMapa, 'resize');
+                    box.fxMapa.setCenter(box.fxGeo);
+                });
+                box.fxRO.observe(box);
+            }
+            if (!box.fxMapa) {
+                if (box.clientWidth && box.clientHeight) criar(); // senão, o observador cria quando aparecer
+            } else {
+                box.fxMapa.setCenter(geo);
+                box.fxPino.setPosition(geo);
+            }
+        } catch (e) {
+            console.warn('Mapa do CEP indisponível:', e?.message || e);
+        }
+    }, 450);
+};
+// Mapa real dentro de um quadro (pedido, rota ao vivo). Teste do dono 23/12: o mapa
+// embutido (iframe do Google) saía desenhado num pedaço do quadro quando o Chrome
+// simula celular; o mapa da API (o mesmo do "Meu endereço") se ajusta ao quadro.
+// Cria uma camada .fx-gmap por cima do conteúdo do quadro (ilustração/iframe).
+window.fxMapaRealEm = async function (container, { geo = null, endereco = '', zoom = 15 } = {}) {
+    if (!container) return false;
+    try {
+        const gm = await carregarGoogleMapsJs();
+        let pos = null;
+        const lat = Number(geo?.lat), lng = Number(geo?.lng ?? geo?.lon);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng)) pos = { lat, lng };
+        else if (endereco) {
+            pos = await new Promise((ok) => new gm.Geocoder().geocode({ address: endereco, region: 'br' }, (r, st) => ok(st === 'OK' && r?.[0] ? r[0].geometry.location.toJSON() : null)));
+        }
+        if (!pos) return false;
+        let camada = container.querySelector(':scope > .fx-gmap');
+        if (!camada) {
+            camada = document.createElement('div');
+            camada.className = 'fx-gmap';
+            camada.style.cssText = 'position:absolute;inset:0;z-index:3;background:var(--surface-2)';
+            if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+            container.appendChild(camada);
+        }
+        camada.style.display = 'block';
+        camada.fxPos = pos;
+        const criar = () => {
+            if (camada.fxMapa) return;
+            camada.fxMapa = new gm.Map(camada, { center: camada.fxPos, zoom, disableDefaultUI: true, zoomControl: false, gestureHandling: 'cooperative', clickableIcons: false });
+            camada.fxPino = new gm.Marker({ map: camada.fxMapa, position: camada.fxPos });
+        };
+        if (!camada.fxRO && typeof ResizeObserver !== 'undefined') {
+            camada.fxRO = new ResizeObserver(() => {
+                if (!camada.clientWidth || !camada.clientHeight) return;
+                if (!camada.fxMapa) { criar(); return; }
+                gm.event.trigger(camada.fxMapa, 'resize');
+                camada.fxMapa.setCenter(camada.fxPos);
+            });
+            camada.fxRO.observe(camada);
+        }
+        if (camada.fxMapa) { camada.fxMapa.setCenter(pos); camada.fxMapa.setZoom(zoom); camada.fxPino.setPosition(pos); }
+        else if (camada.clientWidth && camada.clientHeight) criar();
+        return true;
+    } catch (e) {
+        console.warn('Mapa real indisponível:', e?.message || e);
+        return false;
+    }
+};
+window.fxMapaRealEsconder = function (container) {
+    const c = container?.querySelector(':scope > .fx-gmap');
+    if (c) c.style.display = 'none';
+};
+
+// Depois do número, o pino vai para a porta certa.
+document.addEventListener('change', (ev) => {
+    if (!['fx-cad-num', 'fx-cad-rua'].includes(ev.target?.id)) return;
+    const v = (id) => String(document.getElementById(id)?.value || '').trim();
+    if (!v('fx-cad-rua') || !v('fx-cad-cidade')) return;
+    window.fxMapaCep([`${v('fx-cad-rua')} ${v('fx-cad-num')}`.trim(), v('fx-cad-bairro'), v('fx-cad-cidade'), v('fx-cad-uf')].filter(Boolean).join(', '));
+});
 
 function parseDurationSecondsGoogle(valor) {
     if (!valor) return NaN;
@@ -2283,7 +2658,11 @@ async function garantirEstimativaAtual() {
         }
     }
     let destinoGeo = resumoRevisaoAtual.destinoGeo;
-    if (FORCAR_REGEOCODIFICACAO || !destinoGeo) destinoGeo = await garantirGeoClienteSelecionado().catch(() => null);
+    if (FORCAR_REGEOCODIFICACAO || !destinoGeo) {
+        destinoGeo = await garantirGeoClienteSelecionado().catch(() => null);
+        // Não achou a coordenada do endereço atual: não usa a que ficou de antes.
+        if (!destinoGeo && !resumoRevisaoAtual.destinoPersonalizado) resumoRevisaoAtual.destinoGeo = fxGeoClienteSeAtual(getClienteById(clienteSelecionadoId));
+    }
 
     if (origemDisplay) resumoRevisaoAtual.origem = origemDisplay;
     if (destino) resumoRevisaoAtual.destino = destino;
@@ -2291,6 +2670,14 @@ async function garantirEstimativaAtual() {
     if (destinoGeo) resumoRevisaoAtual.destinoGeo = destinoGeo;
 
     if (!origemRota || !destinoRota) return null;
+    // Sem o ponto EXATO da loja e do cliente não calcula: a rota por texto levava
+    // ao centro da cidade quando a rua não existia (pedido do dono 22/12: bloquear).
+    if (!normalizarGeo(origemGeo) || !normalizarGeo(destinoGeo)) {
+        resumoRevisaoAtual.fxFaltaGeo = !normalizarGeo(origemGeo) ? 'loja' : 'cliente';
+        resumoRevisaoAtual.distanciaKm = null;
+        resumoRevisaoAtual.duracaoMin = null;
+        return null;
+    }
 
     const estimativa = await estimarRotaEntrega(origemRota, destinoRota, origemGeo, destinoGeo);
     if (estimativa) {
@@ -2430,23 +2817,30 @@ function atualizarPrecosCardsVeiculo(servico, distanciaKm) {
     });
 }
 
+// Veículos que NÃO levam cada tamanho de pacote (capacidade: patinete 1 kg,
+// bicicleta 3 kg, moto 10 kg, carro 50 kg, van 200 kg). CORRIGIDO 2026-12-22:
+// antes um pacote GG (acima de 10 kg) podia sair de patinete.
+const FX_VEICULOS_BLOQUEADOS_POR_TAMANHO = { pp: [], m: ['Patinete', 'Bicicleta'], g: ['Patinete', 'Bicicleta'], gg: ['Patinete', 'Bicicleta', 'Moto'] };
+function fxTamanhoPacoteAtual() {
+    const el = document.querySelector('#grupo-tamanho-volume .active[id^="sz-"]');
+    return el ? el.id.replace('sz-', '') : 'pp';
+}
 function atualizarDisponibilidadeVeiculos(distanciaKm) {
     const distancia = Number.isFinite(distanciaKm) ? distanciaKm : 0;
     const precisaBloquearCurtos = distancia > DISTANCIA_MAX_CURTA;
-    const mapa = {
-        Patinete: 'v-patinete',
-        Bicicleta: 'v-bike'
-    };
+    const mapa = { Patinete: 'v-patinete', Bicicleta: 'v-bike', Moto: 'v-moto', Carro: 'v-carro', Van: 'v-van' };
+    const porTamanho = FX_VEICULOS_BLOQUEADOS_POR_TAMANHO[fxTamanhoPacoteAtual()] || [];
+    const bloqueado = (v) => (precisaBloquearCurtos && VEICULOS_CURTOS.includes(v)) || porTamanho.includes(v);
 
-    VEICULOS_CURTOS.forEach((veiculo) => {
-        const id = mapa[veiculo];
+    Object.entries(mapa).forEach(([veiculo, id]) => {
         const el = document.getElementById(id);
         if (!el) return;
-        el.classList.toggle('disabled', precisaBloquearCurtos);
+        el.classList.toggle('disabled', bloqueado(veiculo));
+        el.title = porTamanho.includes(veiculo) ? 'Não leva esse tamanho de pacote' : '';
     });
 
-    if (precisaBloquearCurtos && VEICULOS_CURTOS.includes(veiculoSelecionado)) {
-        selecionarVeiculo('Moto', null);
+    if (bloqueado(veiculoSelecionado)) {
+        selecionarVeiculo(['Moto', 'Carro', 'Van'].find((v) => !bloqueado(v)) || 'Carro', null);
     }
 }
 
@@ -2477,14 +2871,19 @@ function definirCobrancaEntregaAtiva(ativa) {
     if (grupoFormas) grupoFormas.style.display = ativa ? 'flex' : 'none';
 }
 
+// CORRIGIDO 2026-12-22: com as duas formas ligadas, tocar em "Dinheiro"
+// desligava o dinheiro (o pedido saía só com Pix — o contrário do que a
+// pessoa queria). Agora: com as duas ligadas, tocar numa escolhe SÓ ela;
+// tocar na que está desligada liga as duas de novo.
 function alternarFormaCobrancaEntrega(forma, el) {
     if (!el) return;
     const outroId = forma === 'dinheiro' ? 'cobranca-forma-pix' : 'cobranca-forma-dinheiro';
     const outro = document.getElementById(outroId);
     const estaAtivo = el.classList.contains('active');
-    // nao deixa desmarcar as duas formas ao mesmo tempo — precisa sobrar ao menos uma
-    if (estaAtivo && !(outro && outro.classList.contains('active'))) return;
-    el.classList.toggle('active');
+    const outroAtivo = Boolean(outro && outro.classList.contains('active'));
+    if (estaAtivo && outroAtivo) { outro.classList.remove('active'); return; }
+    if (estaAtivo) return; // já é a única escolhida
+    el.classList.add('active');
 }
 
 function resetarCobrancaEntregaFormulario() {
@@ -2525,11 +2924,17 @@ async function irParaVeiculos() {
 
     setModalEnvioStep(2);
     exibirSkeletonVeiculos();
+    let estimativaOk = null;
     try {
-        await garantirEstimativaAtual();
+        estimativaOk = await garantirEstimativaAtual();
         atualizarPrecoEstimadoAtual();
     } finally {
         ocultarSkeletonVeiculos();
+    }
+    if (!estimativaOk && !resumoRevisaoAtual.freteTesteOverride) {
+        setModalEnvioStep(1);
+        if (await fxAvisoEnderecoNaoLocalizado()) return irParaVeiculos();
+        return;
     }
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
@@ -2631,8 +3036,9 @@ async function irParaRevisao() {
     const revOrigem = document.getElementById('rev-origem');
     if (revOrigem) revOrigem.innerText = enderecoOrigem || 'Defina o endereco da loja no Perfil';
     if (!estimativa) {
-        const detalheTxt = detalheRotaParaTexto(ultimoErroRota?.detalhe);
-        alert(`Endereco invalido ou incompleto para rota.\n\nRetorno da API:\n${detalheTxt || (ultimoErroRota?.msg || 'Sem detalhe de erro.')}`);
+        console.warn('Rota não calculada:', ultimoErroRota?.msg, detalheRotaParaTexto(ultimoErroRota?.detalhe));
+        if (await fxAvisoEnderecoNaoLocalizado()) return irParaRevisao();
+        return;
     }
     setModalEnvioStep(3);
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -2746,21 +3152,42 @@ function traduzirErroFirebaseAuth(error) {
 }
 
 // ===================== [AUTENTICA - fO - VERSÃO ATIVA] =====================
+async function fxLevarClienteParaArea(email, senha) {
+    try {
+        await auth.signOut().catch(() => {});
+        await obterClienteAuth().signInWithEmailAndPassword(email, senha);
+    } catch (err) {
+        alert('Erro ao entrar na área do cliente: ' + traduzirErroFirebaseAuth(err));
+    } finally {
+        window.__fxLoginPendente = null;
+    }
+    location.hash = '#/cliente';
+}
+
 async function loginReal() {
-    const whatsapp = normalizarWhatsapp(document.getElementById('whatsapp-login')?.value || '');
+    // CORRIGIDO 2026-12-22: número colado com +55 (13 dígitos) não era achado;
+    // as contas são guardadas com DDD + número (10 ou 11 dígitos).
+    // EN-1 (teste do dono 22/12): o campo virou "Usuário" e aceita WhatsApp OU e-mail.
+    const usuarioDigitado = String(document.getElementById('whatsapp-login')?.value || '').trim();
+    const ehEmail = usuarioDigitado.includes('@');
+    let whatsapp = ehEmail ? '' : normalizarWhatsapp(usuarioDigitado);
+    if (/^55\d{10,11}$/.test(whatsapp)) whatsapp = whatsapp.slice(2);
     const senha = document.getElementById('pass-login').value;
 
-    if (!whatsapp || !senha) return alert('Preencha WhatsApp e senha!');
+    if ((!whatsapp && !ehEmail) || !senha) return alert('Preencha usuário (WhatsApp ou e-mail) e senha.');
 
     try {
         // Firebase Auth só loga por e-mail — o WhatsApp é só a "chave" que o
         // usuário digita; por baixo dos panos resolve pro e-mail cadastrado
         // (ver telefoneParaEmail, escrito em cadastrarRealComTipo).
-        const email = await db.ref('telefoneParaEmail/' + whatsapp).once('value').then((s) => s.val());
+        const email = ehEmail
+            ? usuarioDigitado.toLowerCase()
+            : await db.ref('telefoneParaEmail/' + whatsapp).once('value').then((s) => s.val());
         if (!email) {
-            alert('Não encontramos uma conta com esse número de WhatsApp.');
+            alert('Não encontramos uma conta com esse número de WhatsApp. Tente com o e-mail.');
             return;
         }
+        window.__fxLoginPendente = { email, senha };
         // "Manter conectado" (redesign 2027): desmarcado, a sessão expira ao
         // fechar o navegador (SESSION); marcado (padrão), persiste entre
         // sessões como sempre persistiu (LOCAL) — ver checkbox em #form-entrar.
@@ -2771,9 +3198,17 @@ async function loginReal() {
         const dadosUser = snapshot.val();
 
         if (!dadosUser) {
+            window.__fxLoginPendente = null;
             alert('Conta sem perfil no banco. Fale com o suporte.');
             return;
         }
+        // EN-1: cada tipo de conta vai para a própria tela. Cliente tem área
+        // própria (#/cliente, com sessão separada): sai daqui e entra lá.
+        if (normalizarTexto(dadosUser.tipo || '') === 'cliente') {
+            await fxLevarClienteParaArea(email, senha);
+            return;
+        }
+        window.__fxLoginPendente = null;
 
         // BUG CORRIGIDO 2026-09-20: até aqui, login comparava o tipo real da
         // conta (dadosUser.tipo) contra tipoCadastroSelecionado — uma variável
@@ -2821,6 +3256,7 @@ async function loginReal() {
             iniciarListenerHomeEntregador();
         }
     } catch (error) {
+        window.__fxLoginPendente = null;
         alert('Erro ao entrar: ' + traduzirErroFirebaseAuth(error));
     }
 }
@@ -3074,6 +3510,15 @@ firebase.auth().onAuthStateChanged((user) => {
                     alert('Sua conta está suspensa. Fale com o suporte do Flech para reativar.');
                     return;
                 }
+                // CORRIGIDO 2026-12-22: conta de CLIENTE que entrava pelo login
+                // principal caía no painel do lojista. Cliente usa a área própria.
+                if (userData && normalizarTexto(userData.tipo || '') === 'cliente') {
+                    finalizarSplash(splash);
+                    if (window.__fxLoginPendente) return; // loginReal leva para a área do cliente
+                    await firebase.auth().signOut().catch(() => {});
+                    location.hash = '#/cliente';
+                    return;
+                }
                 if (userData) {
                     window.usuarioLogado = { id: user.uid, ...userData };
                     usuarioLogado = window.usuarioLogado;
@@ -3221,9 +3666,336 @@ function fxStatusEnvio(envio) {
     if (String(envio?.pagamentoStatusRaw || '').toUpperCase().includes('PENDENTE')) return 'pend';
     return 'novo';
 }
-function fxLinhaEnvio(envio) {
-    return `<div class="row" style="cursor:pointer" onclick="abrirModalDetalheEnvio('${fxAspas(envio.id)}', event)">${FX.av(fxIniciais(envio.destinatario), fxHue(envio.destinatario), 44)}<div class="row-m"><b>${fxEsc(envio.destinatario)}</b><small><span class="mono" style="font-size:12px">#${fxEsc(envio.codigo)}</span> · ${fxEsc(envio.endereco || 'Sem endereço')}</small></div><div class="row-r"><span class="num">${FX.brl(Number(envio.valor || 0))}</span>${FX.st(fxStatusEnvio(envio))}</div></div>`;
+// Bairro do pedido: campo próprio; se não houver, tenta tirar do endereço
+// ("Rua X, 10 - Bairro, Cidade - UF").
+function fxBairroEnvio(envio) {
+    if (envio?.bairro) return envio.bairro;
+    const end = String(envio?.endereco || '');
+    const m = end.match(/\s[-–]\s([^,]+),/);
+    return m ? m[1].trim() : end;
 }
+// Linha do pedido igual ao protótipo (orderRow): "#código · bairro" e, à
+// direita, o valor do PRODUTO (valorConteudo); sem ele, mostra o frete.
+function fxLinhaEnvio(envio) {
+    const valorLinha = Number.isFinite(envio?.valorConteudo) && envio.valorConteudo > 0 ? envio.valorConteudo : Number(envio.valor || 0);
+    return `<div class="row" style="cursor:pointer" onclick="abrirModalDetalheEnvio('${fxAspas(envio.id)}', event)">${FX.av(fxIniciais(envio.destinatario), fxHue(envio.destinatario), 44)}<div class="row-m"><b>${fxEsc(envio.destinatario)}</b><small><span class="mono" style="font-size:12px">#${fxEsc(envio.codigo)}</span> · ${fxEsc(fxBairroEnvio(envio) || 'Sem endereço')}</small></div><div class="row-r"><span class="num">${FX.brl(valorLinha)}</span>${FX.st(fxStatusEnvio(envio))}</div></div>`;
+}
+// "Criado hoje às 13:10" / "Criado ontem às 09:02" / "Criado em 12/12 às 18:40" (protótipo loja-pedido-detalhe).
+function fxRotuloCriadoEm(ts) {
+    const d = new Date(Number(ts) || Date.now());
+    const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const hoje = new Date(); const ontem = new Date(); ontem.setDate(hoje.getDate() - 1);
+    if (d.toDateString() === hoje.toDateString()) return `Criado hoje às ${hora}`;
+    if (d.toDateString() === ontem.toDateString()) return `Criado ontem às ${hora}`;
+    return `Criado em ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${hora}`;
+}
+
+// Diálogo central do protótipo (ação destrutiva com motivo). Devolve uma
+// Promise com { ok, opcao }. Fecha com o fundo, Esc ou "Manter".
+function fxDialogo({ icone = 'alert', tom = 'danger', titulo = '', texto = '', opcoes = [], botaoCancelar = 'Voltar', botaoOk = 'Confirmar' } = {}) {
+    return new Promise((resolve) => {
+        document.getElementById('fx-dialogo')?.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'fx-dialogo';
+        wrap.className = 'fxs fx-sheet-wrap fx-dialogo-wrap';
+        const radios = opcoes.map((m, i) => `<button type="button" class="flex fx-dlg-op" data-op="${i}" style="width:100%;padding:10px 0;font-size:15px;background:none;border:0;color:var(--ink);text-align:left;cursor:pointer"><span class="radio ${i === 0 ? 'on' : ''}"></span>${fxEsc(m)}</button>`).join('');
+        wrap.innerHTML = `<div class="scrim"></div><div class="dialog" role="dialog" aria-modal="true">
+            <span class="tile tile-${tom}" style="width:56px;height:56px;border-radius:18px">${FX.ic(icone, 26)}</span>
+            <h2 class="h-md mt16">${fxEsc(titulo)}</h2>
+            ${texto ? `<p class="lead" style="font-size:14px">${fxEsc(texto)}</p>` : ''}
+            ${radios ? `<div class="mt16">${radios}</div>` : ''}
+            <div class="btns mt16"><button type="button" class="btn btn-md btn-ghost" data-x>${fxEsc(botaoCancelar)}</button><button type="button" class="btn btn-md" data-ok style="background:var(--danger);color:#fff">${fxEsc(botaoOk)}</button></div>
+        </div>`;
+        let escolhida = opcoes.length ? 0 : -1;
+        // botao: true quando foi um dos dois botões (false = tocou fora / Esc).
+        const fechar = (ok, botao = true) => { document.removeEventListener('keydown', onKey); wrap.remove(); resolve({ ok, botao, opcao: ok && escolhida >= 0 ? opcoes[escolhida] : null }); };
+        const onKey = (e) => { if (e.key === 'Escape') fechar(false, false); };
+        wrap.addEventListener('click', (e) => {
+            if (e.target.classList.contains('scrim')) return fechar(false, false);
+            if (e.target.closest('[data-x]')) return fechar(false);
+            if (e.target.closest('[data-ok]')) return fechar(true);
+            const op = e.target.closest('[data-op]');
+            if (op) { escolhida = Number(op.dataset.op); wrap.querySelectorAll('.fx-dlg-op .radio').forEach((r, i) => r.classList.toggle('on', i === escolhida)); }
+        });
+        document.addEventListener('keydown', onKey);
+        document.body.appendChild(wrap);
+        wrap.querySelector('[data-x]')?.focus();
+    });
+}
+window.fxDialogo = fxDialogo;
+
+// Partes do detalhe do pedido que seguem o protótipo (avatar, endereço,
+// previsão, rota e observações). Chamado por abrirModalDetalheEnvio.
+let fxDetalheEnvioAtual = null;
+function fxPreencherDetalheEnvioProto(envio) {
+    fxDetalheEnvioAtual = envio;
+    const av = document.getElementById('fx-detalhe-cli-av');
+    if (av) av.innerHTML = FX.av(fxIniciais(envio.destinatario), fxHue(envio.destinatario), 46);
+    const end = document.getElementById('fx-detalhe-cli-end');
+    if (end) end.textContent = envio.endereco || envio.destinoCompleto || 'Sem endereço';
+    const desc = document.getElementById('fx-detalhe-desc-curta');
+    if (desc) desc.textContent = envio.descricao ? ` · ${envio.descricao}` : '';
+    const obsCard = document.getElementById('fx-detalhe-obs-card');
+    if (obsCard) obsCard.style.display = String(envio.observacoes || '').trim() ? '' : 'none';
+    // Previsão: "Chega ~15:42" com a corrida iniciada; "Entregue às 15:40" depois.
+    const prev = document.getElementById('fx-detalhe-previsao');
+    if (prev) {
+        const hora = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        prev.querySelectorAll('.fx-prev-txt').forEach((x) => x.remove());
+        let txt = '';
+        if (envio.entregueEm) txt = `Entregue às ${hora(envio.entregueEm)}`;
+        else if (envio.corridaIniciadaEm && Number(envio.duracaoMin) > 0) txt = `Chega ~${hora(envio.corridaIniciadaEm + Number(envio.duracaoMin) * 60000)}`;
+        [...prev.children].forEach((c) => { c.style.display = txt ? 'none' : ''; });
+        prev.childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = txt ? '' : ' · '; });
+        if (txt) { const sp = document.createElement('span'); sp.className = 'fx-prev-txt'; sp.textContent = txt; prev.appendChild(sp); }
+    }
+    // Linha "Rota · parada N"
+    const rotaRow = document.getElementById('fx-detalhe-rota-row');
+    const { rotaId, rota } = localizarRotaDoEnvio(envio.id);
+    if (rotaRow) {
+        rotaRow.style.display = rotaId ? '' : 'none';
+        if (rotaId) {
+            const ids = Array.isArray(rota?.pacoteIds) ? rota.pacoteIds.map(String) : [];
+            const pos = ids.indexOf(String(envio.id));
+            preencherTextoDetalheEnvio('fx-detalhe-rota', `#${rotaId}${pos >= 0 ? ` · parada ${pos + 1}` : ''}`);
+        }
+    }
+    // Cancelar só faz sentido enquanto o pedido não terminou.
+    const cat = envio.categoria || mapearCategoriaEnvio(envio);
+    const btnCancelar = document.getElementById('fx-detalhe-cancelar');
+    if (btnCancelar) btnCancelar.textContent = ['ENTREGUE', 'CANCELADO'].includes(cat) ? 'Excluir' : 'Cancelar';
+}
+window.fxAbrirRotaDoDetalhe = function () {
+    const env = fxDetalheEnvioAtual; if (!env) return;
+    const { rotaId } = localizarRotaDoEnvio(env.id);
+    if (!rotaId) return;
+    fecharModalDetalheEnvio();
+    setTimeout(() => abrirModalTrackingLoja(rotaId), 140);
+};
+window.fxLigarDetalhe = function () {
+    const num = String(fxDetalheEnvioAtual?.whatsapp || '').replace(/\D/g, '');
+    if (!num) { alert('Este cliente não tem telefone cadastrado.'); return; }
+    window.fxMenuContato(num, fxDetalheEnvioAtual?.destinatario || 'o cliente');
+};
+// "Enviar rastreio": com a rota paga, manda o link de rastreio de verdade;
+// antes disso, manda o aviso de pedido registrado.
+window.fxEnviarRastreioDetalhe = function () {
+    const env = fxDetalheEnvioAtual;
+    if (env?.tokenRastreio && env.whatsapp) {
+        avisarClienteStatusWhatsapp(env.whatsapp, env.destinatario, env.status || 'em andamento', env.tokenRastreio);
+        return;
+    }
+    if (typeof window.fxWhatsDetalhe === 'function') window.fxWhatsDetalhe(true);
+};
+window.fxMenuDetalheEnvio = async function () {
+    const env = fxDetalheEnvioAtual; if (!env) return;
+    document.getElementById('fx-menu-detalhe')?.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'fx-menu-detalhe';
+    wrap.className = 'fxs fx-sheet-wrap';
+    const linkMapa = montarLinkMapaEnvio(env);
+    wrap.innerHTML = `<div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="sheet-h"><h2 class="h-md">Pedido #${fxEsc(env.codigo)}</h2><button type="button" class="ab-btn" data-x aria-label="Fechar">${FX.ic('x', 18)}</button></div>
+        <div class="list">
+          ${linkMapa ? `<a class="row" href="${fxEsc(linkMapa)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:inherit">${FX.tile('nav', 'brand')}<div class="row-m"><b>Abrir no Google Maps</b><small>Da loja até o cliente</small></div>${FX.ic('chevR', 18)}</a>` : ''}
+          <button type="button" class="row" data-copiar style="width:100%;background:none;border:0;text-align:left;color:inherit;cursor:pointer">${FX.tile('copy', 'blue')}<div class="row-m"><b>Copiar endereço</b><small>${fxEsc(env.destinoCompleto || env.endereco || '--')}</small></div></button>
+          <button type="button" class="row" data-cancelar style="width:100%;background:none;border:0;text-align:left;color:var(--danger);cursor:pointer">${FX.tile('trash', 'danger')}<div class="row-m"><b>${['ENTREGUE', 'CANCELADO'].includes(env.categoria) ? 'Excluir pedido' : 'Cancelar pedido'}</b></div></button>
+        </div></div>`;
+    const fechar = () => wrap.remove();
+    wrap.addEventListener('click', async (e) => {
+        if (e.target.classList.contains('scrim') || e.target.closest('[data-x]')) return fechar();
+        if (e.target.closest('[data-copiar]')) {
+            try { await navigator.clipboard.writeText(env.destinoCompleto || env.endereco || ''); e.target.closest('[data-copiar]').querySelector('small').textContent = 'Copiado!'; } catch (_) { /* sem permissão */ }
+            return;
+        }
+        if (e.target.closest('[data-cancelar]')) { fechar(); excluirEnvioAtualNoModal(); }
+        if (e.target.closest('a.row')) fechar();
+    });
+    document.body.appendChild(wrap);
+};
+
+// LJ-4 (teste do dono 22/12): o botão de telefone abria só a conversa do
+// WhatsApp. O WhatsApp não deixa um link começar a ligação direto, então o
+// botão abre a escolha: ligar pelo telefone ou abrir o WhatsApp.
+window.fxMenuContato = function (telefone, nome) {
+    const tel = String(telefone || '').replace(/\D/g, '');
+    if (!tel) return;
+    document.getElementById('fx-menu-detalhe')?.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'fx-menu-detalhe';
+    wrap.className = 'fxs fx-sheet-wrap';
+    const wa = `https://wa.me/${paraWhatsappInternacional(tel)}`;
+    wrap.innerHTML = `<div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="sheet-h"><h2 class="h-md">Falar com ${fxEsc(String(nome || 'o contato').split(' ')[0])}</h2><button type="button" class="ab-btn" data-x aria-label="Fechar">${FX.ic('x', 18)}</button></div>
+        <div class="list">
+          <a class="row" href="tel:+${fxEsc(paraWhatsappInternacional(tel))}" style="text-decoration:none;color:inherit">${FX.tile('phone', 'brand')}<div class="row-m"><b>Ligar pelo telefone</b><small>${fxEsc(tel.length >= 10 ? `(${tel.slice(-11, -9) || tel.slice(0, 2)}) ${tel.slice(-9, -4)}-${tel.slice(-4)}` : tel)}</small></div>${FX.ic('chevR', 18)}</a>
+          <a class="row" href="${fxEsc(wa)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:inherit">${FX.tile('whats', 'ok')}<div class="row-m"><b>Abrir no WhatsApp</b><small>Para ligar pelo WhatsApp, toque no telefone dentro da conversa</small></div>${FX.ic('chevR', 18)}</a>
+        </div></div>`;
+    wrap.addEventListener('click', (e) => { if (e.target.classList.contains('scrim') || e.target.closest('[data-x]') || e.target.closest('a.row')) wrap.remove(); });
+    document.body.appendChild(wrap);
+};
+
+// ===================== LJ-8: Meus clientes (tela nova, teste do dono 22/12) =====================
+// Lista dos clientes da loja com busca; cada cliente abre a ficha com os dados,
+// editar (o mesmo editor de sempre) e VÁRIOS endereços: o principal (é o que
+// os pedidos usam) e os extras (clientes/{id}/enderecosExtras). "Usar como
+// principal" troca qual endereço os próximos pedidos vão usar.
+let fxMcEstado = { aberto: false, clienteId: '', busca: '', form: null };
+const fxMcEnd = (e = {}) => ({
+    linha1: [e.rua, e.num].filter(Boolean).join(', ') + (e.comp ? ` · ${e.comp}` : ''),
+    linha2: [e.bairro, e.cidade && `${e.cidade}${e.uf ? '/' + e.uf : ''}`, e.cep && formatarCep(e.cep)].filter(Boolean).join(' · ')
+});
+function fxMcPrincipal(c) {
+    const x = extrairCamposEnderecoCliente(c || {});
+    return { cep: x.cep || c.cep || '', rua: x.rua || c.rua || '', num: x.num || c.num || '', comp: x.comp || c.comp || '', bairro: x.bairro || c.bairro || '', cidade: x.cidade || c.cidade || '', uf: x.uf || c.uf || c.estado || '' };
+}
+function fxMcExtras(c) {
+    return Object.entries(c?.enderecosExtras || {}).map(([id, e]) => ({ id, ...(e || {}) }));
+}
+window.fxAbrirMeusClientes = async function () {
+    if (!clientes.length) { try { clientes = await loadClientes(); } catch (_) { /* segue com o que tem */ } }
+    fxMcEstado = { aberto: true, clienteId: '', busca: '', form: null };
+    let wrap = document.getElementById('fx-meus-clientes');
+    if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'fx-meus-clientes';
+        wrap.className = 'fxs fx-mc-wrap';
+        // Fica no mesmo "andar" do editor de cliente (#modal-novo-cliente, z 10000),
+        // senão o editor abre escondido atrás desta tela.
+        (document.getElementById('modal-novo-cliente')?.parentElement || document.body).appendChild(wrap);
+    }
+    wrap.style.display = 'block';
+    window.fxMeusClientesRender();
+};
+window.fxFecharMeusClientes = function () {
+    fxMcEstado.aberto = false;
+    const w = document.getElementById('fx-meus-clientes');
+    if (w) w.style.display = 'none';
+    if (typeof preencherPerfilLojista === 'function') preencherPerfilLojista();
+};
+window.fxMeusClientesRender = function () {
+    const wrap = document.getElementById('fx-meus-clientes');
+    if (!wrap || !fxMcEstado.aberto) return;
+    const ic = FX.ic;
+    const c = fxMcEstado.clienteId ? clientes.find((x) => x.id === fxMcEstado.clienteId) : null;
+    if (!c) {
+        fxMcEstado.clienteId = '';
+        const q = normalizarTexto(fxMcEstado.busca || '');
+        const lista = clientes.slice().sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'))
+            .filter((x) => !q || normalizarTexto(`${x.nome} ${x.whatsapp} ${fxMcPrincipal(x).bairro}`).includes(q));
+        const linhas = lista.map((x) => {
+            const p = fxMcPrincipal(x); const extras = fxMcExtras(x).length;
+            return `<button type="button" class="row fx-mc-row" onclick="fxMcAbrir('${fxAspas(x.id)}')">${FX.av(fxIniciais(x.nome || 'C'), fxHue(x.nome || 'C'), 42)}<div class="row-m"><b>${fxEsc(x.nome || 'Cliente')}</b><small>${fxEsc([x.whatsapp, p.bairro].filter(Boolean).join(' · ') || 'Sem dados')}</small></div>${extras ? `<span class="bd bd-blue">+${extras} ${extras === 1 ? 'endereço' : 'endereços'}</span>` : ''}${ic('chevR', 18)}</button>`;
+        }).join('');
+        wrap.innerHTML = `<div class="scr">
+          <div class="ab"><button type="button" class="ab-btn" onclick="fxFecharMeusClientes()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1>Meus clientes</h1><small>${clientes.length} ${clientes.length === 1 ? 'cadastrado' : 'cadastrados'}</small></div><div class="ab-r"><button type="button" class="ab-btn" onclick="fxMcNovo()" aria-label="Novo cliente">${ic('plus', 20)}</button></div></div>
+          <div class="body no-tab">
+            <label class="inp" style="margin-bottom:14px">${ic('search', 18)}<input type="search" id="fx-mc-busca" placeholder="Buscar por nome, WhatsApp ou bairro" value="${fxEsc(fxMcEstado.busca)}" oninput="fxMcBuscar(this.value)"></label>
+            ${linhas ? `<div class="list">${linhas}</div>` : `<div class="card center muted" style="padding:26px 14px">${clientes.length ? 'Nenhum cliente com essa busca.' : 'Você ainda não tem clientes. Toque em + para cadastrar o primeiro.'}</div>`}
+          </div></div>`;
+        return;
+    }
+    const p = fxMcPrincipal(c);
+    const ep = fxMcEnd(p);
+    const extras = fxMcExtras(c);
+    const emRota = clienteTemEnvioEmRota(c.id);
+    const cardEnd = (e, principal, id = '') => {
+        const t = fxMcEnd(e);
+        return `<div class="fx-mc-end${principal ? ' principal' : ''}"><span class="fx-mc-end-ic">${ic(principal ? 'home' : 'pin', 18)}</span><div style="min-width:0;flex:1"><div class="flex" style="gap:8px;align-items:center"><b>${fxEsc(e.apelido || (principal ? 'Endereço principal' : 'Endereço'))}</b>${principal ? '<span class="bd bd-ok">Principal</span>' : ''}</div><div class="fx-mc-end-l">${fxEsc(t.linha1 || '—')}</div><small>${fxEsc(t.linha2)}</small>
+          ${principal ? '' : `<div class="flex mt8" style="gap:8px"><button type="button" class="btn btn-sm btn-line" onclick="fxMcUsarPrincipal('${fxAspas(id)}')">Usar como principal</button><button type="button" class="btn btn-sm btn-line" style="color:var(--danger)" onclick="fxMcRemoverEndereco('${fxAspas(id)}')">Remover</button></div>`}</div></div>`;
+    };
+    const f = fxMcEstado.form;
+    const formHtml = f ? `<div class="fx-grupo mt12"><div class="fx-grupo-t">Novo endereço</div>
+        ${['apelido|Nome do endereço|Casa, Trabalho, Casa da mãe', 'cep|CEP|00000-000'].map((d) => { const [k, l, ph] = d.split('|'); return `<label class="fld"><span class="fld-l">${l}</span><span class="inp"><input id="fx-mc-f-${k}" placeholder="${ph}" value="${fxEsc(f[k] || '')}" ${k === 'cep' ? 'inputmode="numeric" maxlength="9" oninput="fxMascaraCep(this); fxMcCep(this.value)"' : ''}></span></label>`; }).join('')}
+        <label class="fld"><span class="fld-l">Rua</span><span class="inp"><input id="fx-mc-f-rua" value="${fxEsc(f.rua || '')}" placeholder="Nome da rua"></span></label>
+        <div class="fld-2"><label class="fld"><span class="fld-l">Número</span><span class="inp"><input id="fx-mc-f-num" value="${fxEsc(f.num || '')}" placeholder="123"></span></label><label class="fld"><span class="fld-l">Complemento</span><span class="inp"><input id="fx-mc-f-comp" value="${fxEsc(f.comp || '')}" placeholder="Apto, bloco"></span></label></div>
+        <label class="fld"><span class="fld-l">Bairro</span><span class="inp"><input id="fx-mc-f-bairro" value="${fxEsc(f.bairro || '')}" placeholder="Bairro"></span></label>
+        <div class="fld-2"><label class="fld"><span class="fld-l">Cidade</span><span class="inp"><input id="fx-mc-f-cidade" value="${fxEsc(f.cidade || '')}" placeholder="Cidade"></span></label><label class="fld"><span class="fld-l">UF</span><span class="inp"><input id="fx-mc-f-uf" value="${fxEsc(f.uf || '')}" placeholder="UF" maxlength="2"></span></label></div>
+        <div class="fx-erro-msg hidden" id="fx-mc-f-erro" style="margin:0 2px 10px"></div>
+        <div class="flex" style="gap:8px;margin-bottom:10px"><button type="button" class="btn btn-line" onclick="fxMcCancelarForm()">Cancelar</button><button type="button" class="btn btn-primary" onclick="fxMcSalvarEndereco(this)">Salvar endereço</button></div>
+      </div>` : `<button type="button" class="fx-mc-add mt12" onclick="fxMcNovoEndereco()">${ic('plus', 18)} Adicionar endereço</button>`;
+    wrap.innerHTML = `<div class="scr">
+      <div class="ab"><button type="button" class="ab-btn" onclick="fxMcVoltarLista()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1>Cliente</h1></div><div class="ab-r"><button type="button" class="ab-btn" onclick="abrirEditarCliente('${fxAspas(c.id)}')" aria-label="Editar cliente">${ic('edit', 18)}</button></div></div>
+      <div class="body no-tab">
+        <div class="fx-perfil-topo">${FX.av(fxIniciais(c.nome || 'C'), fxHue(c.nome || 'C'), 60)}<div style="min-width:0;flex:1"><b>${fxEsc(c.nome || 'Cliente')}</b><small>${fxEsc(c.whatsapp || 'Sem WhatsApp')}</small></div>
+          ${c.whatsapp ? `<button type="button" class="ab-btn" onclick="fxMenuContato('${fxAspas(String(c.whatsapp))}', '${fxAspas(String(c.nome || ''))}')" aria-label="Ligar ou WhatsApp">${ic('phone', 18)}</button>` : ''}</div>
+        ${c.obs ? `<div class="fx-rd-obs" style="margin:0 0 12px">${ic('chat', 14)}<span>${fxEsc(c.obs)}</span></div>` : ''}
+        <div class="sec" style="margin-top:4px"><h2>Endereços</h2><span class="tiny muted">${1 + extras.length}</span></div>
+        ${emRota ? `<div class="note amber" style="margin-bottom:10px"><span>${ic('info', 18)}</span><span>Este cliente tem uma entrega em rota agora. O endereço principal só pode ser trocado quando ela terminar.</span></div>` : ''}
+        ${cardEnd(p, true)}
+        ${extras.map((e) => cardEnd(e, false, e.id)).join('')}
+        ${formHtml}
+        <button type="button" class="btn btn-line mt16" onclick="abrirEditarCliente('${fxAspas(c.id)}')">${ic('edit', 17)} Editar dados e endereço principal</button>
+      </div></div>`;
+    if (ep && !ep.linha1) { /* cliente sem endereço: só mostra os botões */ }
+};
+window.fxMcBuscar = function (v) { fxMcEstado.busca = v; window.fxMeusClientesRender(); const i = document.getElementById('fx-mc-busca'); if (i) { i.focus(); i.setSelectionRange(v.length, v.length); } };
+window.fxMcAbrir = function (id) { fxMcEstado.clienteId = id; fxMcEstado.form = null; window.fxMeusClientesRender(); document.querySelector('#fx-meus-clientes .body')?.scrollTo(0, 0); };
+window.fxMcVoltarLista = function () { fxMcEstado.clienteId = ''; fxMcEstado.form = null; window.fxMeusClientesRender(); };
+window.fxMcNovo = function () { clienteEmEdicaoId = null; ['new-cli-nome', 'new-cli-tel', 'new-cli-cep', 'new-cli-rua', 'new-cli-num', 'new-cli-bairro', 'new-cli-cidade', 'new-cli-estado', 'new-cli-comp', 'new-cli-obs'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; }); abrirModalNovoCliente(); };
+window.fxMcNovoEndereco = function () { fxMcEstado.form = {}; window.fxMeusClientesRender(); document.getElementById('fx-mc-f-apelido')?.focus(); };
+window.fxMcCancelarForm = function () { fxMcEstado.form = null; window.fxMeusClientesRender(); };
+function fxMcLerForm() {
+    const v = (k) => String(document.getElementById('fx-mc-f-' + k)?.value || '').trim();
+    return { apelido: v('apelido'), cep: v('cep').replace(/\D/g, ''), rua: v('rua'), num: v('num'), comp: v('comp'), bairro: v('bairro'), cidade: v('cidade'), uf: v('uf').toUpperCase() };
+}
+window.fxMcCep = async function (valor) {
+    const cep = String(valor || '').replace(/\D/g, '');
+    if (cep.length !== 8) return;
+    try {
+        const d = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
+        const set = (k, val) => { const el = document.getElementById('fx-mc-f-' + k); if (el) el.value = val || ''; };
+        // Sempre troca rua/bairro/cidade/UF pelos do CEP novo (antes sobrava a rua do CEP anterior).
+        if (d.erro) { ['rua', 'bairro', 'cidade', 'uf'].forEach((k) => set(k, '')); document.getElementById('fx-mc-f-rua')?.focus(); return; }
+        set('rua', d.logradouro); set('bairro', d.bairro); set('cidade', d.localidade); set('uf', d.uf);
+        if (!d.logradouro) { document.getElementById('fx-mc-f-rua')?.focus(); return; }
+        document.getElementById('fx-mc-f-num')?.focus();
+    } catch (_) { /* sem internet: preenche à mão */ }
+};
+window.fxMcSalvarEndereco = async function (btn) {
+    const c = clientes.find((x) => x.id === fxMcEstado.clienteId); if (!c) return;
+    const e = fxMcLerForm();
+    const erro = e.cep.length !== 8 ? 'O CEP tem 8 números.' : !e.rua ? 'Digite a rua.' : !e.num ? 'Digite o número (ou "s/n").' : !e.bairro ? 'Digite o bairro.' : !e.cidade ? 'Digite a cidade.' : !/^[A-Z]{2}$/.test(e.uf) ? 'UF com 2 letras.' : '';
+    const box = document.getElementById('fx-mc-f-erro');
+    if (erro) { if (box) { box.textContent = erro; box.classList.remove('hidden'); } fxMcEstado.form = e; return; }
+    if (btn) btn.disabled = true;
+    const id = 'end' + Date.now().toString(36);
+    c.enderecosExtras = { ...(c.enderecosExtras || {}), [id]: { ...e, criadoEm: Date.now() } };
+    try { await saveClientes(); fxMcEstado.form = null; window.fxToast?.('Endereço salvo.'); }
+    catch (err) { delete c.enderecosExtras[id]; alert('Não foi possível salvar o endereço agora.'); }
+    window.fxMeusClientesRender();
+};
+window.fxMcRemoverEndereco = async function (id) {
+    const c = clientes.find((x) => x.id === fxMcEstado.clienteId); if (!c?.enderecosExtras?.[id]) return;
+    const r = await fxDialogo({ icone: 'trash', tom: 'danger', titulo: 'Remover endereço?', texto: fxMcEnd(c.enderecosExtras[id]).linha1, botaoCancelar: 'Manter', botaoOk: 'Remover' });
+    if (!r?.ok) return;
+    const antes = c.enderecosExtras[id];
+    delete c.enderecosExtras[id];
+    try { await saveClientes(); window.fxToast?.('Endereço removido.'); }
+    catch (_) { c.enderecosExtras[id] = antes; alert('Não foi possível remover agora.'); }
+    window.fxMeusClientesRender();
+};
+window.fxMcUsarPrincipal = async function (id) {
+    const idx = clientes.findIndex((x) => x.id === fxMcEstado.clienteId);
+    const c = clientes[idx]; const novo = c?.enderecosExtras?.[id];
+    if (!novo) return;
+    if (clienteTemEnvioEmRota(c.id)) { alert('Este cliente tem uma entrega em rota agora. O endereço principal só pode ser trocado quando ela terminar.'); return; }
+    const antigo = fxMcPrincipal(c);
+    const extras = { ...(c.enderecosExtras || {}) };
+    delete extras[id];
+    if (antigo.rua || antigo.cep) extras['end' + Date.now().toString(36)] = { ...antigo, apelido: 'Endereço anterior', criadoEm: Date.now() };
+    const uf = String(novo.uf || '').toUpperCase();
+    const enderecoCompleto = `${novo.rua}, ${novo.num}${novo.comp ? ' (' + novo.comp + ')' : ''} - ${novo.bairro}, ${novo.cidade}/${uf} - CEP ${formatarCep(novo.cep)}`;
+    const copia = { ...c };
+    clientes[idx] = { ...c, cep: novo.cep, rua: novo.rua, num: novo.num, comp: novo.comp || '', bairro: novo.bairro, cidade: novo.cidade, uf, estado: uf, endereco: enderecoCompleto, enderecosExtras: extras };
+    delete clientes[idx].geo; delete clientes[idx].geoSig;
+    try {
+        const geo = await fxGeoComLimite(geocodificarCliente(clientes[idx]));
+        if (geo) { clientes[idx].geo = normalizarGeo(geo); clientes[idx].geoSig = assinaturaEndereco(clientes[idx]); }
+        await saveClientes();
+        window.fxToast?.('Endereço principal trocado. Os próximos pedidos vão para ele.');
+    } catch (_) { clientes[idx] = copia; alert('Não foi possível trocar o endereço agora.'); }
+    window.fxMeusClientesRender();
+};
+
 function montarHomeLojaFxHtml({ nomeLoja, saudacao, saldo, envios, rotas, rotaAtual, foto = '' }) {
     const dia = (t) => new Date(Number(t || 0)).toDateString();
     const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return d.toDateString(); });
@@ -3236,9 +4008,23 @@ function montarHomeLojaFxHtml({ nomeLoja, saudacao, saldo, envios, rotas, rotaAt
     const emAndamento = rotas.filter((r) => ['EM_ROTA', 'BUSCANDO'].includes(stRota(r))).length;
     const concluidasHoje = rotas.filter((r) => stRota(r) === 'CONCLUIDO' && dia(r.atualizadoEm || r.criadoEm) === hoje).length;
     const delta = entreguesHoje - entreguesOntem;
+    // Protótipo: "↑ 12% vs ontem". Sem entregas ontem não há percentual: mostra a diferença em unidades.
+    const deltaTxt = entreguesOntem > 0 ? `${Math.round(Math.abs(delta) / entreguesOntem * 100)}%` : String(Math.abs(delta));
     const deltaHtml = (entreguesHoje || entreguesOntem)
-        ? (delta === 0 ? '<span class="tiny muted">igual a ontem</span>' : `<span class="delta ${delta < 0 ? 'down' : ''}">${FX.ic(delta < 0 ? 'arrowDown' : 'arrowUp', 13)} ${Math.abs(delta)} vs ontem</span>`)
+        ? (delta === 0 ? '<span class="tiny muted">igual a ontem</span>' : `<span class="delta ${delta < 0 ? 'down' : ''}">${FX.ic(delta < 0 ? 'arrowDown' : 'arrowUp', 13)} ${deltaTxt} vs ontem</span>`)
         : '<span class="tiny muted">nenhuma ontem</span>';
+    // Tempo médio de entrega (protótipo "Tempo médio 38 min ↓ 4 min"): do
+    // início da corrida até a entrega, só pedidos entregues no dia.
+    const tempoMedio = (ds) => {
+        const t = envios.filter((e) => e.entregueEm && e.corridaIniciadaEm && e.entregueEm > e.corridaIniciadaEm && dia(e.entregueEm) === ds)
+            .map((e) => (e.entregueEm - e.corridaIniciadaEm) / 60000).filter((m) => m < 600);
+        return t.length ? Math.round(t.reduce((a, b) => a + b, 0) / t.length) : null;
+    };
+    const tmHoje = tempoMedio(hoje), tmOntem = tempoMedio(ontem);
+    const tmDelta = tmHoje != null && tmOntem != null ? tmHoje - tmOntem : null;
+    const tmHtml = tmHoje == null
+        ? `<b>—</b><span class="tiny muted">sem entregas hoje</span>`
+        : `<b>${tmHoje}<span style="font-size:15px;color:var(--muted)"> min</span></b>${tmDelta ? `<span class="delta ${tmDelta > 0 ? 'down' : ''}">${FX.ic(tmDelta > 0 ? 'arrowUp' : 'arrowDown', 13)} ${Math.abs(tmDelta)} min</span>` : '<span class="tiny muted">hoje</span>'}`;
 
     let progSeg = '<i></i><i></i><i></i><i></i><i></i>';
     let cardRota = '';
@@ -3248,7 +4034,10 @@ function montarHomeLojaFxHtml({ nomeLoja, saudacao, saldo, envios, rotas, rotaAt
         const feitos = pacotes.filter((p) => ['ENTREGUE', 'CANCELADO'].includes(normalizarStatusEnvioFiltro(p?.status || p?.statusRaw || ''))).length;
         const buscando = stRota(rotaAtual) === 'BUSCANDO';
         const nomeEnt = buscando ? 'Procurando entregador' : String(rotaAtual.entregadorNome || 'Entregador');
-        const sub = buscando ? `${total} pacote(s) · aguardando aceite` : `Parada ${Math.min(feitos + 1, total)} de ${total}`;
+        // Previsão (protótipo "chega em 8 min"): parte que falta do tempo total estimado da rota.
+        const durTotal = Number(rotaAtual.duracaoTotal || 0);
+        const faltaMin = durTotal > 0 ? Math.max(1, Math.round(durTotal * (1 - feitos / total) / Math.max(1, total - feitos))) : 0;
+        const sub = buscando ? `${total} pacote(s) · aguardando aceite` : `Parada ${Math.min(feitos + 1, total)} de ${total}${faltaMin ? ` · chega em ${faltaMin} min` : ''}`;
         const n = Math.min(total, 8);
         progSeg = Array.from({ length: n }, (_, i) => `<i class="${i < Math.round((feitos / total) * n) ? 'on' : (i === Math.round((feitos / total) * n) && !buscando ? 'now' : '')}"></i>`).join('');
         cardRota = `
@@ -3269,7 +4058,7 @@ function montarHomeLojaFxHtml({ nomeLoja, saudacao, saldo, envios, rotas, rotaAt
   <div class="fxs fx-page">
       <div class="flex between" style="margin:8px 0 18px">
         <div class="flex" style="gap:12px">${foto && String(foto).length > 30 ? `<img src="${fxEsc(foto)}" alt="" style="width:46px;height:46px;border-radius:30%;object-fit:cover;flex:none">` : FX.av(fxIniciais(nomeLoja), 35, 46)}<div><small class="muted" style="font-size:13px">${saudacao},</small><div style="font-weight:700;font-size:18px;letter-spacing:-.02em">${fxEsc(nomeLoja)}</div></div></div>
-        <button type="button" class="ab-btn dot-badge" onclick="abrirPainelNotificacoes()" aria-label="Notificações">${FX.ic('bell', 20)}</button>
+        <button type="button" class="ab-btn fx-sino" onclick="abrirPainelNotificacoes()" aria-label="Notificações">${FX.ic('bell', 20)}${fxSinoBadgeHtml()}</button>
       </div>
       <label class="search">${FX.ic('search', 18)}<input type="text" id="home-busca-input" placeholder="Buscar cliente, pedido ou código" autocomplete="off" oninput="buscarClienteOuPedidoHome(this.value)" style="flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:15px;color:var(--ink)"></label>
       <div id="home-busca-resultados" class="home-busca-resultados hidden"></div>
@@ -3282,17 +4071,17 @@ function montarHomeLojaFxHtml({ nomeLoja, saudacao, saldo, envios, rotas, rotaAt
       </div>
       <div class="g4 mt20">
         <button type="button" class="qa" onclick="abrirSeletorCliente()"><span>${FX.ic('plus', 24)}</span>Novo pedido</button>
-        <button type="button" class="qa" onclick="navegar('view-rotas')"><span>${FX.ic('route', 24)}</span>Criar rota</button>
+        <button type="button" class="qa" onclick="openModal()"><span>${FX.ic('route', 24)}</span>Criar rota</button>
         <button type="button" class="qa" onclick="abrirModalRastrearRotas()"><span>${FX.ic('target', 24)}</span>Rastrear</button>
-        <button type="button" class="qa" onclick="ativarAbaChat()"><span class="fx-chat-atalho${window.__fxChatNaoLida ? ' has-unread' : ''}">${FX.ic('chat', 24)}</span>Chat</button>
+        <button type="button" class="qa" onclick="ativarAbaChat()"><span class="fx-chat-atalho fx-chat-cont">${FX.ic('chat', 24)}${fxChatBadgeHtml()}</span>Chat</button>
       </div>
-      <div id="banner-lojista-home" class="rastreio-pub-banners hidden mt20"></div>
+      <div class="fx-car mt20"><div id="banner-lojista-home" class="rastreio-pub-banners hidden"></div><div class="fx-dots" id="fx-loja-banner-dots"></div></div>
       <div class="sec"><h2>Hoje</h2><a onclick="fxAbrirFinanceiro('extrato')">Ver relatório</a></div>
       <div class="g2">
         <div class="kpi"><small>${FX.ic('box', 15)} Pedidos</small><b>${porDia[6]}</b>${FX.spark(porDia.some(Boolean) ? porDia : [0, 0, 0, 0, 0, 0, 1], { w: 130, h: 26 })}</div>
         <div class="kpi"><small>${FX.ic('check', 15)} Entregues</small><b>${entreguesHoje}</b>${deltaHtml}</div>
         <div class="kpi"><small>${FX.ic('route', 15)} Em rota</small><b>${emAndamento}</b><div class="prog">${progSeg}</div></div>
-        <div class="kpi"><small>${FX.ic('flag', 15)} Rotas concluídas</small><b>${concluidasHoje}</b><span class="tiny muted">hoje</span></div>
+        <div class="kpi"><small>${FX.ic('clock', 15)} Tempo médio</small>${tmHtml}</div>
       </div>
       ${cardRota}
       <div class="sec"><h2>Pedidos recentes</h2><a onclick="navegar('view-novo-envio')">Ver todos</a></div>
@@ -3459,6 +4248,7 @@ function renderizarDashboard(user) {
         container.innerHTML = montarHomeLojaFxHtml({ nomeLoja, saudacao: saudacaoHome, saldo: saldoUser, envios, rotas, rotaAtual, foto: user?.foto || user?.logo || window.usuarioLogado?.foto || '' });
         if (typeof lucide !== 'undefined') lucide.createIcons();
         carregarBannersPorPublico('lojista', 'banner-lojista-home');
+        if (window.fxCarrosselBanners) window.fxCarrosselBanners('banner-lojista-home', 'fx-loja-banner-dots');
         carregarDividasEntregadorLojistaHome();
     }
 
@@ -3774,7 +4564,7 @@ function getStatusVisualRota(status) {
 function rotuloStatusEnvio(statusRaw) {
     const s = normalizarTexto((statusRaw || '').toString()).toUpperCase().replace(/\s+/g, '_');
     if (s === 'EM_ROTA') return 'Em rota';
-    if (s === 'ENTREGUE' || s === 'CONCLUIDO' || s === 'CONCLUIDA' || s === 'FINALIZADO' || s === 'FINALIZADA') return 'Concluido';
+    if (s === 'ENTREGUE' || s === 'CONCLUIDO' || s === 'CONCLUIDA' || s === 'FINALIZADO' || s === 'FINALIZADA') return 'Entregue';
     if (s === 'CANCELADO' || s === 'CANCELADA') return 'Cancelado';
     return 'Pendente';
 }
@@ -3817,11 +4607,60 @@ function normalizarFiltroChipEnvio(filtro = 'TODOS') {
     return raw || 'TODOS';
 }
 
+// Filtro extra da tela Pedidos (botão de filtro no topo — teste do dono 22/12):
+// período, serviço e veículo. Soma com os chips de status e com a busca.
+const fxFiltroPedidos = { periodo: 'TUDO', servico: 'TODOS', veiculo: 'TODOS' };
+function fxFiltroPedidosAtivo() {
+    return fxFiltroPedidos.periodo !== 'TUDO' || fxFiltroPedidos.servico !== 'TODOS' || fxFiltroPedidos.veiculo !== 'TODOS';
+}
+function fxEnvioPassaFiltroExtra(envio) {
+    const f = fxFiltroPedidos;
+    if (f.periodo !== 'TUDO') {
+        const ts = Number(envio?.criadoEm || 0);
+        const hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
+        const dias = f.periodo === 'HOJE' ? 0 : f.periodo === '7D' ? 6 : 29;
+        if (!ts || ts < hoje0.getTime() - dias * 86400000) return false;
+    }
+    if (f.servico !== 'TODOS' && normalizarTexto(String(envio?.servico || '')).toUpperCase() !== f.servico) return false;
+    if (f.veiculo !== 'TODOS' && normalizarTexto(String(envio?.veiculo || '')).toUpperCase() !== f.veiculo) return false;
+    return true;
+}
 function envioPassaNoFiltro(envio) {
+    if (!fxEnvioPassaFiltroExtra(envio)) return false;
     const filtro = normalizarFiltroChipEnvio(filtroEnviosAtivo);
     if (!filtro || filtro === 'TODOS') return true;
     return mapearCategoriaEnvio(envio) === filtro;
 }
+function fxAbrirFiltroPedidos() {
+    document.getElementById('fx-filtro-pedidos')?.remove();
+    const rascunho = { ...fxFiltroPedidos };
+    const grupos = [
+        ['periodo', 'Período', [['TUDO', 'Tudo'], ['HOJE', 'Hoje'], ['7D', '7 dias'], ['30D', '30 dias']]],
+        ['servico', 'Serviço', [['TODOS', 'Todos'], ['STANDARD', 'Standard'], ['FLASH', 'Flash']]],
+        ['veiculo', 'Veículo', [['TODOS', 'Todos'], ['MOTO', 'Moto'], ['CARRO', 'Carro'], ['BICICLETA', 'Bike']]]
+    ];
+    const wrap = document.createElement('div');
+    wrap.id = 'fx-filtro-pedidos';
+    wrap.className = 'fxs fx-sheet-wrap';
+    const montar = () => grupos.map(([k, rot, ops]) => `<div class="mt16"><small class="tiny muted" style="display:block;margin-bottom:8px;font-weight:600">${rot}</small><div class="seg">${ops.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" class="${rascunho[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>`).join('');
+    wrap.innerHTML = `<div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="sheet-h"><h2 class="h-md">Filtrar pedidos</h2><button type="button" class="ab-btn" data-x aria-label="Fechar">${FX.ic('x', 18)}</button></div>
+        <div id="fx-fp-grupos">${montar()}</div>
+        <div class="btns mt24"><button type="button" class="btn btn-md btn-ghost" data-limpar>Limpar</button><button type="button" class="btn btn-md btn-primary" data-ok>Ver pedidos</button></div></div>`;
+    wrap.addEventListener('click', (e) => {
+        if (e.target.classList.contains('scrim') || e.target.closest('[data-x]')) return wrap.remove();
+        const b = e.target.closest('[data-k]');
+        if (b) { rascunho[b.dataset.k] = b.dataset.v; wrap.querySelector('#fx-fp-grupos').innerHTML = montar(); return; }
+        if (e.target.closest('[data-limpar]')) { Object.assign(rascunho, { periodo: 'TUDO', servico: 'TODOS', veiculo: 'TODOS' }); wrap.querySelector('#fx-fp-grupos').innerHTML = montar(); return; }
+        if (e.target.closest('[data-ok]')) { Object.assign(fxFiltroPedidos, rascunho); wrap.remove(); fxAtualizarBotaoFiltroPedidos(); renderEnviosHome(); }
+    });
+    document.body.appendChild(wrap);
+}
+function fxAtualizarBotaoFiltroPedidos() {
+    const b = document.getElementById('fx-btn-filtro-pedidos');
+    if (b) b.classList.toggle('fx-filtro-on', fxFiltroPedidosAtivo());
+}
+window.fxAbrirFiltroPedidos = fxAbrirFiltroPedidos;
+window.fxLimparFiltroPedidos = function () { Object.assign(fxFiltroPedidos, { periodo: 'TUDO', servico: 'TODOS', veiculo: 'TODOS' }); renderEnviosHome(); };
 
 function obterClasseCorStatusEnvioCard(envio) {
     const categoria = mapearCategoriaEnvio(envio);
@@ -3839,6 +4678,14 @@ function rotaPassaNoFiltro(rota) {
     return status === filtroRotasAtivo;
 }
 
+const FX_CAMPOS_VIVOS_PACOTE = ['entregueEm', 'corridaIniciadaEm', 'cobrancaEntrega', 'devolucaoStatus', 'motivoDevolucao', 'motivoDevolucaoDetalhe', 'codigoConfirmacaoDevolucao', 'codigoConfirmacaoEntrega', 'codigoConfirmacaoRetirada', 'tokenRastreio', 'rotaId'];
+function fxSobreporStatusPacote(alvo, p) {
+    if (!alvo || !p) return alvo;
+    const st = p.status || p.statusRaw;
+    if (st) { alvo.status = String(st).toUpperCase(); alvo.statusRaw = String(p.statusRaw || st).toUpperCase(); }
+    FX_CAMPOS_VIVOS_PACOTE.forEach((k) => { if (p[k] !== undefined && p[k] !== null && p[k] !== '') alvo[k] = k === 'entregueEm' || k === 'corridaIniciadaEm' ? Number(p[k]) : p[k]; });
+    return alvo;
+}
 function montarMapaEnviosPorId() {
     const mapa = new Map();
     // modelo antigo: clientes/historico
@@ -3898,7 +4745,14 @@ function montarMapaEnviosPorId() {
             Object.keys(pacs).forEach((pid) => {
                 const p = pacs[pid] || {};
                 const idAtual = pid;
-                if (mapa.has(idAtual)) return; // evita duplicar
+                if (mapa.has(idAtual)) {
+                    // LJ-5 (teste do dono 22/12): a cópia antiga (clientes/historico)
+                    // fica parada na memória; a de pacotes é ouvida ao vivo. O status
+                    // e o desfecho da entrega vêm sempre dela, senão o pedido seguia
+                    // "Em rota" com a rota já concluída.
+                    fxSobreporStatusPacote(mapa.get(idAtual), p);
+                    return;
+                }
                 const codigo = idAtual.replace('envio-', '').slice(-4);
                 mapa.set(idAtual, {
                     id: idAtual,
@@ -3975,6 +4829,7 @@ function pararListenerRotasLojista() {
     lojistaRotasListenerRef = null;
     lojistaRotasListenerCb = null;
     lojistaRotasListenerUid = null;
+    fxPararListenerPacotesLojista();
 }
 
 function iniciarListenerRotasLojista() {
@@ -3996,12 +4851,63 @@ function iniciarListenerRotasLojista() {
         if (document.getElementById('view-rotas')?.classList.contains('active') && typeof renderRotasTelaPrincipal === 'function') {
             renderRotasTelaPrincipal();
         }
+        fxAtualizarDetalhesAbertosLojista();
     };
 
     ref.on('value', callback);
     lojistaRotasListenerRef = ref;
     lojistaRotasListenerCb = callback;
     lojistaRotasListenerUid = uid;
+    fxIniciarListenerPacotesLojista(uid);
+}
+
+// CORRIGIDO 2026-12-22 (teste do dono LJ-5 / LJ-4): os pedidos do lojista eram
+// lidos uma vez só (carregarPacotesRaizDoUid). Quando o entregador confirmava a
+// entrega, a ROTA mudava ao vivo (ouvinte acima) mas o PEDIDO continuava
+// "Em rota" até recarregar a página — por isso a rota aparecia "Concluída" com
+// "0 de 1 entrega". Agora os pedidos também são ouvidos ao vivo e as telas
+// abertas (início, pedidos, rotas, detalhe da rota e do pedido) se redesenham.
+let fxPacotesLojistaRef = null;
+let fxPacotesLojistaCb = null;
+function fxPararListenerPacotesLojista() {
+    if (fxPacotesLojistaRef && fxPacotesLojistaCb) fxPacotesLojistaRef.off('value', fxPacotesLojistaCb);
+    fxPacotesLojistaRef = null;
+    fxPacotesLojistaCb = null;
+}
+function fxIniciarListenerPacotesLojista(uid) {
+    fxPararListenerPacotesLojista();
+    if (!uid) return;
+    const ref = db.ref(`usuarios/${uid}/pacotes`);
+    let primeira = true;
+    const cb = (snap) => {
+        if (!window.pacotesRaizCache) window.pacotesRaizCache = {};
+        window.pacotesRaizCache[uid] = snap.val() || {};
+        if (primeira) { primeira = false; return; } // a carga inicial já desenhou as telas
+        try {
+            if (document.getElementById('view-dash-loja')?.classList.contains('active')) renderizarDashboard(window.usuarioLogado || {});
+            if (document.getElementById('view-novo-envio')?.classList.contains('active') && typeof renderEnviosHome === 'function') renderEnviosHome();
+            if (document.getElementById('view-rotas')?.classList.contains('active') && typeof renderRotasTelaPrincipal === 'function') renderRotasTelaPrincipal();
+            fxAtualizarDetalhesAbertosLojista();
+        } catch (e) { console.warn('Falha ao atualizar telas com os pedidos ao vivo:', e); }
+    };
+    ref.on('value', cb);
+    fxPacotesLojistaRef = ref;
+    fxPacotesLojistaCb = cb;
+}
+function fxAtualizarDetalhesAbertosLojista() {
+    const ovRota = document.getElementById('overlay-rota-detalhe');
+    if (rotaDetalheAtual?.id && ovRota && ovRota.style.display !== 'none' && getComputedStyle(ovRota).display !== 'none') {
+        const nova = rotasHomeCache.find((r) => String(r.id) === String(rotaDetalheAtual.id));
+        if (nova) rotaDetalheAtual = nova;
+        rotaDetalhePacotes = getPacotesDaRota(rotaDetalheAtual);
+        atualizarResumoModalDetalheRota();
+        renderRotaDetalhePagina();
+        if (typeof fxRdResumoCab === 'function') fxRdResumoCab();
+    }
+    const ovEnv = document.getElementById('modal-detalhe-envio');
+    if (envioDetalheAtualId && ovEnv && getComputedStyle(ovEnv).display !== 'none') {
+        abrirModalDetalheEnvio(envioDetalheAtualId);
+    }
 }
 function montarCidadeUfMarketplace(cidade, uf) {
     const c = (cidade || '').toString().trim();
@@ -4428,15 +5334,76 @@ function pararListenerNotificacoes() {
     notificacoesListenerRef = null;
     notificacoesListenerCb = null;
     notificacoesCache = [];
+    if (fxTxNotifRef && fxTxNotifCb) fxTxNotifRef.off('value', fxTxNotifCb);
+    fxTxNotifRef = null; fxTxNotifCb = null;
+}
+
+// ===== [AVISOS FINANCEIROS NO SINO] (teste do dono 23/12) =====
+// Toda movimentação que entra no extrato (recarga, pagamento de rota, crédito de
+// pedido cancelado, frete de devolução, crédito do entregador, saque, crédito do
+// console — inclusive as gravadas pelo servidor) vira um aviso no sino.
+// O marcador financeiro/avisosFinanceirosAte evita repetir o mesmo aviso em outro
+// aparelho ou depois de recarregar; na primeira vez começa de agora (sem avalanche).
+let fxTxNotifRef = null;
+let fxTxNotifCb = null;
+// Igual a criarNotificacao, mas com a data da movimentação (o aviso fica no dia certo).
+async function fxCriarNotificacaoEm(uid, quando, { tipo, titulo, mensagem }) {
+    try {
+        const ref = db.ref(`usuarios/${uid}/notificacoes`).push();
+        await ref.set({ id: ref.key, tipo, titulo, mensagem, rotaId: '', lida: false, criadoEm: Number(quando) || Date.now() });
+    } catch (err) { console.warn('Falha ao criar aviso financeiro:', err); }
+}
+function fxIniciarAvisosFinanceiros(uid) {
+    if (!uid || fxTxNotifRef) return;
+    const marcadorRef = db.ref(`usuarios/${uid}/financeiro/avisosFinanceirosAte`);
+    const ref = db.ref(`usuarios/${uid}/financeiro/transacoes`).limitToLast(10);
+    let processando = false;
+    const cb = async (snap) => {
+        if (processando) return;
+        processando = true;
+        try {
+            let ate = Number((await marcadorRef.once('value')).val() || 0);
+            // Primeira vez: traz só as movimentações dos últimos 7 dias (no máximo 5),
+            // para o sino não começar vazio nem empurrar os avisos de rota para fora.
+            const primeira = !ate;
+            if (primeira) ate = Date.now() - 7 * 86400000;
+            let novas = Object.entries(snap.val() || {})
+                .map(([id, t]) => ({ id, ...t }))
+                .filter((t) => Number(t.criadoEm || 0) > ate)
+                .sort((a, b) => Number(a.criadoEm) - Number(b.criadoEm));
+            if (primeira) { novas = novas.slice(-5); if (!novas.length) { await marcadorRef.set(Date.now()); return; } }
+            if (!novas.length) return;
+            const maior = Math.max(...novas.map((t) => Number(t.criadoEm || 0)));
+            await marcadorRef.set(maior); // marca antes de criar: outro aparelho não repete
+            for (const t of novas) {
+                const valor = Math.abs(Number(t.valor || 0));
+                const credito = String(t.tipo || '').toUpperCase() === 'CREDITO';
+                await fxCriarNotificacaoEm(uid, t.criadoEm, {
+                    tipo: 'financeiro',
+                    titulo: credito ? `Entrou ${precoParaMoeda(valor)} na carteira` : `Saiu ${precoParaMoeda(valor)} da carteira`,
+                    mensagem: String(t.descricao || (credito ? 'Crédito' : 'Pagamento')),
+                    rotaId: ''
+                });
+            }
+        } catch (err) {
+            console.warn('Falha ao gerar aviso financeiro:', err);
+        } finally {
+            processando = false;
+        }
+    };
+    ref.on('value', cb);
+    fxTxNotifRef = ref; fxTxNotifCb = cb;
 }
 
 function iniciarListenerNotificacoes() {
     const uid = getUsuarioIdAtual();
+    fxIniciarAvisosFinanceiros(uid);
     if (!uid || notificacoesListenerRef) return;
 
     // Mostra sempre as 10 notificações mais recentes (lidas ou não) — as mais antigas
     // somem da lista sozinhas conforme novas chegam, sem precisar marcar/limpar nada.
-    const ref = db.ref(`usuarios/${uid}/notificacoes`).limitToLast(10);
+    // 30 (antes 10) para o contador do sino poder chegar em "20+".
+    const ref = db.ref(`usuarios/${uid}/notificacoes`).limitToLast(30);
     const callback = (snap) => {
         const data = snap.val() || {};
         notificacoesCache = Object.keys(data)
@@ -4462,18 +5429,108 @@ function iniciarListenerNotificacoes() {
 // que a outra tinha acabado de ligar.
 let notificacoesSinoTemNaoLida = false;
 let chatSinoTemNaoLido = false;
+// Contador do sino (pedido do dono 23/12): número em vez de bolinha, "20+" a
+// partir de 21, some quando tudo foi lido. Soma avisos não lidos + conversas de
+// chat com mensagem não lida.
+let fxSinoNaoLidas = 0;
+let fxSinoChatNaoLidos = 0;
+function fxSinoTexto() {
+    const n = fxSinoNaoLidas + fxSinoChatNaoLidos;
+    return n > 20 ? '20+' : (n > 0 ? String(n) : '');
+}
+function fxSinoBadgeHtml() {
+    const t = fxSinoTexto();
+    return `<i class="fx-sino-n${t ? '' : ' hidden'}">${t}</i>`;
+}
 
 function atualizarSinoNaoLido() {
     const acender = notificacoesSinoTemNaoLida || chatSinoTemNaoLido;
-    document.querySelectorAll('.gh-bell').forEach((bell) => {
+    const t = fxSinoTexto();
+    document.querySelectorAll('.gh-bell, .fx-sino').forEach((bell) => {
         bell.classList.toggle('has-unread', acender);
+        let b = bell.querySelector('.fx-sino-n');
+        if (!b) { bell.insertAdjacentHTML('beforeend', '<i class="fx-sino-n hidden"></i>'); b = bell.querySelector('.fx-sino-n'); }
+        b.textContent = t;
+        b.classList.toggle('hidden', !t);
+        bell.setAttribute('aria-label', t ? `Notificações: ${t} não lidas` : 'Notificações');
     });
 }
 
 function atualizarBadgeNotificacoes() {
-    const naoLidas = notificacoesCache.filter((n) => !n?.lida).length;
+    // Mensagens de chat têm contador próprio (ícone do Chat); o sino conta o resto.
+    const naoLidas = notificacoesCache.filter((n) => !n?.lida && n?.tipo !== 'chat_mensagem').length;
     notificacoesSinoTemNaoLida = naoLidas > 0;
+    fxSinoNaoLidas = naoLidas;
     atualizarSinoNaoLido();
+    fxAtualizarContadorChat();
+}
+
+// ===== [CHAT: CONTADOR E AVISO] (pedido do dono 23/12) =====
+// Fonte: as notificações chat_mensagem (uma por mensagem recebida, gravadas por
+// enviarMensagemChat) — já chegam ao vivo para lojista e entregador.
+// Contador = mensagens não lidas; "20+" a partir de 21; some ao ler.
+let fxChatMsgVistas = null; // ids já vistos (para o aviso só disparar em mensagem nova)
+function fxChatNaoLidasPorRota() {
+    const mapa = {};
+    notificacoesCache.forEach((n) => {
+        if (n?.tipo !== 'chat_mensagem' || n.lida) return;
+        const k = String(n.rotaId || '');
+        mapa[k] = (mapa[k] || 0) + 1;
+    });
+    return mapa;
+}
+function fxChatBadgeHtml() { const t = window.__fxChatNaoLidasTxt || ''; return `<i class="fx-sino-n${t ? '' : ' hidden'}">${t}</i>`; }
+function fxContadorTexto(n) { return n > 20 ? '20+' : (n > 0 ? String(n) : ''); }
+function fxAtualizarContadorChat() {
+    const total = notificacoesCache.filter((n) => n?.tipo === 'chat_mensagem' && !n.lida).length;
+    const t = fxContadorTexto(total);
+    window.__fxChatNaoLidasTxt = t;
+    const alvos = document.querySelectorAll('.fx-chat-atalho, #nav-chat, .loja-sidebar-link[data-nav-target="view-chat"]');
+    alvos.forEach((el) => {
+        el.classList.toggle('has-unread', false); // a bolinha sai; fica o número
+        el.classList.add('fx-chat-cont');
+        let b = el.querySelector(':scope > .fx-sino-n');
+        if (!b) { el.insertAdjacentHTML('beforeend', '<i class="fx-sino-n hidden"></i>'); b = el.querySelector(':scope > .fx-sino-n'); }
+        b.textContent = t;
+        b.classList.toggle('hidden', !t);
+    });
+    // contador por conversa na lista de chats
+    const porRota = fxChatNaoLidasPorRota();
+    document.querySelectorAll('#chat-list .fx-chat-item[data-rota]').forEach((row) => {
+        const n = porRota[row.dataset.rota] || 0;
+        const slot = row.querySelector('.fx-chat-n');
+        if (slot) { slot.textContent = fxContadorTexto(n); slot.classList.toggle('hidden', !n); }
+        row.classList.toggle('nao-lida', n > 0);
+    });
+    // aviso (toast) quando chega mensagem nova e a conversa não está aberta
+    const ids = notificacoesCache.filter((n) => n?.tipo === 'chat_mensagem').map((n) => n.id);
+    if (fxChatMsgVistas === null) { fxChatMsgVistas = new Set(ids); return; }
+    const novas = notificacoesCache.filter((n) => n?.tipo === 'chat_mensagem' && !n.lida && !fxChatMsgVistas.has(n.id));
+    ids.forEach((id) => fxChatMsgVistas.add(id));
+    if (!novas.length) return;
+    const aberta = chatAtualId && window.__fxChatConversa && document.getElementById('view-chat')?.classList.contains('active');
+    const n = novas.reduce((x, y) => (Number(y.criadoEm || 0) > Number(x.criadoEm || 0) ? y : x)); // a mais recente
+    if (aberta && String(window.__fxChatConversa.rotaId || '') === String(n.rotaId || '')) {
+        fxMarcarChatLidoNasNotificacoes(n.rotaId);
+        return;
+    }
+    const txt = `${n.titulo || 'Nova mensagem'}: ${String(n.mensagem || '').slice(0, 60)}${novas.length > 1 ? ` (+${novas.length - 1})` : ''}`;
+    window.fxToast?.(txt);
+}
+// Ao abrir uma conversa, as notificações de mensagem dela viram lidas (contador zera).
+window.fxMarcarChatLidoNasNotificacoes = fxMarcarChatLidoNasNotificacoes;
+function fxMarcarChatLidoNasNotificacoes(rotaId) {
+    const uid = getUsuarioIdAtual();
+    if (!uid) return;
+    const updates = {};
+    notificacoesCache.forEach((n) => {
+        if (n?.tipo === 'chat_mensagem' && !n.lida && String(n.rotaId || '') === String(rotaId || '')) {
+            updates[`usuarios/${uid}/notificacoes/${n.id}/lida`] = true;
+            n.lida = true;
+        }
+    });
+    if (Object.keys(updates).length) db.ref().update(updates).catch(() => {});
+    atualizarBadgeNotificacoes();
 }
 
 function formatarHoraNotificacao(ts) {
@@ -4497,7 +5554,8 @@ function renderListaNotificacoes() {
     // Redesign Flech (fx): agrupado por dia, ícone por tipo, ponto nas não lidas.
     const categoria = (n) => {
         const t = `${n.tipo || ''} ${n.titulo || ''} ${n.mensagem || ''}`.toLowerCase();
-        if (/pix|pag|saldo|saque|cobran|reembolso|dívida|divida/.test(t)) return ['pag', 'zap', 'ok'];
+        if (n.tipo === 'financeiro') return ['pag', /^saiu/i.test(n.titulo || '') ? 'wallet' : 'zap', /^saiu/i.test(n.titulo || '') ? 'amber' : 'ok'];
+        if (/pix|pag|saldo|saque|cobran|reembolso|dívida|divida|carteira/.test(t)) return ['pag', 'zap', 'ok'];
         if (/avalia/.test(t)) return ['outro', 'star', 'amber'];
         if (/espera|atras/.test(t)) return ['rota', 'clock', 'danger'];
         if (n.rotaId || /rota|entreg|colet|pacote|motoboy|entregador/.test(t)) return ['rota', 'moto', 'brand'];
@@ -4519,7 +5577,35 @@ function renderListaNotificacoes() {
         }).join('')}</div>`).join('');
     const ativo = document.querySelector('#fx-notif-filtro button.active');
     if (ativo && typeof window.fxFiltroNotif === 'function') window.fxFiltroNotif(ativo, ativo.dataset.k || 'todas');
+    fxCardPendenciasNoSino();
 }
+
+// Pendências (pagar frete de volta, confirmar devolução, código, dívida) aparecem
+// no topo do sino, nas abas Todas e Pagamentos, e levam à lista de Pendências do
+// Financeiro — mesma fonte de dados, sem duplicar avisos (teste do dono 23/12).
+async function fxCardPendenciasNoSino() {
+    const lista = document.getElementById('notificacoes-lista');
+    if (!lista || typeof fxColetarPendencias !== 'function') return;
+    const itens = await fxColetarPendencias().catch(() => []);
+    lista.querySelectorAll('.fx-notif-pend').forEach((el) => el.remove());
+    if (!itens.length) return;
+    const n = itens.length;
+    const sub = n === 1 ? itens[0].titulo : itens.slice(0, 2).map((i) => i.titulo).join(' · ') + (n > 2 ? ` e mais ${n - 2}` : '');
+    lista.querySelector('.center:not(.fx-notif-vazio)')?.remove(); // tira o "Nenhuma notificação"
+    lista.insertAdjacentHTML('afterbegin', `<div class="sec fx-notif-sec fx-notif-pend"><h2>Pendências</h2></div>
+        <div class="list fx-notif-pend"><button type="button" class="row fx-notif nao-lida" data-cat="pag" onclick="fxAbrirPendenciasDoSino()">
+            ${FX.tile('alert', 'danger')}
+            <div class="row-m"><b>${n === 1 ? '1 pendência para resolver' : `${n} pendências para resolver`}</b><small>${escapeHtmlChat(sub)}</small></div>
+            ${FX.ic('chevR', 18)}
+        </button></div>`);
+    const ativo = document.querySelector('#fx-notif-filtro button.active');
+    if (ativo && typeof window.fxFiltroNotif === 'function') window.fxFiltroNotif(ativo, ativo.dataset.k || 'todas');
+}
+window.fxAbrirPendenciasDoSino = function () {
+    fecharPainelNotificacoes();
+    window.fxAbrirFinanceiro?.();
+    setTimeout(() => window.fxAbrirPendencias?.(), 450);
+};
 
 async function marcarNotificacaoLida(notifId) {
     const uid = getUsuarioIdAtual();
@@ -4551,6 +5637,11 @@ function abrirNotificacao(notifId) {
     const notif = notificacoesCache.find((n) => String(n.id) === String(notifId));
     if (!notif) return;
     marcarNotificacaoLida(notifId);
+    if (notif.tipo === 'financeiro' || notif.tipo === 'divida') {
+        fecharPainelNotificacoes();
+        window.fxAbrirFinanceiro?.('extrato');
+        return;
+    }
     if (notif.rotaId) {
         fecharPainelNotificacoes();
         if (usuarioEhEntregador()) {
@@ -5411,7 +6502,11 @@ async function finalizarRotaSeCompleta(rotaObj, pacotes, { forcarEntregueIdx = -
     const todosPacotesConcluidos = desfechos.every((d) => d !== 'pendente');
     if (!todosPacotesConcluidos) return { ...semDesfecho, todosPacotesConcluidos: false };
 
-    const teveEntrega = desfechos.some((d) => d === 'entregue');
+    // Regra do dono (corrigida em 23/12): CANCELADA só quando TODOS os pedidos foram
+    // cancelados pelo lojista (aí o valor já voltou como crédito para ele, ver
+    // confirmarExclusaoEnvio). Se o entregador fez a viagem e o cliente não recebeu
+    // (devolução), a ida conta como feita: rota CONCLUIDA e o entregador recebe.
+    const teveEntrega = desfechos.some((d) => d === 'entregue' || d === 'devolvido');
     const statusRota = teveEntrega ? 'CONCLUIDO' : 'CANCELADA';
 
     const lojistaUid = obterLojistaUidDaRota(rotaObj, pacotes[0] || {});
@@ -5895,7 +6990,7 @@ function fxEntregaHtml(d) {
       <!-- ESTÁTICO — backend pendente: mapa ilustrativo e instrução de curva (precisa de navegação turn-by-turn). -->
       <div class="map-full">${FX.mapSVG({ h: 844, route: 'M120 560 C 140 500, 160 460, 190 420', ahead: 'M190 420 C 220 370, 280 330, 270 260', pts: [{ x: 270, y: 262, t: 'dest' }], rider: [190, 420], heading: 30, seed: 12 })}</div>
       <button type="button" class="ab-btn fx-entrega-voltar" onclick="fecharSheetRotaEntregador()" aria-label="Voltar">${FX.ic('chevL', 22)}</button>
-      <button type="button" class="ab-btn fx-entrega-chat fx-chat-atalho${window.__fxChatNaoLida ? ' has-unread' : ''}" onclick="fxEntAbrirChat()" aria-label="Chat com o lojista" title="Chat com o lojista">${FX.ic('chat', 19)}</button>
+      <button type="button" class="ab-btn fx-entrega-chat fx-chat-atalho fx-chat-cont" onclick="fxEntAbrirChat()" aria-label="Chat com o lojista" title="Chat com o lojista">${FX.ic('chat', 19)}${fxChatBadgeHtml()}</button>
       <div class="nav-banner fx-entrega-banner"><span class="turn">${FX.ic('nav', 26)}</span><div class="grow"><b>${fxEsc(d.distancia)}</b><small>Siga até ${fxEsc(d.enderecoCurto)}</small></div><div class="center"><b class="mono" style="font-size:16px">${chegada}</b><small style="font-size:11px">chegada</small></div></div>
       <a class="float-pill fx-entrega-waze" href="https://waze.com/ul?q=${destino}&navigate=yes" target="_blank" rel="noopener">${FX.ic('layers', 15)} Waze</a>
       <div class="sheet-in fx-entrega-sheet" ontouchstart="iniciarSwipeEntSheet(event)" ontouchend="finalizarSwipeEntSheet(event)">
@@ -6588,11 +7683,79 @@ async function gerarPixDevolucaoFreteLojista(lojistaUid, rotaId, envioId, pacote
     }
 }
 
+// ===== [PENDÊNCIAS NO FINANCEIRO] (pedido do dono 22/12) =====
+// Junta o que depende de uma ação: devolução para confirmar, frete de volta para
+// pagar, código de devolução para dar ao entregador e dívida em aberto.
+async function fxColetarPendencias() {
+    const uid = getUsuarioIdAtual();
+    const itens = [];
+    if (!uid) return itens;
+    let divida = 0;
+    try { divida = Number((await db.ref(`usuarios/${uid}/financeiro/divida`).once('value')).val() || 0); } catch (_) {}
+    if (divida > 0) itens.push({ tipo: 'divida', icone: 'wallet', tom: 'danger', titulo: 'Dívida em aberto', sub: 'Dinheiro da entrega não repassado', valor: divida, acao: 'Pagar' });
+    if (!usuarioEhEntregador()) {
+        const envios = (typeof coletarEnviosDaBase === 'function' ? coletarEnviosDaBase() : []) || [];
+        envios.forEach((e) => {
+            const nome = e.destinatario || e.cliente || e.nome || 'Cliente';
+            // coletarEnviosDaBase não traz o rotaId: pega do pacote cru ou da rota que contém o pedido.
+            const cru = window.pacotesRaizCache?.[uid]?.[e.id] || {};
+            const rotaDoPedido = (rotasHomeCache || []).find((r) => (Array.isArray(r?.pacoteIds) ? r.pacoteIds : (Array.isArray(r?.pacotes) ? r.pacotes : [])).map(String).includes(String(e.id)));
+            const base = { envioId: e.id, rotaId: e.rotaId || cru.rotaId || rotaDoPedido?.id || '' };
+            if (e.devolucaoStatus === 'DEVOLUCAO_SOLICITADA') itens.push({ ...base, tipo: 'dev-confirmar', icone: 'box', tom: 'amber', titulo: 'Confirmar devolução', sub: `${nome} · não foi entregue`, acao: 'Resolver' });
+            else if (e.devolucaoStatus === 'DEVOLUCAO_CONFIRMADA') itens.push({ ...base, tipo: 'dev-pagar', icone: 'wallet', tom: 'amber', titulo: 'Pagar frete de volta', sub: `${nome} · libera o código de devolução`, valor: Number(buscarValorFreteEnvioLojista(e.id) || 0) || null, acao: 'Pagar' });
+            else if (e.devolucaoStatus === 'DEVOLUCAO_PIX_PAGO') itens.push({ ...base, tipo: 'dev-codigo', icone: 'key', tom: 'brand', titulo: `Código de devolução ${e.codigoConfirmacaoDevolucao || ''}`.trim(), sub: `${nome} · dê ao entregador quando ele voltar`, acao: 'Ver' });
+        });
+    }
+    return itens;
+}
+window.fxAtualizarPendencias = async function () {
+    const itens = await fxColetarPendencias().catch(() => []);
+    const n = itens.length;
+    const badge = document.getElementById('fx-pend-n');
+    if (badge) { badge.textContent = n > 9 ? '9+' : String(n); badge.classList.toggle('hidden', !n); }
+    const aviso = document.getElementById('fx-pend-aviso');
+    const txt = document.getElementById('fx-pend-aviso-txt');
+    if (aviso) aviso.classList.toggle('hidden', !n);
+    if (txt) txt.innerHTML = n === 1 ? `Você tem <b>1 pendência</b>: ${fxEsc(itens[0].titulo)}.` : `Você tem <b>${n} pendências</b> para resolver.`;
+    return itens;
+};
+window.fxAbrirPendencias = async function () {
+    const lista = document.getElementById('fx-pend-lista');
+    window.fxFinFolha('pendencias');
+    if (!lista) return;
+    lista.innerHTML = '<p class="tiny muted center" style="padding:18px 0">Carregando…</p>';
+    const itens = await window.fxAtualizarPendencias();
+    window.fxPendItens = itens;
+    lista.innerHTML = itens.length ? itens.map((it, i) => `<button type="button" class="row" style="width:100%;text-align:left;background:none;border:0;font:inherit;cursor:pointer" onclick="fxResolverPendencia(${i})">
+        ${FX.tile(it.icone, it.tom)}
+        <div class="row-m"><b>${fxEsc(it.titulo)}</b><small>${fxEsc(it.sub)}</small></div>
+        <div class="row-r">${it.valor ? `<span class="num">${precoParaMoeda(it.valor)}</span>` : ''}<small class="link" style="font-weight:600">${fxEsc(it.acao)}</small></div>
+    </button>`).join('') : `<div class="center" style="padding:26px 0"><span class="tile tile-ok" style="width:52px;height:52px;border-radius:16px;margin:0 auto">${FX.ic('check', 24)}</span><b style="display:block;margin-top:12px">Nada pendente</b><small class="muted">Quando algo precisar de você, aparece aqui.</small></div>`;
+};
+window.fxResolverPendencia = async function (i) {
+    const it = window.fxPendItens?.[i];
+    if (!it) return;
+    window.fxFinFolha(null);
+    if (it.tipo === 'divida') { document.getElementById('pag-divida-section')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if (it.rotaId) { await abrirModalTrackingLoja(it.rotaId); return; }
+    window.fxToast?.('Abra a rota desse pedido em Rotas para resolver.');
+};
+
+window.fxPagarFreteDevolucao = async function (envioId, btn) {
+    const uid = getUsuarioIdAtual();
+    const rotaId = trackLojaIdAtual;
+    if (!uid || !rotaId || !envioId) return;
+    if (btn) { btn.disabled = true; btn.textContent = 'Gerando Pix…'; }
+    await gerarPixDevolucaoFreteLojista(uid, rotaId, envioId, { id: envioId, valorFrete: buscarValorFreteEnvioLojista(envioId) });
+    await abrirModalTrackingLoja(rotaId);
+};
+
 // Mesmo motivo do cobrança-na-entrega: um Pix de TESTE nunca é pago por um
 // banco de verdade, então o polling nunca chegaria a "approved" sozinho.
 async function simularAprovacaoDevolucaoTeste() {
     if (!pixDevolucaoLojistaAtual) return;
-    if (!window.confirm('Simular esse Pix do frete de devolução como pago? Isso só deve ser usado em ambiente de TESTE.')) return;
+    const rT = await fxDialogo({ icone: 'alert', tom: 'amber', titulo: 'Simular pagamento?', texto: 'Modo teste: libera o código de devolução SEM cobrar nada e SEM creditar o entregador. Com o Mercado Pago de produção este botão não aparece.', botaoCancelar: 'Voltar', botaoOk: 'Simular' });
+    if (!rT?.ok) return;
     const { lojistaUid, rotaId, envioId } = pixDevolucaoLojistaAtual;
     pararPollingPixDevolucaoLojista();
     pixDevolucaoLojistaAtual = null;
@@ -6674,6 +7837,13 @@ async function pagarDevolucaoComSaldo() {
             return;
         }
 
+        // O entregador precisa receber esse valor, mas o app do lojista não tem
+        // permissão para gravar o saldo dele (regras do banco). Fica registrado como
+        // pendente no pedido; o servidor credita (revisão de segurança 26/12).
+        const rotaDev = (rotasHomeCache || []).find((r) => String(r.id) === String(rotaId)) || {};
+        await sincronizarCamposEnvioLojista(lojistaUid, envioId, {
+            devolucaoCreditoPendente: { valor, entregadorId: String(rotaDev.entregadorId || rotaDev.aceitoPor || ''), rotaId: String(rotaId), desde: Date.now(), metodo: 'saldo' }
+        }).catch((err) => console.warn('Falha ao registrar crédito pendente da devolução:', err));
         await db.ref(`usuarios/${lojistaUid}/financeiro/transacoes`).push({
             protocolo: gerarProtocoloTransacao(),
             tipo: 'DEBITO',
@@ -7658,7 +8828,7 @@ function montarTelaBuscarEntregadorFxHtml(cidadesOrigem, cidadesDestino) {
     const livres = Math.max(0, FX_MKT_MAX_ATIVAS - ativas);
     const vazioSec = (txt) => `<div class="fx-mkt-vazio">${txt}</div>`;
     return `<div class="fxs fx-page fx-mkt">
-      <div class="ab"><span class="ab-sp"></span><div class="ab-t"><h1>Rotas</h1></div><div class="ab-r"><button type="button" class="ab-btn" onclick="abrirPainelNotificacoes()" aria-label="Notificações">${FX.ic('bell', 20)}</button></div></div>
+      <div class="ab"><span class="ab-sp"></span><div class="ab-t"><h1>Rotas</h1></div><div class="ab-r"><button type="button" class="ab-btn fx-sino" onclick="abrirPainelNotificacoes()" aria-label="Notificações">${FX.ic('bell', 20)}${fxSinoBadgeHtml()}</button></div></div>
       <div class="seg mkt-tabs"><button type="button" class="on">Disponíveis</button><button type="button" onclick="fxIrRotasEntregador('entregas')">Minhas rotas</button><button type="button" onclick="fxIrRotasEntregador('historico')">Histórico</button></div>
       <!-- ESTÁTICO — backend pendente: limite de rotas ativas (FX_MKT_MAX_ATIVAS). O número de ativas é real. -->
       <div class="cap" onclick="navegar('view-rotas')"><span class="prog">${Array.from({ length: FX_MKT_MAX_ATIVAS }, (_, i) => `<i class="${i < ativas ? 'on' : ''}"></i>`).join('')}</span><div class="grow"><b>${ativas} de ${FX_MKT_MAX_ATIVAS} rotas ativas</b><small>${livres ? 'Você pode pegar mais ' + livres : 'Finalize uma para pegar outra'}</small></div>${FX.ic('chevR', 18)}</div>
@@ -8029,7 +9199,7 @@ const FX_CORES_ROTA = ['#6a3df0', '#ffb020', '#16a34a', '#0ea5e9', '#ef4444'];
 let fxHistPeriodo = 'semana';
 function fxShellRotasEntregadorHtml() {
     return `<div class="fxs fx-page fx-minhas">
-      <div class="ab"><span class="ab-sp"></span><div class="ab-t"><h1>Rotas</h1></div><div class="ab-r"><button type="button" class="ab-btn" onclick="abrirPainelNotificacoes()" aria-label="Notificações">${FX.ic('bell', 20)}</button></div></div>
+      <div class="ab"><span class="ab-sp"></span><div class="ab-t"><h1>Rotas</h1></div><div class="ab-r"><button type="button" class="ab-btn fx-sino" onclick="abrirPainelNotificacoes()" aria-label="Notificações">${FX.ic('bell', 20)}${fxSinoBadgeHtml()}</button></div></div>
       <div class="seg mkt-tabs fx-tabs-rotas"><button type="button" onclick="navegar('view-buscar')">Disponíveis</button><button type="button" id="rotas-tab-entregas" class="active" onclick="alternarAbaRotasEntregador('entregas')">Minhas rotas</button><button type="button" id="rotas-tab-historico" onclick="alternarAbaRotasEntregador('historico')">Histórico</button></div>
       <div id="rotas-painel-entregas"><div id="entregador-entregas-conteudo"><div class="fx-ent-skel"></div><div class="fx-ent-skel"></div></div></div>
       <div id="rotas-painel-historico" class="hidden"></div>
@@ -8326,8 +9496,22 @@ async function renderRotasTelaPrincipal() {
     if (hero) hero.style.display = 'none';
 
     const rotasFiltradas = rotas.filter((rota) => rotaPassaNoFiltro(rota));
+    // Protótipo (loja-rotas): na aba "Ativas", lista curta "Concluídas hoje" embaixo.
+    const hojeStr = new Date().toDateString();
+    const horaCurta = (t) => t ? new Date(Number(t)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    const concluidasHoje = filtroRotasAtivo === 'ATIVAS'
+        ? rotas.filter((r) => normalizarStatusRotaFiltro(r?.status || r?.pagamentoStatus || 'CRIADA') === 'CONCLUIDO'
+            && new Date(Number(r.concluidaEm || r.atualizadoEm || r.criadoEm || 0)).toDateString() === hojeStr)
+        : [];
+    const blocoConcluidasHoje = concluidasHoje.length ? `<div class="sec"><h2>Concluídas hoje</h2></div><div class="list">${concluidasHoje.map((r) => {
+        const qtdR = Number(r?.quantidade || getPacotesDaRota(r).length || 0);
+        const ent = String(r?.entregadorNome || 'Entregador').split(' ');
+        const entCurto = ent.length > 1 ? `${ent[0]} ${ent[ent.length - 1][0]}.` : ent[0];
+        const ini = horaCurta(r.aceitoEm || r.criadoEm); const fim = horaCurta(r.concluidaEm || r.atualizadoEm);
+        return `<div class="row" style="cursor:pointer" onclick="handleRotaCardClick(event, '${fxAspas(r.id)}')">${FX.tile('check', 'ok')}<div class="row-m"><b>#${fxEsc(r.id)} · ${qtdR} ${qtdR === 1 ? 'pacote' : 'pacotes'}</b><small>${fxEsc(entCurto)}${ini && fim ? ` · ${ini} → ${fim}` : ''}</small></div><span class="row-r num">${FX.brl(Number(r?.totalFrete || 0))}</span></div>`;
+    }).join('')}</div>` : '';
     if (!rotasFiltradas.length) {
-        container.innerHTML = '<div class="rota-main-empty">Nenhuma rota neste filtro.</div>';
+        container.innerHTML = (filtroRotasAtivo === 'ATIVAS' ? '<div class="rota-main-empty">Nenhuma rota ativa agora.</div>' : '<div class="rota-main-empty">Nenhuma rota neste filtro.</div>') + blocoConcluidasHoje;
         if (link) link.style.display = 'none';
         return;
     }
@@ -8353,7 +9537,7 @@ async function renderRotasTelaPrincipal() {
         container.innerHTML = `<div class="rota-main-empty">${msgSemRota}</div>`;
         if (link) link.style.display = 'none';
     } else {
-        container.innerHTML = blocos;
+        container.innerHTML = blocos + blocoConcluidasHoje;
         if (link) link.style.display = 'none';
     }
 
@@ -8568,6 +9752,72 @@ function handleRotaTouchEnd(event) {
     rotaSwipeCardAtivo = null;
 }
 
+// ===== Tela "Procurando entregador" do protótipo (loja-buscando) =====
+// Mapa cheio com radar saindo da loja, cronômetro desde a publicação e os
+// números da rota. Fecha sozinha quando um entregador aceita (abre a rota ao vivo).
+let fxBuscandoTimer = null;
+let fxBuscandoOff = null;
+function fxFecharBuscando() {
+    clearInterval(fxBuscandoTimer); fxBuscandoTimer = null;
+    if (typeof fxBuscandoOff === 'function') fxBuscandoOff(); fxBuscandoOff = null;
+    document.getElementById('fx-buscando')?.remove();
+}
+window.fxFecharBuscando = fxFecharBuscando;
+function fxAbrirBuscandoEntregador(rotaId, rota) {
+    fxFecharBuscando();
+    const r = rota || (rotasHomeCache || []).find((x) => String(x.id) === String(rotaId)) || window.usuarioLogado?.rotas?.[rotaId] || { id: rotaId };
+    const qtd = Number(r.quantidade || r.qtd || (Array.isArray(r.pacoteIds) ? r.pacoteIds.length : 0) || getPacotesDaRota(r).length || 0);
+    const km = Number(r.distanciaTotal || 0);
+    const inicio = Number(r.pagoEm || r.atualizadoEm || r.criadoEm || Date.now());
+    const wrap = document.createElement('div');
+    wrap.id = 'fx-buscando';
+    wrap.className = 'fxs fx-buscando-wrap';
+    wrap.innerHTML = `<div class="scr" style="position:relative;height:100%;max-width:430px;margin:0 auto;overflow:hidden;background:var(--bg)">
+        <div class="map-full">${FX.mapSVG({ h: 844, pts: [{ x: 195, y: 330, t: 'store' }], radar: [195, 330], seed: 7 })}</div>
+        <div class="ab" style="position:absolute;top:0;left:0;right:0;z-index:30;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 0"><button type="button" class="ab-btn" data-x aria-label="Voltar">${FX.ic('chevL', 22)}</button></div>
+        <span class="float-pill" style="top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;translate:-50% 0"><i class="live"></i>Rota #${fxEsc(r.id)} publicada</span>
+        <div class="sheet-in">
+          <div class="grab"></div>
+          <div class="flex between"><h2 class="h-md">Procurando entregador</h2><span class="mono muted" id="fx-buscando-tempo">00:00</span></div>
+          <p class="lead" style="font-size:14px;margin-top:4px">Os entregadores perto da sua loja já estão vendo sua rota.</p>
+          <!-- ESTÁTICO — backend pendente: quantos entregadores estão vendo a rota e a que distância (protótipo mostra avatares e "a 0,8 – 2,1 km"). -->
+          <div class="flex mt12 tiny muted" style="gap:8px"><i class="live"></i>Avisando entregadores próximos…</div>
+          <div class="g3 mt16"><div class="card-flat" style="padding:12px"><small class="tiny muted">Pacotes</small><b style="display:block">${qtd || '—'}</b></div><div class="card-flat" style="padding:12px"><small class="tiny muted">Distância</small><b style="display:block">${km > 0 ? `${km.toFixed(1).replace('.', ',')} km` : '—'}</b></div><div class="card-flat" style="padding:12px"><small class="tiny muted">Pago</small><b style="display:block">${FX.brl(Number(r.totalFrete || 0))}</b></div></div>
+          <div class="btns mt16"><button type="button" class="btn btn-md btn-ghost" data-cancelar>Cancelar busca</button><button type="button" class="btn btn-md btn-line" data-detalhe>Ver rota</button></div>
+        </div>
+      </div>`;
+    wrap.addEventListener('click', (e) => {
+        if (e.target.closest('[data-x]')) return fxFecharBuscando();
+        if (e.target.closest('[data-detalhe]')) { fxFecharBuscando(); abrirModalDetalheRota(r.id); return; }
+        if (e.target.closest('[data-cancelar]')) {
+            // A rota já está paga: cancelar devolve o valor de cada pedido como crédito.
+            // Isso é feito pedido a pedido no detalhe da rota (mesmo caminho de hoje).
+            // ESTÁTICO — backend pendente: cancelar a busca inteira num toque (vai para o servidor junto com o dinheiro, dia 26/12).
+            fxFecharBuscando(); abrirModalDetalheRota(r.id);
+            window.fxToast?.('Para cancelar, remova os pedidos da rota. O valor volta como crédito na carteira.');
+        }
+    });
+    document.body.appendChild(wrap);
+    const pintar = () => {
+        const seg = Math.max(0, Math.floor((Date.now() - inicio) / 1000));
+        const el = document.getElementById('fx-buscando-tempo');
+        if (el) el.textContent = seg >= 3600 ? `${Math.floor(seg / 3600)}h${String(Math.floor(seg / 60) % 60).padStart(2, '0')}` : `${String(Math.floor(seg / 60)).padStart(2, '0')}:${String(seg % 60).padStart(2, '0')}`;
+    };
+    pintar(); fxBuscandoTimer = setInterval(pintar, 1000);
+    // Entregador aceitou: troca para a rota ao vivo.
+    const uid = getUsuarioIdAtual();
+    if (uid) {
+        const ref = db.ref(`usuarios/${uid}/rotas/${r.id}/status`);
+        const cb = (snap) => {
+            const st = normalizarStatusRotaFiltro(snap.val() || '');
+            if (st && st !== 'BUSCANDO') { fxFecharBuscando(); if (st === 'EM_ROTA') abrirModalTrackingLoja(r.id); }
+        };
+        ref.on('value', cb);
+        fxBuscandoOff = () => ref.off('value', cb);
+    }
+}
+window.fxAbrirBuscandoEntregador = fxAbrirBuscandoEntregador;
+
 function handleRotaCardClick(event, rotaId) {
     const card = event.currentTarget;
     if (!card) return;
@@ -8579,6 +9829,13 @@ function handleRotaCardClick(event, rotaId) {
 
     if (card.dataset.swipeOpen === '1') {
         fecharSwipesRota();
+        return;
+    }
+
+    // Protótipo: rota ainda buscando entregador abre a tela "Procurando entregador".
+    const rotaClicada = (rotasHomeCache || []).find((r) => String(r.id) === String(rotaId));
+    if (!usuarioEhEntregador() && rotaClicada && normalizarStatusRotaFiltro(rotaClicada.status || rotaClicada.pagamentoStatus || 'CRIADA') === 'BUSCANDO') {
+        fxAbrirBuscandoEntregador(rotaId, rotaClicada);
         return;
     }
 
@@ -8720,6 +9977,11 @@ async function excluirRotaPorId(rotaId, opts = {}) {
     const rota = rotasHomeCache.find((r) => String(r.id) === String(rotaId));
     if (!rota) return;
 
+    const stRotaExc = normalizarStatusRotaFiltro(rota.status || rota.pagamentoStatus || 'CRIADA');
+    if (stRotaExc === 'CANCELADO' || stRotaExc === 'CONCLUIDO') {
+        await fxDialogo({ icone: 'info', tom: 'brand', titulo: stRotaExc === 'CANCELADO' ? 'Rota cancelada' : 'Rota concluída', texto: 'Rotas encerradas ficam no histórico. Os pedidos que não foram entregues já voltaram para Pedidos e podem entrar numa rota nova em "Criar rota".', botaoCancelar: 'Fechar', botaoOk: 'Criar rota' }).then((r) => { if (r?.ok) { fecharModalDetalheRota?.(); openModal(); } });
+        return;
+    }
     const temEntregador = Boolean(rota.entregadorId || rota.aceitoPor);
     if (temEntregador) {
         alert('Esta rota já foi aceita por um entregador e não pode mais ser excluída por inteiro. Remova os envios um a um, se necessário.');
@@ -8874,6 +10136,23 @@ function atualizarResumoModalDetalheRota() {
     if (tamEl) tamEl.innerText = tamanhoTotal;
 }
 
+// Teste do dono 22/12: o entregador desistiu / o lojista liberou a rota com um
+// pedido em devolução, a rota voltou para a fila e o pedido ficou preso. Agora:
+// (1) com devolução em andamento a rota NÃO pode ser liberada (o pacote está com
+// o entregador); (2) pedido já entregue ou devolvido não volta para "Buscando".
+const FX_DEVOLUCAO_ABERTA = ['DEVOLUCAO_SOLICITADA', 'DEVOLUCAO_CONFIRMADA', 'DEVOLUCAO_PIX_PAGO'];
+const FX_CAMPOS_DEVOLUCAO = ['devolucaoStatus', 'motivoDevolucao', 'motivoDevolucaoDetalhe', 'devolucaoSolicitadaEm', 'devolucaoConfirmadaEm', 'codigoConfirmacaoDevolucao', 'devolucaoFretePagoEm', 'devolucaoPixPaymentId', 'devolucaoCreditoEfetuadoEm', 'devolvidoEm'];
+async function fxEstadoPacotesRota(lojistaUid, pacoteIds) {
+    const out = { comDevolucao: [], finalizados: new Set() };
+    for (const pid of pacoteIds || []) {
+        const p = (await db.ref(`usuarios/${lojistaUid}/pacotes/${pid}`).once('value').catch(() => null))?.val?.() || {};
+        if (FX_DEVOLUCAO_ABERTA.includes(p.devolucaoStatus)) out.comDevolucao.push(pid);
+        const st = String(p.statusRaw || p.status || '').toUpperCase();
+        if (['ENTREGUE', 'CONCLUIDO', 'DEVOLVIDO'].includes(st) || p.devolucaoStatus === 'DEVOLVIDO') out.finalizados.add(String(pid));
+    }
+    return out;
+}
+
 async function desistirRotaEntregador(rota) {
     const uidEnt = getUsuarioIdAtual();
     if (!uidEnt || !usuarioEhEntregador()) return;
@@ -8886,13 +10165,18 @@ async function desistirRotaEntregador(rota) {
         alert('Só é possível desistir de rotas que estejam em rota.');
         return;
     }
-    if (!confirm('Tem certeza que deseja desistir desta rota? Ela voltará para BUSCANDO e ficará disponível para outro entregador.')) {
-        return;
-    }
-
     const lojistaUid = rota?.origemLojistaUid || rota?.lojistaId || rota?.lojistaUid;
     if (!lojistaUid) {
         alert('Não foi possível identificar o lojista desta rota.');
+        return;
+    }
+    const idsRotaDes = Array.isArray(rota?.pacoteIds) ? rota.pacoteIds : (Array.isArray(rota?.pacotes) ? rota.pacotes : []);
+    const estadoDes = await fxEstadoPacotesRota(lojistaUid, idsRotaDes);
+    if (estadoDes.comDevolucao.length) {
+        await fxDialogo({ icone: 'box', tom: 'amber', titulo: 'Devolução em andamento', texto: 'Você está com um pacote em devolução. Leve-o de volta à loja e confirme o código antes de desistir da rota.', botaoCancelar: 'Fechar', botaoOk: 'Entendi' });
+        return;
+    }
+    if (!confirm('Tem certeza que deseja desistir desta rota? Ela voltará para BUSCANDO e ficará disponível para outro entregador.')) {
         return;
     }
 
@@ -8914,7 +10198,7 @@ async function desistirRotaEntregador(rota) {
             const historico = Array.isArray(clientesNo[clienteId]?.historico) ? clientesNo[clienteId].historico : [];
             historico.forEach((h, idx) => {
                 const idAtual = String(h?.id || ('envio-' + clienteId + '-' + idx));
-                if (!idsSet.has(idAtual)) return;
+                if (!idsSet.has(idAtual) || estadoDes.finalizados.has(idAtual)) return;
                 updates[`usuarios/${lojistaUid}/clientes/${clienteId}/historico/${idx}/status`] = 'BUSCANDO';
                 updates[`usuarios/${lojistaUid}/clientes/${clienteId}/historico/${idx}/rotaId`] = null;
                 updates[`usuarios/${lojistaUid}/clientes/${clienteId}/historico/${idx}/atualizadoEm`] = agora;
@@ -8924,6 +10208,7 @@ async function desistirRotaEntregador(rota) {
         // — mesma causa raiz do status ficar preso em "Em rota" depois de
         // aceitar (ver /aceitar-rota-marketplace em backend/functions).
         pacotesIds.forEach((pid) => {
+            if (estadoDes.finalizados.has(String(pid))) return;
             updates[`usuarios/${lojistaUid}/pacotes/${pid}/status`] = 'BUSCANDO';
             updates[`usuarios/${lojistaUid}/pacotes/${pid}/statusRaw`] = 'BUSCANDO';
             updates[`usuarios/${lojistaUid}/pacotes/${pid}/rotaId`] = null;
@@ -11030,49 +12315,74 @@ function renderRotaDetalhePagina() {
     }
 
     const kvP = (r, v) => `<div class="kv"><span>${r}</span><b>${v}</b></div>`;
-    const coletaItem = `<div class="tl-i ${coletado ? 'done' : (statusRotaNormalizado === 'EM_ROTA' ? 'now' : '')}"><span class="tl-d">${coletado ? FX.ic('check', 13) : FX.ic('store', 13)}</span><div style="min-width:0"><b>Coleta na loja</b><small>${coletado ? `${total} ${total === 1 ? 'pacote retirado' : 'pacotes retirados'}` : statusRotaNormalizado === 'BUSCANDO' ? 'Assim que um entregador aceitar' : 'Aguardando retirada'}</small></div><time></time></div>`;
+    // LJ-11 (teste do dono 22/12): linha do tempo enxuta igual ao protótipo.
+    // Cada parada mostra só nome + uma linha (status/observação ou rua) e a hora;
+    // o resto abre ao tocar. Os botões de link de rastreio continuam visíveis.
+    const hhmm = (ts) => (Number(ts) > 0 ? new Date(Number(ts)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+    const ruaCurta = (end) => String(end || '').split(' - ')[0].trim() || '--';
+    const nomeLoja = String(window.usuarioLogado?.nome || window.usuarioLogado?.nomeLoja || '').trim();
+    const chev = `<span class="fx-rd-chev">${FX.ic('chevD', 15)}</span>`;
+    const coletaSub = coletado ? `${total} ${total === 1 ? 'pacote conferido' : 'pacotes conferidos'}` : statusRotaNormalizado === 'BUSCANDO' ? 'Assim que um entregador aceitar' : 'Aguardando retirada';
+    const coletaItem = `<div class="tl-i ${coletado ? 'done' : (statusRotaNormalizado === 'EM_ROTA' ? 'now' : '')}"><span class="tl-d">${coletado ? FX.ic('check', 13) : FX.ic('store', 13)}</span><div style="min-width:0"><b>Coleta${nomeLoja ? ' · ' + fxEsc(nomeLoja) : ' na loja'}</b><small>${coletaSub}</small></div><time>${coletado ? hhmm(rota?.coletaConfirmadaEm) : ''}</time></div>`;
+    // Previsão por parada: mesma conta da Rota ao vivo (tempo da rota ÷ paradas,
+    // a partir da última entrega ou da coleta). É estimativa, não GPS.
+    const porParadaMin = Number(rota?.duracaoTotal || 0) > 0 && total ? Number(rota.duracaoTotal) / total : 0;
+    const ultimoEvento = Math.max(Number(rota?.coletaConfirmadaEm || 0), ...pacotes.map((p) => Number(p?.entregueEm || 0)));
+    const etaParada = (k) => {
+        if (!porParadaMin || !coletado || statusRotaNormalizado !== 'EM_ROTA') return 0;
+        const base = Math.max(Date.now() + 60000, (ultimoEvento || Date.now()) + porParadaMin * 60000);
+        return base + k * porParadaMin * 60000;
+    };
+    let pendentesAntes = 0;
     const itens = pacotes.map((p, i) => {
         const sn = stPac(p);
         const ok = feito(p);
         const agora = !ok && i === feitos && statusRotaNormalizado === 'EM_ROTA' && coletado;
         const tokenRastreio = rota?.tokensRastreio?.[p.id] || '';
+        const nomeEsc = escaparHtmlMarketplace(String(p.destinatario || '').replace(/'/g, "\\'"));
+        const codEsc = escaparHtmlMarketplace(String(p.codigoConfirmacaoEntrega || ''));
+        // LJ-11 (pedido do dono 22/12): fechado = nome, horário, endereço curto e dois
+        // ícones (link e WhatsApp). Aberto = endereço completo, status, horário e "Ver pedido".
         // Link de rastreio só enquanto a rota está em andamento (pedido do dono 2026-10-07).
-        // Pacote já entregue/cancelado não precisa mais do link.
-        // Botões só com ícone (pedido do dono 2026-12-12): copiar link e WhatsApp — mesmas funções reais de antes.
-        const icBtn = 'width:38px;height:38px;min-width:38px;padding:0 8px;border-radius:12px;display:inline-grid;place-items:center;flex:none';
-        const linkRastreioHtml = (tokenRastreio && rotaAtiva && !ok) ? `
-                <button type="button" class="btn btn-line" style="height:38px;padding:0 12px;border-radius:12px;display:inline-flex;align-items:center;gap:6px;flex:none;font-size:13px;white-space:nowrap" title="Copiar link de rastreio" onclick="event.stopPropagation(); copiarLinkRastreioPacote('${tokenRastreio}', '${escaparHtmlMarketplace(String(p.codigoConfirmacaoEntrega || ''))}', '${escaparHtmlMarketplace(String(p.whatsapp || ''))}', '${escaparHtmlMarketplace(String(p.destinatario || '').replace(/'/g, "\\'"))}', this)">${FX.ic('link', 15)} Copiar link</button>
-                ${p.whatsapp && p.whatsapp !== '--' ? `<button type="button" class="btn btn-primary" style="${icBtn};background:#25D366;border-color:#25D366;color:#fff" title="Enviar link no WhatsApp" aria-label="Enviar link no WhatsApp" onclick="event.stopPropagation(); compartilharLinkRastreioWhatsapp('${tokenRastreio}', '${escaparHtmlMarketplace(String(p.whatsapp))}', '${escaparHtmlMarketplace(String(p.codigoConfirmacaoEntrega || ''))}', '${escaparHtmlMarketplace(String(p.destinatario || '').replace(/'/g, "\\'"))}')">${FX.ic('whats', 17)}</button>` : ''}` : '';
+        const icones = (tokenRastreio && rotaAtiva && !ok) ? `<div class="fx-rd-bts">
+                <button type="button" class="fx-rd-bt" title="Copiar link de rastreio" onclick="event.stopPropagation(); copiarLinkRastreioPacote('${tokenRastreio}', '${codEsc}', '${escaparHtmlMarketplace(String(p.whatsapp || ''))}', '${nomeEsc}', this)">${FX.ic('link', 16)}<span>Copiar link</span></button>
+                ${p.whatsapp && p.whatsapp !== '--' ? `<button type="button" class="fx-rd-bt wa" title="Enviar link no WhatsApp" onclick="event.stopPropagation(); compartilharLinkRastreioWhatsapp('${tokenRastreio}', '${escaparHtmlMarketplace(String(p.whatsapp))}', '${codEsc}', '${nomeEsc}')">${FX.ic('whats', 16)}<span>Enviar no WhatsApp</span></button>` : ''}
+            </div>` : '';
         const tom = sn === 'ENTREGUE' ? 'ok' : sn === 'CANCELADO' ? 'danger' : agora ? 'brand' : 'blue';
-        // Detalhe do pacote (redesign 2026-12-12): blocos compactos em vez de lista de linhas.
-        const cel = (rot, v) => `<div style="background:var(--surface);border-radius:12px;padding:9px 10px;min-width:0"><small class="tiny muted" style="display:block">${rot}</small><b style="display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${v}</b></div>`;
-        const info = (icone, rot, v) => `<div class="flex" style="gap:10px;align-items:flex-start;margin-top:10px"><span style="width:28px;height:28px;border-radius:9px;background:var(--surface);display:grid;place-items:center;flex:none;color:var(--muted)">${FX.ic(icone, 15)}</span><div style="min-width:0"><small class="tiny muted" style="display:block">${rot}</small><span style="font-size:13.5px;white-space:normal">${v}</span></div></div>`;
+        const horaEntrega = sn === 'ENTREGUE' ? hhmm(p.entregueEm) : '';
+        const eta = !ok ? etaParada(pendentesAntes) : 0;
+        if (!ok) pendentesAntes++;
+        const horaRot = sn === 'ENTREGUE' ? 'Entregue às' : 'Previsão';
+        const horaVal = horaEntrega || (eta ? '~' + hhmm(eta) : (sn === 'CANCELADO' ? '—' : 'depois da coleta'));
         const detalhes = `
-            <div class="fx-rd-det hidden" id="fx-rd-det-${i}" style="grid-column:2 / 4;background:var(--surface-2);border-radius:16px;padding:12px">
-                <div class="flex between" style="align-items:center"><span class="tiny muted" style="white-space:nowrap">Pacote <b class="mono" style="color:var(--text)">#${fxEsc(p.codigo)}</b></span>${p.whatsapp && p.whatsapp !== '--' ? `<span class="tiny muted">${fxEsc(p.whatsapp)}</span>` : ''}</div>
-                <div class="mt8" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${cel('Serviço', fxEsc(p.servico || '--'))}${cel('Veículo', fxEsc(p.veiculo || '--'))}${cel('Tamanho', fxEsc(p.tamanho || '--'))}${cel('Distância', formatarDistancia(p.distanciaKm))}${cel('Duração', formatarDuracao(p.duracaoMin))}${cel('Conteúdo', Number.isFinite(p.valorConteudo) ? precoParaMoeda(p.valorConteudo) : '--')}</div>
-                <div class="flex between mt8" style="align-items:center;background:var(--surface);border-radius:12px;padding:10px 12px"><span style="font-size:13.5px;font-weight:600">Frete</span><b style="font-size:16px;color:var(--brand)">${precoParaMoeda(p.valorFrete || 0)}</b></div>
-                ${info('store', 'Coleta', fxEsc(p.origemEndereco || '--'))}
-                ${p.descricao ? info('box', 'Descrição', fxEsc(p.descricao)) : ''}
-                ${p.observacoes ? info('chat', 'Observações', fxEsc(p.observacoes)) : ''}
+            <div class="fx-rd-det hidden" id="fx-rd-det-${i}" style="grid-column:2 / 4">
+                <div class="fx-rd-l">${FX.ic('pin', 15)}<span>${fxEsc(p.destinoEndereco || '--')}</span></div>
+                <div class="fx-rd-l">${FX.ic('clock', 15)}<span style="white-space:nowrap">${horaRot} <b>${horaVal}</b></span></div>
+                ${icones}<button type="button" class="fx-rd-ver" onclick="event.stopPropagation(); fxRdVerPedido('${fxAspas(String(p.id || ''))}')">Ver pedido ${FX.ic('chevR', 15)}</button>
             </div>`;
-        return `<div class="tl-i ${ok ? 'done' : (agora ? 'now' : '')}"><span class="tl-d">${ok ? FX.ic('check', 13) : i + 1}</span>
-            <div style="min-width:0;cursor:pointer" onclick="fxRdAlternar(${i})">
-                <b>${fxEsc(p.destinatario || 'Cliente')}</b>
-                <small style="display:block;white-space:normal">${fxEsc(p.destinoEndereco || '--')}</small>
-                <div class="flex mt8" style="gap:6px;align-items:center">${FX.badge(fxEsc(rotuloStatusEnvio(sn)), tom)}<span class="tiny" style="color:var(--brand);font-weight:600;white-space:nowrap" id="fx-rd-mais-${i}">Detalhes ▾</span></div>${linkRastreioHtml ? `<div class="flex mt8" style="gap:8px">${linkRastreioHtml}</div>` : ''}
-            </div><time>${precoParaMoeda(p.valorFrete || 0)}</time>${detalhes}</div>`;
+        return `<div class="tl-i fx-rd-i ${ok ? 'done' : (agora ? 'now' : '')}" id="fx-rd-i-${i}"><span class="tl-d">${ok ? FX.ic('check', 13) : i + 1}</span>
+            <div class="fx-rd-cab" onclick="fxRdAlternar(${i})" role="button" aria-expanded="false" aria-controls="fx-rd-det-${i}">
+                <div style="min-width:0"><b>${fxEsc(p.destinatario || 'Cliente')}</b>
+                <small class="fx-rd-linha">${fxEsc(ruaCurta(p.destinoEndereco))}</small></div>
+                <span class="fx-rd-tag">${FX.badge(fxEsc(rotuloStatusEnvio(sn)), tom)}</span>${chev}
+            </div><time></time>${detalhes}</div>`;
     }).join('');
     wrap.innerHTML = `<div class="card" style="padding:16px"><div class="tl">${coletaItem}${itens}</div></div>`;
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
+function fxRdVerPedido(id) {
+    if (!id) return;
+    fecharModalDetalheRota();
+    setTimeout(() => abrirModalDetalheEnvio(id), 120);
+}
+window.fxRdVerPedido = fxRdVerPedido;
 function fxRdAlternar(i) {
     const det = document.getElementById('fx-rd-det-' + i);
     if (!det) return;
     const abrir = det.classList.contains('hidden');
     det.classList.toggle('hidden', !abrir);
-    const mais = document.getElementById('fx-rd-mais-' + i);
-    if (mais) mais.textContent = abrir ? 'Detalhes ▴' : 'Detalhes ▾';
+    const item = document.getElementById('fx-rd-i-' + i);
+    if (item) { item.classList.toggle('aberto', abrir); item.querySelector('[aria-expanded]')?.setAttribute('aria-expanded', String(abrir)); }
 }
 function fxRdResumo(forcar) {
     const box = document.getElementById('fx-rd-resumo');
@@ -11288,6 +12598,28 @@ function normalizarCidadeRota(valor) {
     return (valor || '').toString().trim().toLowerCase();
 }
 
+// Teste do dono 22/12: rota cancelada e os pedidos ficaram presos — a tela Pedidos
+// (registro novo, usuarios/{uid}/pacotes) mostrava "2 pacotes prontos", mas aqui
+// (registro antigo, historico) eles seguiam "na rota". Agora o pedido pode entrar
+// numa rota nova quando: não foi entregue nem cancelado, não tem devolução em
+// andamento e não está numa rota ATIVA (sem rota, rota apagada, ou rota
+// cancelada/concluída).
+function fxPedidoLivreParaRota(envioId, h = {}) {
+    const uid = getUsuarioIdAtual();
+    const cru = window.pacotesRaizCache?.[uid]?.[envioId] || null;
+    const statusNorm = normalizarStatusEnvioFiltro(cru?.statusRaw || cru?.status || h.status || 'PACOTE_NOVO');
+    if (statusNorm === 'ENTREGUE' || statusNorm === 'CANCELADO') return false;
+    const dev = cru?.devolucaoStatus || h.devolucaoStatus;
+    if (typeof FX_DEVOLUCAO_ABERTA !== 'undefined' && FX_DEVOLUCAO_ABERTA.includes(dev)) return false;
+    const rotaId = String(cru?.rotaId || h.rotaId || '');
+    if (!rotaId) return statusNorm === 'PACOTE_NOVO' || dev === 'DEVOLVIDO';
+    const cacheOk = Array.isArray(rotasHomeCache) && rotasHomeCache.length > 0;
+    const rota = cacheOk ? rotasHomeCache.find((r) => String(r.id) === rotaId) : null;
+    if (!rota) return cacheOk; // rota apagada → livre; cache vazio → não arrisca rota dupla
+    const stRota = normalizarStatusRotaFiltro(rota.status || rota.pagamentoStatus || 'CRIADA');
+    return stRota === 'CANCELADO' || stRota === 'CONCLUIDO';
+}
+
 function coletarEnviosPendentesParaRota() {
     const pendentes = [];
 
@@ -11296,8 +12628,7 @@ function coletarEnviosPendentesParaRota() {
         const camposEndereco = extrairCamposEnderecoCliente(cliente || {});
 
         historico.forEach((h, idx) => {
-            const statusNorm = normalizarStatusEnvioFiltro(h.status || 'PACOTE_NOVO');
-            if (statusNorm !== 'PACOTE_NOVO') return;
+            if (!fxPedidoLivreParaRota(h.id || ('envio-' + cliente.id + '-' + idx), h)) return;
 
             const envioId = h.id || ('envio-' + cliente.id + '-' + idx);
             const codigo = envioId.replace('envio-', '').slice(-4);
@@ -11351,8 +12682,16 @@ function atualizarResumoSelecaoRota() {
     const selecionados = rotaPendentesCache.filter((p) => rotaSelecaoIds.has(p.id));
     const cidades = new Set(selecionados.map((p) => normalizarCidadeRota(p.cidade)).filter(Boolean));
 
-    if (totalEl) totalEl.innerText = selecionados.length + ' pacotes selecionados';
+    const nPend = rotaPendentesCache.length;
+    if (totalEl) totalEl.innerText = `${nPend} ${nPend === 1 ? 'pacote pendente' : 'pacotes pendentes'}`;
     if (cidadesEl) cidadesEl.innerText = cidades.size + '/3 cidades';
+    // Rodapé do protótipo: "5 pacotes selecionados · R$ 64,50".
+    const footQtd = document.getElementById('fx-rota-foot-qtd');
+    const footTot = document.getElementById('fx-rota-foot-total');
+    if (footQtd) footQtd.innerText = `${selecionados.length} ${selecionados.length === 1 ? 'pacote selecionado' : 'pacotes selecionados'}`;
+    if (footTot) footTot.innerText = precoParaMoeda(selecionados.reduce((acc, p) => acc + Number(p.valorFrete || 0), 0));
+    const selTodos = document.getElementById('fx-rota-sel-todos');
+    if (selTodos) selTodos.textContent = nPend && selecionados.length === nPend ? 'Limpar seleção' : 'Selecionar todos';
     if (actionBtn && rotaModalStep === 1) actionBtn.disabled = selecionados.length === 0;
 
     // Prévia do card de pagamento (coluna direita no desktop, visível antes
@@ -11436,6 +12775,51 @@ function podeSelecionarPacoteRota(pacote) {
     return true;
 }
 
+// "Selecionar todos" do protótipo: marca todos os pendentes que podem ir juntos
+// (mesmo tipo de serviço, sem misturar coleta reversa e até 3 cidades), sem alertas.
+// Se já estão todos marcados, limpa a seleção.
+function fxSelecionarTodosRota() {
+    if (!rotaPendentesCache.length) return;
+    if (rotaSelecaoIds.size === rotaPendentesCache.length) { rotaSelecaoIds.clear(); renderListaPendentesRota(); return; }
+    const base = rotaPendentesCache.find((p) => rotaSelecaoIds.has(p.id)) || rotaPendentesCache[0];
+    const coleta = base.tipoFluxo === 'coleta_reversa';
+    const cidades = new Set(rotaPendentesCache.filter((p) => rotaSelecaoIds.has(p.id)).map((p) => normalizarCidadeRota(p.cidade)).filter(Boolean));
+    let ficouDeFora = 0;
+    rotaPendentesCache.forEach((p) => {
+        if (rotaSelecaoIds.has(p.id)) return;
+        const cid = normalizarCidadeRota(p.cidade);
+        const cabe = p.flash === base.flash && (p.tipoFluxo === 'coleta_reversa') === coleta && (!cid || cidades.has(cid) || cidades.size < 3);
+        if (!cabe) { ficouDeFora++; return; }
+        if (cid) cidades.add(cid);
+        rotaSelecaoIds.add(p.id);
+    });
+    renderListaPendentesRota();
+    if (ficouDeFora) window.fxToast?.(`${ficouDeFora} ${ficouDeFora === 1 ? 'pacote ficou' : 'pacotes ficaram'} de fora: outro tipo de serviço ou mais de 3 cidades.`);
+}
+window.fxSelecionarTodosRota = fxSelecionarTodosRota;
+
+// Resumo da rota em montagem para as telas do protótipo (ordem das paradas,
+// distância, tempo e a divisão frete / taxa da plataforma no pagamento).
+window.fxRotaDraftResumo = function () {
+    if (!rotaDraftAtual) return null;
+    const porId = new Map(rotaPendentesCache.map((p) => [p.id, p]));
+    const paradas = (rotaDraftAtual.pacotes || []).map((id) => porId.get(id)).filter(Boolean)
+        .map((p) => ({ nome: p.destinatario, endereco: (typeof p.destinoEndereco === 'string' ? formatEnderecoDisplay(p.destinoEndereco) : '') || p.cidade || '' }));
+    const total = Number(rotaDraftAtual.totalFrete || 0);
+    const freteEntregador = Number(rotaDraftAtual.totalRepasseEntregador || 0) + Number(rotaDraftAtual.taxaPlataformaEntregador || 0);
+    const taxa = Math.max(0, Number((total - freteEntregador).toFixed(2)));
+    return { qtd: Number(rotaDraftAtual.qtd || paradas.length), total, taxa, frete: Number((total - taxa).toFixed(2)), km: Number(rotaDraftAtual.distanciaTotal || 0), min: Number(rotaDraftAtual.duracaoTotal || 0), paradas };
+};
+window.fxPintarResumoPagamentoRota = function () {
+    const r = window.fxRotaDraftResumo(); if (!r) return;
+    const linha = document.getElementById('fx-rota-pg-linha');
+    if (linha) linha.textContent = `${r.qtd} ${r.qtd === 1 ? 'pacote' : 'pacotes'}${r.km > 0 ? ` · ${r.km.toFixed(1).replace('.', ',')} km` : ''}`;
+    preencherTextoDetalheEnvio('fx-rota-pg-frete', precoParaMoeda(r.frete));
+    preencherTextoDetalheEnvio('fx-rota-pg-taxa', precoParaMoeda(r.taxa));
+    const taxaRow = document.getElementById('fx-rota-pg-taxa-row');
+    if (taxaRow) taxaRow.style.display = r.taxa > 0 ? '' : 'none';
+};
+
 function togglePacoteRota(envioId) {
     const pacote = rotaPendentesCache.find((item) => item.id === envioId);
     if (!pacote) return;
@@ -11478,11 +12862,14 @@ function renderEtapaModalRota() {
     btn.style.display = fxSoSaldo ? 'none' : '';
 
     if (rotaModalStep === 1) {
-        title.innerText = 'Criar Rota';
-        label.innerText = 'Passo 1 de 3';
-        btn.innerText = 'Pagamento';
+        title.innerText = 'Criar rota';
+        label.innerText = 'Passo 1 de 3 · Pacotes';
+        btn.innerText = 'Continuar';
         btn.disabled = rotaSelecaoIds.size === 0;
-        backBtn.style.visibility = 'hidden';
+        // Protótipo: no passo 1 o botão da esquerda é o X (fechar).
+        backBtn.style.visibility = 'visible';
+        backBtn.innerHTML = FX.ic('x', 20);
+        backBtn.setAttribute('aria-label', 'Fechar');
     } else if (rotaModalStep === 2) {
         title.innerText = 'Pagamento Pix';
         label.innerText = 'Passo 2 de 3';
@@ -11490,6 +12877,8 @@ function renderEtapaModalRota() {
         const pagamentoMpAtual = rotaDraftAtual?.pagamentoMercadoPago;
         btn.disabled = !pagamentoMpAtual?.pixCode && pagamentoMpAtual?.status !== 'approved';
         backBtn.style.visibility = 'visible';
+        backBtn.innerHTML = FX.ic('chevL', 22);
+        backBtn.setAttribute('aria-label', 'Voltar');
     } else {
         title.innerText = 'Rota Criada';
         label.innerText = 'Passo 3 de 3';
@@ -12226,10 +13615,12 @@ async function marcarEnviosEmRota(envioIds, rotaId) {
         historico.forEach((h, idx) => {
             const idAtual = h.id || ('envio-' + cliente.id + '-' + idx);
             if (envioIds.includes(idAtual)) {
+                if (h.devolucaoStatus) { h.ultimaDevolucao = { status: h.devolucaoStatus, motivo: h.motivoDevolucao || null, rotaId: h.rotaId || null }; }
                 h.id = idAtual;
                 h.status = 'BUSCANDO';
                 h.rotaId = rotaId;
                 h.atualizadoEm = Date.now();
+                FX_CAMPOS_DEVOLUCAO.forEach((k) => { delete h[k]; });
             }
         });
         cliente.historico = historico;
@@ -12250,6 +13641,11 @@ async function marcarEnviosEmRota(envioIds, rotaId) {
             updatesPacotes[`usuarios/${uid}/pacotes/${id}/statusRaw`] = 'BUSCANDO';
             updatesPacotes[`usuarios/${uid}/pacotes/${id}/rotaId`] = rotaId;
             updatesPacotes[`usuarios/${uid}/pacotes/${id}/atualizadoEm`] = agora;
+            // Pedido que voltou de uma rota cancelada: a devolução antiga não pode
+            // seguir para a rota nova (senão o entregador o veria como já devolvido).
+            const cruDev = window.pacotesRaizCache?.[uid]?.[id];
+            if (cruDev?.devolucaoStatus) updatesPacotes[`usuarios/${uid}/pacotes/${id}/ultimaDevolucao`] = { status: cruDev.devolucaoStatus, motivo: cruDev.motivoDevolucao || null, rotaId: cruDev.rotaId || null };
+            FX_CAMPOS_DEVOLUCAO.forEach((k) => { updatesPacotes[`usuarios/${uid}/pacotes/${id}/${k}`] = null; });
         });
         db.ref().update(updatesPacotes).catch(() => {});
         // Mantém window.pacotesRaizCache (lido por coletarEnviosDaBase) em dia
@@ -12258,7 +13654,9 @@ async function marcarEnviosEmRota(envioIds, rotaId) {
         if (window.pacotesRaizCache?.[uid]) {
             envioIds.forEach((id) => {
                 if (window.pacotesRaizCache[uid][id]) {
-                    window.pacotesRaizCache[uid][id] = { ...window.pacotesRaizCache[uid][id], status: 'BUSCANDO', statusRaw: 'BUSCANDO', rotaId, atualizadoEm: agora };
+                    const limpo = { ...window.pacotesRaizCache[uid][id], status: 'BUSCANDO', statusRaw: 'BUSCANDO', rotaId, atualizadoEm: agora };
+                    FX_CAMPOS_DEVOLUCAO.forEach((k) => { delete limpo[k]; });
+                    window.pacotesRaizCache[uid][id] = limpo;
                 }
             });
         }
@@ -13682,7 +15080,7 @@ function abrirSheetPerfilCliente(secao) {
 
     if (secao === 'dados') {
         titulo = 'Dados da Conta';
-        html = `<form class="cliente-profile-sheet-form" onsubmit="salvarPerfilCliente(event, 'dados')">${campo('Nome do Usuário', 'cliente-perfil-nome', dados.nome, 'text', 'required')}${campo('WhatsApp', 'cliente-perfil-whatsapp', dados.whatsapp, 'tel', 'readonly')}${campo('E-mail', 'cliente-perfil-email', dados.emailContato || dados.email, 'email')}<button type="submit" class="cliente-track-button">Salvar Alterações</button></form>`;
+        html = `<form class="cliente-profile-sheet-form" onsubmit="salvarPerfilCliente(event, 'dados')">${campo('Nome do Usuário', 'cliente-perfil-nome', dados.nome, 'text', 'required')}${campo('WhatsApp', 'cliente-perfil-whatsapp', dados.whatsapp, 'tel', 'readonly')}${campo('E-mail', 'cliente-perfil-email', dados.emailContato || dados.email || obterClienteAuth()?.currentUser?.email || '', 'email')}<button type="submit" class="cliente-track-button">Salvar Alterações</button></form>`;
     } else if (secao === 'endereco') {
         titulo = 'Endereço';
         html = `<form class="cliente-profile-sheet-form" onsubmit="salvarPerfilCliente(event, 'endereco')"><div class="cliente-form-grid">${campo('CEP', 'cliente-perfil-cep', endereco.cep)}${campo('UF', 'cliente-perfil-uf', endereco.uf, 'text', 'maxlength="2"')}</div>${campo('Rua / Logradouro', 'cliente-perfil-rua', endereco.rua)}<div class="cliente-form-grid">${campo('Número', 'cliente-perfil-num', endereco.num)}${campo('Bairro', 'cliente-perfil-bairro', endereco.bairro)}</div>${campo('Cidade', 'cliente-perfil-cidade', endereco.cidade)}${campo('Complemento', 'cliente-perfil-comp', endereco.comp)}<button type="submit" class="cliente-track-button">Salvar Alterações</button></form>`;
@@ -14393,7 +15791,10 @@ function renderConteudoRastreioPublico(dados, pacoteId, rotaId, conteudoOverride
             ehColeta: ehColetaReversaTexto,
             lojaNome: dados.lojaNome,
             destinatario,
-            endereco: pacoteInfo.enderecoDestino || '',
+            // CORRIGIDO 2026-12-22: enderecoDestino às vezes é objeto ({rua, numero...}) e aparecia "[object Object]".
+            endereco: typeof pacoteInfo.enderecoDestino === 'object' && pacoteInfo.enderecoDestino
+                ? [pacoteInfo.enderecoDestino.rua, pacoteInfo.enderecoDestino.numero, pacoteInfo.enderecoDestino.bairro].filter(Boolean).join(', ')
+                : String(pacoteInfo.enderecoDestino || ''),
             entregador: dados.entregadorNome || '',
             veiculoTipo: dados.veiculoTipo || '', veiculoMarca: dados.veiculoMarca || '', veiculoModelo: dados.veiculoModelo || '', veiculoCor: dados.veiculoCor || '', veiculoPlaca: dados.veiculoPlaca || '',
             statusTexto,
@@ -16128,6 +17529,7 @@ async function confirmarPagamentoRota() {
         renderEtapaModalRota();
         renderEnviosHome();
         renderRotasTelaPrincipal();
+        fxIrParaBuscandoDepoisDePublicar();
     } catch (erro) {
         console.warn('Erro ao confirmar pagamento da rota:', erro);
         alert('Não foi possível confirmar o pagamento agora. Tente novamente.');
@@ -16176,6 +17578,13 @@ function openModal() {
         if (typeof lucide !== 'undefined') lucide.createIcons();
     }, 10);
 }
+// Protótipo: "Já paguei · publicar rota" leva direto para "Procurando entregador".
+function fxIrParaBuscandoDepoisDePublicar() {
+    const copia = rotaDraftAtual ? { ...rotaDraftAtual, pagoEm: Date.now() } : null;
+    if (!copia?.id) return;
+    setTimeout(() => { closeModal(); fxAbrirBuscandoEntregador(copia.id, copia); }, 700);
+}
+
 function closeModal() {
     if (!overlayRota || !sheetRota) return;
     sheetRota.classList.remove('show');
@@ -16216,6 +17625,13 @@ function abrirModalPerfil() {
         document.getElementById('edit-nome').value = user.nome || '';
         document.getElementById('edit-instagram').value = user.instagram || '';
         document.getElementById('edit-whatsapp').value = user.whatsapp || '';
+        // LJ-7 (teste do dono 22/12): o e-mail não aparecia nos dados da conta no celular.
+        const emailEl = document.getElementById('edit-email');
+        if (emailEl) emailEl.value = user.email || firebase.auth().currentUser?.email || '';
+        const topoNome = document.getElementById('fx-perfil-topo-nome');
+        if (topoNome) topoNome.textContent = user.nome || 'Sua conta';
+        const topoTipo = document.getElementById('fx-perfil-topo-tipo');
+        if (topoTipo) topoTipo.textContent = `${usuarioEhEntregador() ? 'Entregador' : 'Lojista'} · toque na foto para alterar`;
         document.getElementById('edit-cnh').value = user.cnh || '';
         document.getElementById('edit-veiculo-tipo').value = user.veiculoTipo || '';
         document.getElementById('edit-veiculo-marca').value = user.veiculoMarca || '';
@@ -16395,7 +17811,18 @@ function abrirModalEndereco() {
         const faltandoCamposBase = !end.rua || !end.bairro || !end.cidade || !end.uf;
         if (cep && faltandoCamposBase) buscarCEP(cep, { silencioso: true });
     }
+    fxAtualizarMapaEndereco();
 }
+// LJ-9: mapa e resumo do endereço na folha "Meu endereço".
+function fxAtualizarMapaEndereco() {
+    const v = (id) => String(document.getElementById(id)?.value || '').trim();
+    const linha1 = [v('end-rua'), v('end-num')].filter(Boolean).join(', ');
+    const linha2 = [v('end-bairro'), v('end-cidade') && `${v('end-cidade')}${v('end-uf') ? '/' + v('end-uf') : ''}`].filter(Boolean).join(' · ');
+    const r = document.getElementById('fx-end-resumo'); if (r) r.textContent = linha1 || 'Endereço';
+    const r2 = document.getElementById('fx-end-resumo-sub'); if (r2) r2.textContent = linha2 || 'Digite o CEP para achar o endereço';
+    if (v('end-rua') && v('end-cidade')) window.fxMapaCep([linha1, v('end-bairro'), v('end-cidade'), v('end-uf'), v('end-cep')].filter(Boolean).join(', '), 'fx-end-mapa');
+}
+document.addEventListener('change', (ev) => { if (['end-cep', 'end-rua', 'end-num', 'end-bairro'].includes(ev.target?.id)) setTimeout(fxAtualizarMapaEndereco, 600); });
 
 // 2. FECHA O MODAL
 function fecharModalEndereco() {
@@ -16420,6 +17847,8 @@ async function buscarCEP(valor, opts = {}) {
     const cep = valor.replace(/\D/g, '');
     if (cep.length !== 8) return null;
     if (cep === ultimoCepLojaConsultado && document.getElementById(ids.rua)?.value) return null;
+    // Trocou o CEP: apaga rua/bairro/cidade/UF do CEP anterior (teste de 22/12).
+    if (ultimoCepLojaConsultado && cep !== ultimoCepLojaConsultado) [ids.rua, ids.bairro, ids.cidade, ids.uf].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
     ultimoCepLojaConsultado = cep;
 
     // Feedback visual nos campos
@@ -16495,6 +17924,10 @@ async function salvarEnderecoComIds(ids, aoSalvar) {
         if (geo) {
             endereco.geo = normalizarGeo(geo);
             endereco.geoSig = assinaturaEndereco(endereco);
+        } else {
+            // Não achou o ponto exato do endereço novo: apaga o do antigo.
+            endereco.geo = null;
+            endereco.geoSig = null;
         }
     } catch (_) {
         // segue sem travar salvamento do endereco
@@ -17372,6 +18805,9 @@ function coletarEnviosDaBase() {
                 destinatario: c.nome || 'Cliente',
                 whatsapp: c.whatsapp || '',
                 endereco: formatEnderecoDisplay(h.destinoEndereco || c.endereco || ''),
+                bairro: String(h.bairroDestino || c.bairro || '').trim(),
+                entregueEm: Number(h.entregueEm || 0) || null,
+                corridaIniciadaEm: Number(h.corridaIniciadaEm || 0) || null,
                 destinoCompleto: (h.destinoEndereco || montarEnderecoParaCalculo(c, c.endereco || '') || '').trim(),
                 origemCompleta: (h.origemEndereco || formatarEnderecoLojaParaCalculo(window.usuarioLogado?.endereco || {}) || obterEnderecoLojaTexto() || '').trim(),
                 status: statusLabel,
@@ -17412,6 +18848,10 @@ function coletarEnviosDaBase() {
             destinatario: p.destinatario || 'Cliente',
             whatsapp: p.whatsapp || '',
             endereco: formatEnderecoDisplay(p.destinoEndereco || p.destino || ''),
+            bairro: String(p.bairroDestino || '').trim(),
+            entregueEm: Number(p.entregueEm || 0) || null,
+            corridaIniciadaEm: Number(p.corridaIniciadaEm || 0) || null,
+            tokenRastreio: p.tokenRastreio || null,
             destinoCompleto: (p.destinoEndereco || p.destino || '').trim(),
             origemCompleta: (p.origemEndereco || formatarEnderecoLojaParaCalculo(window.usuarioLogado?.endereco || {}) || obterEnderecoLojaTexto() || '').trim(),
             status: rotuloStatusEnvio(statusRaw),
@@ -17452,6 +18892,10 @@ function coletarEnviosDaBase() {
             destinatario: p.destinatario || 'Cliente',
             whatsapp: p.whatsapp || '',
             endereco: formatEnderecoDisplay(p.destinoEndereco || p.destino || ''),
+            bairro: String(p.bairroDestino || '').trim(),
+            entregueEm: Number(p.entregueEm || 0) || null,
+            corridaIniciadaEm: Number(p.corridaIniciadaEm || 0) || null,
+            tokenRastreio: p.tokenRastreio || null,
             destinoCompleto: (p.destinoEndereco || p.destino || '').trim(),
             origemCompleta: (p.origemEndereco || formatarEnderecoLojaParaCalculo(window.usuarioLogado?.endereco || {}) || obterEnderecoLojaTexto() || '').trim(),
             status: rotuloStatusEnvio(statusRaw),
@@ -17521,7 +18965,7 @@ function montarListaPedidosFxHtml(envios, filtrados) {
     });
     const prontos = envios.filter((e) => mapearCategoriaEnvio(e) === 'PACOTE_NOVO').length;
     const hero = prontos ? `
-      <div class="hero mt16 pressable" onclick="navegar('view-rotas')" style="padding:16px;display:flex;gap:14px;align-items:center">
+      <div class="hero mt16 pressable" onclick="openModal()" style="padding:16px;display:flex;gap:14px;align-items:center">
         <span class="tile" style="background:var(--amber);color:var(--amber-ink)">${FX.ic('route', 22)}</span>
         <div class="grow"><b style="font-size:15px">${prontos} ${prontos === 1 ? 'pacote pronto' : 'pacotes prontos'}</b><div style="color:#cbc4e6;font-size:13px">Junte em uma rota e economize no frete</div></div>${FX.ic('arrowR', 20)}</div>` : '';
     if (!envios.length) {
@@ -17550,7 +18994,8 @@ function renderEnviosHome() {
     }
     const envios = coletarEnviosDaBase();
     const filtrados = envios.filter((envio) => envioPassaNoFiltro(envio));
-    container.innerHTML = montarListaPedidosFxHtml(envios, filtrados);
+    container.innerHTML = (fxFiltroPedidosAtivo() ? `<div class="fx-fp-aviso">${FX.ic('filter', 14)}<span>Filtro ativo · ${filtrados.length} ${filtrados.length === 1 ? 'pedido' : 'pedidos'}</span><button type="button" onclick="fxLimparFiltroPedidos()">Limpar</button></div>` : '') + montarListaPedidosFxHtml(envios.filter(fxEnvioPassaFiltroExtra), filtrados);
+    fxAtualizarBotaoFiltroPedidos();
     const busca = document.getElementById('fx-busca-pedidos');
     if (busca && busca.value && typeof window.fxFiltrarPedidos === 'function') window.fxFiltrarPedidos(busca.value);
 }
@@ -17594,9 +19039,8 @@ async function confirmarDevolucaoComoLojista(envioId) {
     const rotaId = trackLojaIdAtual;
     if (!rotaId) return;
 
-    if (!window.confirm('Confirma que a devolução é real? Depois disso você vai precisar pagar o Pix do frete de volta antes de receber o código para dar ao entregador.')) {
-        return;
-    }
+    const resp = await fxDialogo({ icone: 'box', tom: 'amber', titulo: 'Confirmar devolução?', texto: 'Depois de confirmar, você paga o Pix do frete de volta e recebe o código para dar ao entregador.', botaoCancelar: 'Voltar', botaoOk: 'Confirmar' });
+    if (!resp?.ok) return;
 
     const agora = Date.now();
     try {
@@ -17632,7 +19076,8 @@ function abrirModalDetalheEnvio(envioId, event) {
 
     envioDetalheAtualId = envioId;
 
-    preencherTextoDetalheEnvio('envio-detalhe-pedido', `Pedido #${envio.codigo}`);
+    preencherTextoDetalheEnvio('envio-detalhe-pedido', `#${envio.codigo}`);
+    fxPreencherDetalheEnvioProto(envio);
     preencherTextoDetalheEnvio('envio-detalhe-cliente', envio.destinatario);
     preencherTextoDetalheEnvio('envio-detalhe-whatsapp', envio.whatsapp || '--');
     preencherTextoDetalheEnvio('envio-detalhe-servico', envio.servico || '--');
@@ -17690,16 +19135,30 @@ function abrirModalDetalheEnvio(envioId, event) {
     preencherTextoDetalheEnvio('envio-detalhe-observacoes', envio.observacoes || '--');
     preencherTextoDetalheEnvio('envio-detalhe-origem', envio.origemCompleta || '--');
     preencherTextoDetalheEnvio('envio-detalhe-destino', envio.destinoCompleto || '--');
-    preencherTextoDetalheEnvio('envio-detalhe-criado-em', new Date(envio.criadoEm || Date.now()).toLocaleString('pt-BR'));
+    preencherTextoDetalheEnvio('envio-detalhe-criado-em', fxRotuloCriadoEm(envio.criadoEm));
 
     const statusEl = document.getElementById('envio-detalhe-status');
     if (statusEl) statusEl.textContent = envio.status || 'Pendente';
 
+    // Teste do dono 23/12 (mapa cortado no detalhe do pedido): o mapa era carregado
+    // com o detalhe ainda fechado e o Google desenhava no tamanho padrão (um pedaço).
+    // Agora limpa e só carrega depois que o detalhe está aberto e com tamanho final.
     const mapIframe = document.getElementById('envio-detalhe-map');
-    if (mapIframe) {
-        const destinoMapa = (envio.destinoCompleto || envio.endereco || '').trim();
-        mapIframe.src = destinoMapa ? `https://www.google.com/maps?q=${encodeURIComponent(destinoMapa)}&output=embed` : 'about:blank';
-    }
+    const destinoMapa = (envio.destinoCompleto || envio.endereco || '').trim();
+    // Com a coordenada do pedido o mapa abre na porta certa e perto (z=16); o texto é só reserva.
+    const cruEnvio = window.pacotesRaizCache?.[getUsuarioIdAtual()]?.[envio.id] || null;
+    const histEnvio = (() => { for (const c of (clientes || [])) { const h = (c.historico || []).find((x) => x?.id === envio.id); if (h) return { h, c }; } return null; })();
+    const gDest = envio.destinoGeo || cruEnvio?.destinoGeo || histEnvio?.h?.destinoGeo || (histEnvio?.c && typeof fxGeoClienteSeAtual === 'function' ? fxGeoClienteSeAtual(histEnvio.c) : null) || null;
+    const latD = Number(gDest?.lat), lngD = Number(gDest?.lng ?? gDest?.lon);
+    const srcMapa = (Number.isFinite(latD) && Number.isFinite(lngD) && (latD || lngD))
+        ? `https://www.google.com/maps?q=${latD},${lngD}&z=15&output=embed`
+        : (destinoMapa ? `https://www.google.com/maps?q=${encodeURIComponent(destinoMapa)}&z=15&output=embed` : 'about:blank');
+    if (mapIframe) { mapIframe.src = 'about:blank'; delete mapIframe.dataset.fxTam; }
+    const carregarMapaDetalhe = async () => {
+        if (!mapIframe) return;
+        const ok = await window.fxMapaRealEm(mapIframe.parentElement, { geo: gDest, endereco: destinoMapa, zoom: 15 });
+        if (!ok) { window.fxMapaRealEsconder(mapIframe.parentElement); mapIframe.src = srcMapa; } // reserva: mapa embutido
+    };
 
     const mapaLink = document.getElementById('envio-detalhe-link-mapa');
     if (mapaLink) {
@@ -17718,6 +19177,7 @@ function abrirModalDetalheEnvio(envioId, event) {
     modal.style.display = 'flex';
     requestAnimationFrame(() => modal.classList.add('is-open'));
     document.getElementById('envio-detalhe-vazio')?.classList.add('hidden');
+    setTimeout(() => carregarMapaDetalhe(), 350); // depois da animação de abrir
     document.getElementById('envio-detalhe-conteudo')?.classList.remove('hidden');
 
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -18023,8 +19483,18 @@ async function confirmarExclusaoEnvio(envioId) {
         avisoConta = `\n\nO entregador já iniciou a entrega deste pacote — será cobrada uma taxa de cancelamento de ${precoParaMoeda(TAXA_CANCELAMENTO_ENVIO)}.`;
     }
 
-    const ok = window.confirm('Deseja excluir este envio?' + avisoConta);
-    if (!ok) return;
+    // Diálogo do protótipo (m-cancelar-pedido) no lugar da janela do navegador.
+    const emRota = Boolean(rota) && !jaResolvido;
+    const escolha = await fxDialogo({
+        icone: 'alert', tom: 'danger',
+        titulo: `Cancelar o pedido #${String(envioId).replace('envio-', '').slice(-4)}?`,
+        texto: (emRota && corridaIniciada ? 'O pacote já está em rota. O entregador será avisado para devolver na loja.' : 'O pedido sai da lista e, se estiver numa rota, sai dela também.') + avisoConta.replace(/\n\n/g, ' '),
+        opcoes: ['Cliente desistiu', 'Endereço errado', 'Produto com defeito', 'Outro motivo'],
+        botaoCancelar: 'Manter', botaoOk: 'Cancelar pedido',
+    });
+    if (!escolha.ok) return;
+    // ESTÁTICO — backend pendente: o motivo escolhido (escolha.opcao) ainda não é guardado;
+    // o pedido é apagado logo abaixo. Vai para o histórico de cancelamentos quando existir.
 
     try {
         await excluirEnvioPorId(envioId, { persistir: true });
@@ -18302,13 +19772,14 @@ function renderListaChats() {
             ? `<img src="${escapeHtmlChat(c.participanteFoto)}" alt="" style="width:46px;height:46px;border-radius:30%;object-fit:cover;flex:none">`
             : FX.av(gerarIniciais(nome), fxHue(nome), 46);
         return `
-            <button type="button" class="row fx-chat-item${c.naoLida ? ' nao-lida' : ''}" onclick="abrirThreadChat('${escapeHtmlChat(c.chatId)}')">
+            <button type="button" class="row fx-chat-item${c.naoLida ? ' nao-lida' : ''}" data-rota="${escapeHtmlChat(c.rotaId)}" onclick="abrirThreadChat('${escapeHtmlChat(c.chatId)}')">
                 ${foto}
                 <div class="row-m"><b>${escapeHtmlChat(nome)}</b><small>Rota ${escapeHtmlChat(c.rotaId)} · ${c.pacotesAbertos} pacote(s) em aberto</small><small style="color:var(--ink-2)">${escapeHtmlChat(c.ultimaMensagemTexto || 'Sem mensagens')}</small></div>
-                <div class="row-r"><small class="tiny muted">${formatarHoraChat(c.ultimaMensagemEm)}</small>${c.naoLida ? '<span class="fx-unread"></span>' : ''}</div>
+                <div class="row-r"><small class="tiny muted">${formatarHoraChat(c.ultimaMensagemEm)}</small><i class="fx-chat-n hidden"></i></div>
             </button>
         `;
     }).join('');
+    fxAtualizarContadorChat();
 }
 
 async function carregarChatsAtivos() {
@@ -18436,6 +19907,7 @@ function limparPreviewImagemChat() {
         preview.style.display = 'none';
         preview.innerHTML = '';
     }
+    const inputCam = document.getElementById('chat-input-camera'); if (inputCam) inputCam.value = '';
     const inputFile = document.getElementById('chat-input-image');
     if (inputFile) inputFile.value = '';
 }
@@ -18494,6 +19966,7 @@ async function abrirThreadChat(chatId) {
     if (!conversa) return;
 
     chatAtualId = chatId;
+    window.__fxChatConversa = conversa;
     const title = document.getElementById('chat-thread-title');
     const subtitle = document.getElementById('chat-thread-subtitle');
     if (title) title.innerText = conversa.participanteNome || 'Contato';
@@ -18517,7 +19990,19 @@ async function abrirThreadChat(chatId) {
     if (uidLeitor) {
         db.ref(`usuarios/${uidLeitor}/chats/${chatId}/meta`).update({ lidoEm: Date.now() }).catch(() => {});
     }
+    fxMarcarChatLidoNasNotificacoes(conversa.rotaId);
 }
+
+// Botão de telefone da conversa (protótipo loja-chat): liga para o outro lado.
+window.fxLigarChat = async function () {
+    const c = window.__fxChatConversa;
+    if (!c?.participanteId) { alert('Não foi possível achar o telefone deste contato.'); return; }
+    try {
+        const num = String((await db.ref(`usuarios/${c.participanteId}/whatsapp`).once('value')).val() || '').replace(/\D/g, '');
+        if (!num) { alert('Este contato não tem telefone cadastrado.'); return; }
+        window.fxMenuContato(num, document.getElementById('chat-thread-title')?.innerText || 'o contato');
+    } catch (_) { alert('Não foi possível achar o telefone deste contato.'); }
+};
 
 function voltarListaChats() {
     encerrarListenerMensagensChat();
@@ -18553,11 +20038,14 @@ function atualizarBadgeChatSimples(chatsObj = {}) {
     // gravado por enviarMensagemChat pro destinatário de uma mensagem nova).
     // Enquanto a tela de Chat já está aberta, conta como lido pros dois
     // indicadores (nav + sino) — igual já era só pro nav antes.
-    const temNaoLida = !chatViewAtiva && Object.values(chatsObj || {}).some((chat) => {
+    const chatsNaoLidos = chatViewAtiva ? 0 : Object.values(chatsObj || {}).filter((chat) => {
         const meta = chat?.meta || {};
         if (meta.lidoEm === undefined || meta.lidoEm === null) return false;
         return Number(meta.ultimaMensagemEm || 0) > Number(meta.lidoEm || 0);
-    });
+    }).length;
+    const temNaoLida = false; // substituído pelo contador numérico (fxAtualizarContadorChat)
+    fxSinoChatNaoLidos = 0;
+    void chatsNaoLidos;
     if (navChat) navChat.classList.toggle('has-unread', temNaoLida);
     // Redesign (2026-12-13): a aba Chat saiu da barra; o aviso aparece nos atalhos de chat.
     window.__fxChatNaoLida = temNaoLida;
@@ -18581,6 +20069,12 @@ function abrirSeletorImagemChat() {
     const input = document.getElementById('chat-input-image');
     if (input) input.click();
 }
+// LJ-2: botão de câmera — no celular abre a câmera direto (capture), no computador abre o seletor.
+function abrirCameraChat() {
+    const input = document.getElementById('chat-input-camera');
+    if (input) input.click();
+}
+window.abrirCameraChat = abrirCameraChat;
 
 function selecionarImagemChat(event) {
     const file = event?.target?.files?.[0];
@@ -18606,13 +20100,13 @@ function selecionarImagemChat(event) {
             chatImagemSelecionadaNome = file.name || 'imagem';
             const preview = document.getElementById('chat-image-preview');
             if (!preview) return;
+            // LJ-2 (teste do dono 22/12): a prévia ocupava a tela inteira. Agora é
+            // uma linha compacta (miniatura + nome + remover) acima do campo.
             preview.innerHTML = `
-                <div class="chat-preview-card">
-                    <img src="${escapeHtmlChat(chatImagemSelecionadaDataUrl)}" alt="Preview">
-                    <div class="chat-preview-meta">
-                        <span>${escapeHtmlChat(chatImagemSelecionadaNome)}</span>
-                        <button type="button" onclick="limparPreviewImagemChat()">Remover</button>
-                    </div>
+                <div class="fx-chat-prev">
+                    <img src="${escapeHtmlChat(chatImagemSelecionadaDataUrl)}" alt="Foto que será enviada">
+                    <span><b>Foto pronta para enviar</b>${escapeHtmlChat(chatImagemSelecionadaNome)}</span>
+                    <button type="button" class="ab-btn" style="box-shadow:none" onclick="limparPreviewImagemChat()" aria-label="Remover foto">${window.FX ? FX.ic('x', 18) : '✕'}</button>
                 </div>
             `;
             preview.style.display = 'block';
@@ -19523,7 +21017,7 @@ function renderExtratoPagamento(transacoes = []) {
         const idEsc = escaparHtmlMarketplace(String(item?.id || ''));
         const [icone, tom] = fxIconeTransacao(descricao, isCredito);
         return `
-            <div class="row" style="cursor:pointer" onclick="abrirDetalheTransacaoExtrato('${idEsc}')">
+            <div class="row" style="cursor:pointer" data-ts="${Number(item?.criadoEm || 0)}" data-cred="${isCredito ? 1 : 0}" onclick="abrirDetalheTransacaoExtrato('${idEsc}')">
                 ${FX.tile(icone, tom)}
                 <div class="row-m"><b>${escapeHtmlChat(descricao)}</b><small>${formatarDataExtrato(item?.criadoEm)}</small></div>
                 <span class="row-r num" style="${isCredito ? 'color:var(--ok)' : ''}">${isCredito ? '+' : '−'} ${precoParaMoeda(Number(item?.valor || 0))}</span>
@@ -19531,6 +21025,55 @@ function renderExtratoPagamento(transacoes = []) {
         `;
     }).join('');
 }
+
+// Período (7/30/90 dias) e filtro (Tudo / Entradas / Saídas) do extrato do
+// protótipo. Só esconde linhas já carregadas; o download usa o mesmo filtro.
+const fxExtratoEstado = { dias: 30, tipo: 'todos' };
+function fxExtratoAplicar() {
+    const list = document.getElementById('pag-extrato-list'); if (!list) return;
+    const corte = Date.now() - fxExtratoEstado.dias * 86400000;
+    let visiveis = 0;
+    list.querySelectorAll('.row[data-ts]').forEach((r) => {
+        const ts = Number(r.dataset.ts || 0); const cred = r.dataset.cred === '1';
+        const ok = (!ts || ts >= corte) && (fxExtratoEstado.tipo === 'todos' || (fxExtratoEstado.tipo === 'entradas') === cred);
+        r.style.display = ok ? '' : 'none'; if (ok) visiveis++;
+    });
+    const temLinhas = !!list.querySelector('.row[data-ts]');
+    document.getElementById('fx-extrato-vazio-filtro')?.classList.toggle('hidden', !temLinhas || visiveis > 0);
+}
+window.fxExtratoPeriodo = function (dias, btn) {
+    fxExtratoEstado.dias = dias;
+    btn?.parentElement?.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+    fxExtratoAplicar();
+};
+window.fxExtratoFiltro = function () {
+    const ordem = ['todos', 'entradas', 'saidas'];
+    fxExtratoEstado.tipo = ordem[(ordem.indexOf(fxExtratoEstado.tipo) + 1) % ordem.length];
+    const t = document.getElementById('fx-extrato-filtro-txt');
+    if (t) t.textContent = { todos: 'Tudo', entradas: 'Entradas', saidas: 'Saídas' }[fxExtratoEstado.tipo];
+    fxExtratoAplicar();
+};
+// Baixa o extrato do período escolhido em planilha (CSV, abre no Excel).
+window.fxBaixarExtrato = function () {
+    const corte = Date.now() - fxExtratoEstado.dias * 86400000;
+    const itens = (extratoTransacoesCache || []).filter((t) => {
+        const cred = String(t?.tipo || '').toUpperCase() === 'CREDITO';
+        return Number(t?.criadoEm || 0) >= corte && (fxExtratoEstado.tipo === 'todos' || (fxExtratoEstado.tipo === 'entradas') === cred);
+    });
+    if (!itens.length) { window.fxToast?.('Nenhuma movimentação nesse período.'); return; }
+    const cel = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const linhas = [['Data', 'Descrição', 'Tipo', 'Valor (R$)'].map(cel).join(';')].concat(itens.map((t) => {
+        const cred = String(t?.tipo || '').toUpperCase() === 'CREDITO';
+        const d = new Date(Number(t?.criadoEm || 0));
+        return [d.toLocaleString('pt-BR'), t?.descricao || 'Movimentação', cred ? 'Entrada' : 'Saída', (cred ? '' : '-') + Number(t?.valor || 0).toFixed(2).replace('.', ',')].map(cel).join(';');
+    }));
+    const blob = new Blob(['\ufeff' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `extrato-flech-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
 
 const TRANSACAO_TIPO_LABEL = {
     CREDITO: 'Crédito',
@@ -19612,6 +21155,7 @@ async function carregarExtratoPagamento() {
         const arr = Object.keys(data).map((id) => ({ id, ...data[id] }));
         arr.sort((a, b) => Number(b?.criadoEm || 0) - Number(a?.criadoEm || 0));
         renderExtratoPagamento(arr);
+        fxExtratoAplicar();
     } catch (err) {
         console.warn('Falha ao carregar extrato:', err);
         list.innerHTML = '<div class="pagamento-extrato-empty">Nao foi possivel carregar o extrato.</div>';
@@ -20198,7 +21742,7 @@ cadastrarReal = async function cadastrarRealComTipo() {
             comp: valorCampo('fx-cad-comp')
         };
         // cidade/UF vazias no cadastro (busca do CEP falhou ou foi rápida demais): tenta de novo pelo CEP.
-        const cepDigitos = enderecoCad.cep.replace(/D/g, '');
+        const cepDigitos = enderecoCad.cep.replace(/\D/g, '');
         if ((!enderecoCad.cidade || !enderecoCad.uf) && cepDigitos.length === 8) {
             try {
                 const via = await (await fetch('https://viacep.com.br/ws/' + cepDigitos + '/json/')).json();
@@ -20215,7 +21759,7 @@ cadastrarReal = async function cadastrarRealComTipo() {
         enderecoCad.estado = enderecoCad.uf;
         if (enderecoCad.cep || enderecoCad.rua) {
             try {
-                const geo = await geocodificarPorCampos(enderecoCad);
+                const geo = await geocodificarPorCampos(enderecoCad, { preciso: false });
                 if (geo) {
                     enderecoCad.geo = normalizarGeo(geo);
                     enderecoCad.geoSig = assinaturaEndereco(enderecoCad);
@@ -20625,7 +22169,7 @@ function montarHomeEntregadorFxHtml({ dados, saldo, progressoPct, resumoAtivo, r
         <div class="fx-ent-top-fade"></div>
         <div class="fx-ent-bar">
           <button type="button" class="fx-ent-chip" onclick="abrirPagamento()" aria-label="Carteira">${avatar}<span><small>Olá, ${fxEsc(primeiroNome)}</small><b class="num">${precoParaMoeda(Number(saldo) || 0)}</b></span></button>
-          <button type="button" class="ab-btn fx-ent-bell" onclick="abrirPainelNotificacoes()" aria-label="Notificações">${FX.ic('bell', 20)}</button>
+          <button type="button" class="ab-btn fx-ent-bell fx-sino" onclick="abrirPainelNotificacoes()" aria-label="Notificações">${FX.ic('bell', 20)}${fxSinoBadgeHtml()}</button>
         </div>
         ${fxPillOnlineEntregador()}
       </div>
@@ -21057,9 +22601,23 @@ async function abrirModalTrackingLoja(rotaId) {
         const fxLoja = String(window.usuarioLogado?.nomeLoja || window.usuarioLogado?.nome || 'loja').trim();
         const fxStRota = normalizarStatusRotaFiltro(rota?.status || rota?.pagamentoStatus || 'CRIADA');
         const fxTitulo = (fxFeitos >= fxTotal && fxTotal) ? 'Rota concluída' : fxStRota === 'BUSCANDO' ? 'Aguardando entregador' : !fxColetado ? 'Indo coletar na loja' : `Parada ${Math.min(fxFeitos + 1, fxTotal)} de ${fxTotal}`;
-        // ESTÁTICO — backend pendente: o protótipo mostra "Chega em X min" (previsão de chegada); o app ainda não calcula, então mostra quantas já foram entregues.
+        // Previsão (protótipo "Chega em 8 min"): tempo estimado da rota dividido pelas
+        // paradas, contado a partir da última entrega (ou da coleta). Estimativa, não GPS.
+        const fxDurTotal = Number(rota?.duracaoTotal || 0);
+        const fxPorParada = fxDurTotal > 0 && fxTotal ? fxDurTotal / fxTotal : 0;
+        const fxUltimo = Math.max(Number(rota?.coletaConfirmadaEm || 0), ...fxLista.map((p) => Number(p?.entregueEm || 0)));
+        const fxAgora = Date.now();
+        const fxEtaParada = (k) => { // k = 0 para a próxima parada
+            if (!fxPorParada || !fxColetado || fxStRota !== 'EM_ROTA') return 0;
+            const base = Math.max(fxAgora + 60000, (fxUltimo || fxAgora) + fxPorParada * 60000);
+            return base + k * fxPorParada * 60000;
+        };
+        const fxProxEta = fxFeitos < fxTotal ? fxEtaParada(0) : 0;
+        const fxDireita = fxProxEta
+            ? `Chega em <b style="color:var(--ink)">${Math.max(1, Math.round((fxProxEta - fxAgora) / 60000))} min</b>`
+            : `Entregues <b style="color:var(--ink)">${fxFeitos} de ${fxTotal}</b>`;
         timelineEl.innerHTML = `
-            <div class="card-flat mt16" style="padding:14px"><div class="flex between"><b>${fxTitulo}</b><span class="tiny muted">Entregues <b style="color:var(--ink)">${fxFeitos} de ${fxTotal}</b></span></div>
+            <div class="card-flat mt16" style="padding:14px"><div class="flex between"><b>${fxTitulo}</b><span class="tiny muted">${fxDireita}</span></div>
                 <div class="prog mt12">${fxLista.map((p, i) => `<i class="${fxConcluido(p) ? 'on' : (i === fxFeitos && fxColetado ? 'now' : '')}" style="cursor:pointer" onclick="mostrarInfoParadaTrackingLoja(${i}, ${i + 1})"></i>`).join('')}</div></div>
             <div class="tl mt20">
                 <div class="tl-i ${fxColetado ? 'done' : (fxStRota === 'EM_ROTA' ? 'now' : '')}"><span class="tl-d">${fxColetado ? FX.ic('check', 13) : FX.ic('store', 13)}</span><div><b>Coleta · ${escaparHtmlMarketplace(fxLoja)}</b><small>${fxColetado ? `${fxTotal} ${fxTotal === 1 ? 'pacote conferido' : 'pacotes conferidos'}` : 'Aguardando retirada'}</small></div><time>${fxHora(rota?.coletaConfirmadaEm)}</time></div>
@@ -21067,7 +22625,7 @@ async function abrirModalTrackingLoja(rotaId) {
                     const feito = fxConcluido(p);
                     const sn = p ? normalizarStatusEnvioFiltro(p?.status || p?.statusRaw || 'PACOTE_NOVO') : '';
                     const sub = feito ? (sn === 'CANCELADO' ? 'Cancelado' : 'Entregue · código confirmado') : (p?.destinoEndereco || p?.destinoCompleto || '--');
-                    return `<div class="tl-i ${feito ? 'done' : (i === fxFeitos && fxColetado ? 'now' : '')}" style="cursor:pointer" onclick="mostrarInfoParadaTrackingLoja(${i}, ${i + 1})"><span class="tl-d">${feito ? FX.ic('check', 13) : i + 1}</span><div style="min-width:0"><b>${escaparHtmlMarketplace(p?.destinatario || 'Cliente')}</b><small>${escaparHtmlMarketplace(sub)}</small></div><time>${feito ? fxHora(p?.entregueEm) : ''}</time></div>`;
+                    return `<div class="tl-i ${feito ? 'done' : (i === fxFeitos && fxColetado ? 'now' : '')}" style="cursor:pointer" onclick="mostrarInfoParadaTrackingLoja(${i}, ${i + 1})"><span class="tl-d">${feito ? FX.ic('check', 13) : i + 1}</span><div style="min-width:0"><b>${escaparHtmlMarketplace(p?.destinatario || 'Cliente')}</b><small>${escaparHtmlMarketplace(sub)}</small></div><time>${feito ? fxHora(p?.entregueEm) : (fxEtaParada(i - fxFeitos) ? `~${fxHora(fxEtaParada(i - fxFeitos))}` : '')}</time></div>`;
                 }).join('')}
             </div>
         `;
@@ -21148,7 +22706,7 @@ async function abrirModalTrackingLoja(rotaId) {
                     // (tel:) — troca pra abrir o WhatsApp de verdade com o
                     // entregador, igual o botão equivalente na tela de
                     // rastreio público.
-                    btnCall.onclick = () => { window.open(`https://wa.me/${paraWhatsappInternacional(telefone)}`, '_blank'); };
+                    btnCall.onclick = () => window.fxMenuContato(telefone, document.getElementById('track-driver-nome')?.innerText || '');
                     setBtnState(btnCall, true);
                 } else {
                     btnCall.onclick = null;
@@ -21191,10 +22749,16 @@ async function abrirModalTrackingLoja(rotaId) {
             const pacotesDevolucao = pacotes.filter((p) => p?.devolucaoStatus === 'DEVOLUCAO_SOLICITADA' || p?.devolucaoStatus === 'DEVOLUCAO_CONFIRMADA' || p?.devolucaoStatus === 'DEVOLUCAO_PIX_PAGO');
             devolucoesEl.innerHTML = pacotesDevolucao.map((p) => {
                 if (p.devolucaoStatus === 'DEVOLUCAO_SOLICITADA') {
+                    // LJ-10 (teste do dono 22/12): cartão no visual do protótipo.
                     return `
-                    <div class=\"tracking-stale-banner\" style=\"background:#fef2f2; border-color:#fecaca;\">
-                        <p style=\"color:#991b1b;\">O entregador não conseguiu entregar o pedido de ${escaparHtmlMarketplace(p.destinatario || 'cliente')}: ${escaparHtmlMarketplace(rotuloMotivoDevolucao(p.motivoDevolucao, p.motivoDevolucaoDetalhe))}</p>
-                        <button type=\"button\" class=\"tracking-btn main full\" onclick=\"confirmarDevolucaoComoLojista('${String(p.id).replace(/'/g, "\\'")}')\">Confirmar devolução</button>
+                    <div class="fx-dev mt16">
+                        <div class="flex" style="gap:12px;align-items:flex-start">
+                            <span class="tile tile-danger" style="width:42px;height:42px;border-radius:14px;flex:none">${FX.ic('alert', 20)}</span>
+                            <div style="min-width:0"><b style="display:block;font-size:15.5px">Entrega não realizada</b>
+                            <small class="muted" style="display:block;margin-top:2px">${escaparHtmlMarketplace(p.destinatario || 'Cliente')} · ${escaparHtmlMarketplace(rotuloMotivoDevolucao(p.motivoDevolucao, p.motivoDevolucaoDetalhe))}</small></div>
+                        </div>
+                        <p class="fx-dev-txt">O pedido volta para a loja. Ao confirmar, você paga o frete de volta e recebe o código para dar ao entregador.</p>
+                        <button type="button" class="btn btn-md btn-primary" style="width:100%" onclick="confirmarDevolucaoComoLojista('${String(p.id).replace(/'/g, "\\'")}')">${FX.ic('check', 17)} Confirmar devolução</button>
                     </div>`;
                 }
                 if (p.devolucaoStatus === 'DEVOLUCAO_CONFIRMADA') {
@@ -21203,37 +22767,32 @@ async function abrirModalTrackingLoja(rotaId) {
                     const pixAtivo = pixDevolucaoLojistaAtual && String(pixDevolucaoLojistaAtual.envioId) === String(p.id);
                     if (pixAtivo) {
                         const podePagarComSaldo = Number(pixDevolucaoLojistaAtual.saldoDisponivel || 0) >= Number(pixDevolucaoLojistaAtual.valor || 0);
+                        const pd = pixDevolucaoLojistaAtual;
                         return `
-                        <div class=\"tracking-stale-banner\" style=\"background:#fffaf5; border-color:#fdba74;\">
-                            <p style=\"color:#0f172a;\"><strong>Pague o frete de devolução (${escaparHtmlMarketplace(precoParaMoeda(pixDevolucaoLojistaAtual.valor || 0))}) para liberar o código de confirmação.</strong></p>
-                            <div class=\"rota-pix-card\">
-                                <span class=\"rota-pix-label\">Saldo disponível</span>
-                                <p class=\"rota-flow-help\" style=\"margin:4px 0 10px;\">Saldo disponível: <strong>${escaparHtmlMarketplace(precoParaMoeda(pixDevolucaoLojistaAtual.saldoDisponivel || 0))}</strong></p>
-                                <button id=\"track-loja-devolucao-saldo-btn\" type=\"button\" class=\"btn-main\" style=\"margin-top:0;\" ${podePagarComSaldo ? '' : 'disabled'} onclick=\"pagarDevolucaoComSaldo()\">Pagar com saldo</button>
-                            </div>
-                            <p class=\"rota-flow-help\">Ou use o Pix Copia e Cola para pagar e liberar o código.</p>
-                            <div class=\"rota-pix-card\">
-                                <span class=\"rota-pix-label\">Pix Copia e Cola</span>
-                                ${pixDevolucaoLojistaAtual.qrCodeBase64 ? `<img class=\"ent-sheet-pix-qr-img\" src=\"data:image/png;base64,${pixDevolucaoLojistaAtual.qrCodeBase64}\" alt=\"QR Code Pix\">` : ''}
-                                <textarea readonly class=\"ent-sheet-pix-copia\" onclick=\"this.select()\">${escaparHtmlMarketplace(pixDevolucaoLojistaAtual.pixCode)}</textarea>
-                                <div class=\"ent-sheet-actions-inline\">
-                                    <button type=\"button\" class=\"ent-sheet-btn-ghost\" onclick=\"copiarCodigoPixDevolucaoLojista()\">Copiar código Pix</button>
-                                </div>
-                                <div class=\"ent-sheet-pix-status\">Aguardando confirmação do pagamento...</div>
-                                <div id=\"track-loja-pix-devolucao-copy-feedback\" class=\"ent-sheet-pix-copy-feedback\"></div>
-                                ${mercadoPagoAmbienteAtual === 'teste' ? `<button type=\"button\" class=\"ent-sheet-link\" onclick=\"simularAprovacaoDevolucaoTeste()\">Simular pagamento aprovado (teste)</button>` : ''}
-                            </div>
+                        <div class="fx-dev mt16">
+                            <div class="flex" style="align-items:center;gap:12px"><span class="tile tile-amber" style="width:44px;height:44px;border-radius:14px">${FX.ic('wallet', 20)}</span><div style="flex:1;min-width:0"><b style="display:block;font-size:15px">Pague o frete de volta</b><small class="muted">Libera o código para o entregador devolver o pedido</small></div><b style="font-size:18px">${escaparHtmlMarketplace(precoParaMoeda(pd.valor || 0))}</b></div>
+                            <button id="track-loja-devolucao-saldo-btn" type="button" class="btn btn-md btn-primary mt16" style="width:100%" ${podePagarComSaldo ? '' : 'disabled'} onclick="pagarDevolucaoComSaldo()">${FX.ic('wallet', 17)} Pagar com saldo</button>
+                            <small class="muted" style="display:block;text-align:center;margin-top:6px">Saldo disponível: ${escaparHtmlMarketplace(precoParaMoeda(pd.saldoDisponivel || 0))}</small>
+                            <div class="fx-dev-ou"><span>ou pague com Pix</span></div>
+                            ${pd.qrCodeBase64 ? `<img class="fx-dev-qr" src="data:image/png;base64,${pd.qrCodeBase64}" alt="QR Code Pix">` : ''}
+                            <div class="fx-dev-pix"><span class="mono">${escaparHtmlMarketplace(pd.pixCode)}</span><button type="button" class="btn btn-sm btn-ghost" onclick="copiarCodigoPixDevolucaoLojista()">${FX.ic('copy', 15)} Copiar</button></div>
+                            <div class="fx-dev-esp"><span class="fx-dev-dot"></span>Aguardando o pagamento…</div>
+                            <div id="track-loja-pix-devolucao-copy-feedback" class="tiny muted" style="text-align:center"></div>
+                            ${mercadoPagoAmbienteAtual === 'teste' ? `<button type="button" class="fx-dev-teste" onclick="simularAprovacaoDevolucaoTeste()">Modo teste: simular pagamento (não cobra nada)</button>` : ''}
                         </div>`;
                     }
+                    // Sem Pix na memória (o app fechou ou recarregou depois de confirmar):
+                    // antes ficava "Gerando…" para sempre, sem como pagar (teste do dono 22/12).
                     return `
-                    <div class=\"tracking-stale-banner\" style=\"background:#fffaf5; border-color:#fdba74;\">
-                        <p style=\"color:#0f172a;\">Gerando o Pix do frete de devolução...</p>
+                    <div class="fx-dev mt16">
+                        <div class="flex" style="align-items:center;gap:12px"><span class="tile tile-amber" style="width:44px;height:44px;border-radius:14px">${FX.ic('wallet', 20)}</span><div style="flex:1;min-width:0"><b style="display:block;font-size:15px">Devolução confirmada</b><small class="muted">Pague o frete de volta de ${escaparHtmlMarketplace(p.destinatario || 'cliente')} para liberar o código</small></div></div>
+                        <button type="button" class="btn btn-md btn-primary mt16" style="width:100%" onclick="fxPagarFreteDevolucao('${String(p.id).replace(/'/g, "\\'")}', this)">${FX.ic('wallet', 17)} Pagar frete de volta</button>
                     </div>`;
                 }
                 return `
-                <div class=\"tracking-stale-banner\" style=\"background:#fffaf5; border-color:#fdba74;\">
-                    <p style=\"color:#0f172a;\">Informe este código ao entregador quando ele voltar à loja com o pedido de ${escaparHtmlMarketplace(p.destinatario || 'cliente')}:</p>
-                    <strong style=\"display:block; text-align:center; font-size:20px; letter-spacing:2px; color:var(--brand-primary);\">${escaparHtmlMarketplace(p.codigoConfirmacaoDevolucao || '----')}</strong>
+                <div class="fx-dev mt16" style="text-align:center">
+                    <small class="muted" style="display:block">Dê este código ao entregador quando ele voltar com o pedido de ${escaparHtmlMarketplace(p.destinatario || 'cliente')}</small>
+                    <b class="mono fx-dev-cod">${escaparHtmlMarketplace(p.codigoConfirmacaoDevolucao || '----')}</b>
                 </div>`;
             }).join('');
         }
@@ -21328,6 +22887,34 @@ function iniciarListenerGeoTrackingLoja(lojistaUid, rotaId) {
     geoTrackingListenerCb = callback;
 }
 
+// Mapa do Google em iframe que carregou num espaço menor (tela abrindo, painel
+// animando) só desenha aquele pedaço, e o resto fica transparente mostrando o
+// desenho por baixo (teste do dono 22/12: "o mapa ta só esse pedaço sobrepondo o
+// outro"). Quando o tamanho muda depois de carregar, recarrega o mapa.
+(function fxMapasRedimensionaveis() {
+    if (typeof ResizeObserver === 'undefined' || window.fxMapasObservados) return;
+    window.fxMapasObservados = true;
+    const ro = new ResizeObserver((entradas) => {
+        entradas.forEach(({ target: f }) => {
+            const w = Math.round(f.clientWidth), h = Math.round(f.clientHeight);
+            if (!w || !h) return;
+            const [w0, h0] = (f.dataset.fxTam || '0x0').split('x').map(Number);
+            if (Math.abs(w - w0) < 24 && Math.abs(h - h0) < 24) return;
+            const primeira = !f.dataset.fxTam;
+            f.dataset.fxTam = `${w}x${h}`;
+            if (primeira) return;
+            clearTimeout(f.fxTimer);
+            f.fxTimer = setTimeout(() => { const src = f.src; if (src && src.includes('google.com/maps')) f.src = src; }, 350);
+        });
+    });
+    document.addEventListener('load', (e) => {
+        const f = e.target;
+        if (f?.tagName !== 'IFRAME' || !String(f.src || '').includes('google.com/maps')) return;
+        f.dataset.fxTam = `${Math.round(f.clientWidth)}x${Math.round(f.clientHeight)}`;
+        if (!f.fxObservado) { f.fxObservado = true; ro.observe(f); }
+    }, true);
+})();
+
 function atualizarMapaTrackingLoja(geo) {
     const wrap = document.getElementById('track-loja-map-wrap');
     const frame = document.getElementById('track-loja-map-frame');
@@ -21336,14 +22923,25 @@ function atualizarMapaTrackingLoja(geo) {
 
     const lat = Number(geo?.lat);
     const lng = Number(geo?.lng);
+    // LJ-4: avisa quando o mapa é só o desenho (o entregador ainda não mandou o GPS).
+    const semGps = document.getElementById('track-loja-sem-gps');
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
         wrap.style.display = 'none';
         frame.src = '';
+        window.fxMapaRealEsconder?.(wrap);
+        if (semGps) semGps.style.display = '';
         return;
     }
+    if (semGps) semGps.style.display = 'none';
 
     wrap.style.display = 'block';
-    frame.src = `https://www.google.com/maps?q=${lat},${lng}&z=15&output=embed`;
+    // Mapa da API (se ajusta ao quadro e só move o pino a cada leitura do GPS, sem piscar);
+    // se a API falhar, cai no mapa embutido.
+    const novoSrc = `https://www.google.com/maps?q=${lat},${lng}&z=15&output=embed`;
+    window.fxMapaRealEm(wrap, { geo: { lat, lng }, zoom: 15 }).then((ok) => {
+        if (ok) { frame.removeAttribute('src'); frame.dataset.src = ''; return; }
+        if (frame.dataset.src !== novoSrc) { frame.dataset.src = novoSrc; frame.src = novoSrc; }
+    });
 
     const atualizadoEm = Number(geo?.atualizadoEm || 0);
     if (atualizadoEm) {
@@ -21390,8 +22988,14 @@ async function liberarRotaParadaLojista() {
     const rota = (rotasHomeCache || []).find((r) => String(r.id) === String(rotaId));
     if (!rota) return;
 
-    const ok = window.confirm('O entregador atual será removido da rota e ela volta a ficar disponível no marketplace para qualquer entregador aceitar. Continuar?');
-    if (!ok) return;
+    const idsRotaLib = Array.isArray(rota?.pacoteIds) ? rota.pacoteIds : (Array.isArray(rota?.pacotes) ? rota.pacotes : []);
+    const estadoLib = await fxEstadoPacotesRota(uid, idsRotaLib);
+    if (estadoLib.comDevolucao.length) {
+        await fxDialogo({ icone: 'box', tom: 'amber', titulo: 'Devolução em andamento', texto: 'Um pacote desta rota está em devolução com o entregador atual. Termine a devolução (pagar o frete de volta e passar o código) antes de liberar a rota. Se o entregador sumiu, fale com o suporte.', botaoCancelar: 'Fechar', botaoOk: 'Entendi' });
+        return;
+    }
+    const resp = await fxDialogo({ icone: 'user', tom: 'amber', titulo: 'Liberar para outro entregador?', texto: 'O entregador atual sai da rota e ela volta a ficar disponível para outro entregador aceitar. Pedidos já entregues continuam entregues.', botaoCancelar: 'Voltar', botaoOk: 'Liberar' });
+    if (!resp?.ok) return;
 
     const entregadorId = String(rota.entregadorId || rota.aceitoPor || '');
     const agora = Date.now();
@@ -21409,6 +23013,7 @@ async function liberarRotaParadaLojista() {
     // mesma causa raiz do status do pedido não acompanhar o da rota.
     const pacoteIdsRota = Array.isArray(rota?.pacoteIds) ? rota.pacoteIds : (Array.isArray(rota?.pacotes) ? rota.pacotes : []);
     pacoteIdsRota.forEach((pid) => {
+        if (estadoLib.finalizados.has(String(pid))) return;
         updates[`usuarios/${uid}/pacotes/${pid}/status`] = 'BUSCANDO';
         updates[`usuarios/${uid}/pacotes/${pid}/statusRaw`] = 'BUSCANDO';
         updates[`usuarios/${uid}/pacotes/${pid}/rotaId`] = null;
@@ -21419,6 +23024,7 @@ async function liberarRotaParadaLojista() {
         await db.ref().update(updates);
         if (window.pacotesRaizCache?.[uid]) {
             pacoteIdsRota.forEach((pid) => {
+                if (estadoLib.finalizados.has(String(pid))) return;
                 if (window.pacotesRaizCache[uid][pid]) {
                     window.pacotesRaizCache[uid][pid] = { ...window.pacotesRaizCache[uid][pid], status: 'BUSCANDO', statusRaw: 'BUSCANDO', rotaId: null, atualizadoEm: agora };
                 }

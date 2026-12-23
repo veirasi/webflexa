@@ -2194,7 +2194,9 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         if (status === 'CANCELADO') return 'cancelado';
         return 'pendente';
       };
-      const teveEntrega = pacotes.some((p) => desfechoPacote(p) === 'entregue');
+      // Devolução conta como viagem feita (regra do dono, 23/12): só não paga quando
+      // todos os pedidos foram cancelados pelo lojista.
+      const teveEntrega = pacotes.some((p) => ['entregue', 'devolvido'].includes(desfechoPacote(p)));
 
       const semCredito = async (valorCreditado = 0) => {
         const saldoSnap = await db.ref(`usuarios/${entregadorId}/financeiro/saldo`).once('value');
