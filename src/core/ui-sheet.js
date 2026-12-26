@@ -116,15 +116,19 @@ export function abrirModalSheetGenerico(modalId) {
     const modal = document.getElementById(modalId);
     if (!modal) return;
     modal.style.display = 'flex';
-    requestAnimationFrame(() => modal.classList.add('is-open'));
+    // Se fechar antes do próximo quadro, a abertura atrasada não vale mais.
+    modal.dataset.abrir = '1';
+    requestAnimationFrame(() => { if (modal.dataset.abrir === '1') modal.classList.add('is-open'); });
 }
 
 /** Fecha um modal aberto com {@link abrirModalSheetGenerico}. */
 export function fecharModalSheetGenerico(modalId) {
     const modal = document.getElementById(modalId);
     if (!modal) return;
+    modal.dataset.abrir = '';
     modal.classList.remove('is-open');
     setTimeout(() => {
-        modal.style.display = 'none';
+        // Reaberto dentro dos 220 ms: não esconde.
+        if (modal.dataset.abrir !== '1') modal.style.display = 'none';
     }, 220);
 }

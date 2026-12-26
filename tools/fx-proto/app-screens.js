@@ -316,8 +316,11 @@ screen({
         <div class="card" style="padding:4px 16px" id="grupo-cobranca-entrega">
           <div class="row"><div class="row-m"><b>Cobrar na entrega</b><small>Entregador recebe do cliente e repassa pra você</small></div><span class="tg fx-tg-cobranca" onclick="definirCobrancaEntregaAtiva(!document.getElementById('cobranca-entrega-sim').classList.contains('active'))"><i></i></span><i id="cobranca-entrega-nao" class="active" hidden></i><i id="cobranca-entrega-sim" hidden></i></div>
           <div id="grupo-cobranca-entrega-formas" style="display:none;gap:8px;padding:0 0 14px"><button type="button" class="chip checkbox-pill active" id="cobranca-forma-dinheiro" onclick="alternarFormaCobrancaEntrega('dinheiro', this)">${ic('check', 14)} Dinheiro</button><button type="button" class="chip checkbox-pill active" id="cobranca-forma-pix" onclick="alternarFormaCobrancaEntrega('pix', this)">${ic('check', 14)} Pix</button></div>
+          <!-- OCULTO a pedido do dono (2026-12-26): "Quem paga o frete" não será usado. Não grava nem calcula nada. -->
+          <div data-oculto="quem-paga-frete" style="display:none" aria-hidden="true" inert>
           <div class="row"><div class="row-m"><b>Quem paga o frete</b></div></div>
           <div style="padding-bottom:14px">${seg(['Loja', 'Cliente', 'Dividir'], 0)}</div>
+          </div>
         </div>
         <!-- Tipo (para onde vai) e prazo (quanto tempo) com formatos diferentes para não confundir. -->
         <div class="sec"><h2>Tipo de envio</h2></div>
@@ -468,7 +471,7 @@ screen({
       <section id="rota-flow-step-1">
         <div class="map-wrap" style="height:170px">${mapSVG({ h: 170, pts: [{ x: 70, y: 130, t: 'store' }, { x: 140, y: 60, n: 1 }, { x: 220, y: 100, n: 2 }, { x: 300, y: 55, n: 3 }, { x: 330, y: 130, n: 4 }], seed: 6 })}
           <span class="float-pill" style="left:10px;bottom:10px;height:32px;font-size:12.5px">${ic('globe', 15)} <span id="rota-selected-cities">0/3 cidades</span></span></div>
-        <p class="tiny muted" style="margin:12px 2px 0;line-height:1.45">Uma rota tem um tipo só de serviço (tudo Flash ou tudo Start) e até 3 cidades.</p>
+        <p class="tiny muted" style="margin:12px 2px 0;line-height:1.45">Uma rota tem um tipo só de serviço (tudo Flash ou tudo Start), até 3 cidades e até 30 pedidos.</p>
         <div class="flex between" style="margin:14px 2px 10px"><b id="rota-selected-total">0 pacotes pendentes</b><a class="link" id="fx-rota-sel-todos" onclick="fxSelecionarTodosRota()">Selecionar todos</a></div>
         <div class="list" id="rota-pending-list"></div>
       </section>
@@ -476,8 +479,10 @@ screen({
       <section id="fx-rota-step-coleta" class="hidden">
         <div class="card flex">${tile('store', 'amber')}<div class="grow"><small class="muted tiny">Local de coleta</small><b style="display:block;font-size:15px" id="fx-rota-coleta-local">Endereço da sua loja</b></div><a class="link" onclick="fxTrocarColetaRota()">Trocar</a></div>
         <div class="sec"><h2>Quando coletar</h2></div>
-        <!-- ESTÁTICO — backend pendente: horário de coleta na rota. Hoje a rota vai na hora para os entregadores ("Agora"); "Em 30 min" e "Agendar" só mostram aviso. -->
-        <div class="seg" data-seg><button type="button" class="on" onclick="return false">Agora</button><button type="button" onclick="fxEmBreve('Coleta em 30 min')">Em 30 min</button><button type="button" onclick="fxEmBreve('Agendar coleta')">Agendar</button></div>
+        <!-- Real desde 23/12: grava rota.coletaEm; a rota aparece na hora para os entregadores, com o horário marcado. -->
+        <div class="seg" id="fx-coleta-seg"><button type="button" class="on" data-m="agora" onclick="fxColetaModo('agora')">Agora</button><button type="button" data-m="30" onclick="fxColetaModo('30')">Em 30 min</button><button type="button" data-m="agenda" onclick="fxColetaModo('agenda')">Agendar</button></div>
+        <div id="fx-coleta-agenda" class="hidden"><div class="fx-coleta-campos mt12"><label>Dia<select id="fx-coleta-dia" class="fx-dlg-campo" onchange="fxColetaPintar()"></select></label><label>Horário<input type="time" id="fx-coleta-hora" class="fx-dlg-campo" step="300" onchange="fxColetaPintar()" oninput="fxColetaPintar()"></label></div></div>
+        <p class="tiny muted" id="fx-coleta-dica" style="margin:10px 2px 0;line-height:1.45"></p>
         <div class="sec"><h2>Veículo</h2></div>
         <!-- Veículo real: vem dos pedidos selecionados (escolhido em "Escolha o transporte"); preenchido por fxMontarOrdemRota -->
         <div class="card flex" id="fx-rota-veiculo-card"><span id="fx-rota-veiculo-ic">${tile('moto', 'brand')}</span><div class="grow"><b style="display:block;font-size:15px" id="fx-rota-veiculo">—</b><small class="muted tiny" id="fx-rota-veiculo-sub"></small></div></div>
@@ -498,6 +503,7 @@ screen({
         <div id="rota-pagamento-detalhes">
           <div class="sec"><h2>Como pagar</h2></div>
           <div class="opt" id="rota-saldo-pagamento-card" style="display:none">${tile('wallet', 'brand')}<div class="row-m"><b>Saldo Flech</b><small>Disponível <span id="rota-saldo-disponivel-valor">R$ 0,00</span> · libera na hora</small><small id="rota-saldo-aplicado-info" style="display:none"></small></div><button type="button" id="rota-saldo-pagar-btn" class="btn btn-sm btn-primary" onclick="pagarRotaComSaldo()">Pagar</button></div>
+          <div id="fx-rota-resumo-saldo" class="hidden"></div>
           <div class="opt active" id="fx-rota-pix-opt">${tile('qr', 'ok')}<div class="row-m"><b>Pix</b><small>Aprovação em segundos</small></div><span class="radio"></span></div>
           <div class="card mt16 center" id="fx-rota-pix-box" style="padding:20px">
             <div style="width:176px;height:176px;margin:0 auto;border-radius:18px;padding:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center"><img id="rota-pix-qr-img" alt="QR Code Pix" style="width:152px;height:152px;visibility:hidden"></div>
@@ -712,7 +718,7 @@ screen({
     <div class="ab"><button type="button" class="ab-btn" onclick="fecharModalPagamento()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1><span class="fx-so-loja">Financeiro</span><span class="fx-so-ent">Carteira</span></h1></div><div class="ab-r"><button type="button" class="ab-btn fx-so-ent" onclick="fxEmBreve('Escolher período da carteira')" aria-label="Período">${ic('calendar', 20)}</button><button type="button" class="ab-btn fx-so-ent" onclick="carregarExtratoPagamento()" aria-label="Atualizar">${ic('refresh', 18)}</button><button type="button" class="ab-btn fx-so-loja" onclick="fxBaixarExtrato()" aria-label="Baixar extrato">${ic('download', 19)}</button></div></div>
     <div class="body no-tab">
       <div class="hero">
-        <div class="flex between"><small><span class="fx-so-loja">Saldo disponível</span><span class="fx-so-ent">Disponível para saque</span></small><span class="bd bd-glass">${ic('zap', 12)} <span class="fx-so-loja">Pix na hora</span><span class="fx-so-ent">Pix em até 1 h</span></span></div>
+        <div class="flex between"><small><span class="fx-so-loja">Saldo disponível</span><span class="fx-so-ent">Disponível para saque</span></small><span class="bd bd-glass">${ic('zap', 12)} <span class="fx-so-loja">Pix na hora</span><span class="fx-so-ent">Saque via Pix</span></span></div>
         <div class="big" id="pag-saldo">R$ 0,00</div>
         <div class="mt12 fx-so-loja" style="color:#cbc4e6;font-size:13px">Gasto com entregas neste mês</div>
         <div class="flex between fx-so-loja" style="align-items:flex-end"><b style="font-size:20px" id="fx-fin-gasto">R$ 0,00</b><span id="fx-fin-spark"></span></div>
@@ -756,7 +762,7 @@ screen({
           <div class="kv"><span>Taxa de saque</span><b style="color:var(--ok)">Grátis</b></div>
           <div class="kv total"><span>Cai na sua conta</span><b id="fx-saque-valor-b">R$ 0,00</b></div>
         </div>
-        <p class="tiny muted" style="margin:10px 2px 0;line-height:1.45">O valor sai da sua carteira na hora e a Flech paga na sua chave Pix em até alguns dias úteis.</p>
+        <p class="tiny muted" style="margin:10px 2px 0;line-height:1.45">A Flech paga na sua chave Pix em até alguns dias úteis. O valor sai da carteira quando o pagamento for confirmado.</p>
         <button type="button" id="pag-saque-btn" class="btn btn-primary mt16" onclick="solicitarSaque()">Confirmar saque</button>
       </div>
     </div>
@@ -880,6 +886,7 @@ screen({
       <div class="grab"></div>
       <div id="fx-rd-entregador"></div>
       <div id="rota-detalhe-coleta-aviso" class="note amber mt12" style="display:none;align-items:center;justify-content:space-between;gap:10px"><span>Informe este código ao entregador para liberar a retirada:</span><b class="mono" id="rota-detalhe-codigo-coleta" style="font-size:22px;letter-spacing:.12em">----</b></div>
+      <div id="fx-rd-problemas"></div>
       <div id="fx-rd-prog"></div>
       <div class="sec"><h2>Paradas</h2><span class="tiny muted" id="rota-detalhe-page-info">0</span></div>
       <div id="rota-detalhe-page-wrap"></div>

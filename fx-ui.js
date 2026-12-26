@@ -530,7 +530,7 @@ window.fxMontarOrdemRota = function () {
   const paradas = resumo && resumo.paradas.length ? resumo.paradas : itens.map((it) => ({ nome: it.dataset.nome, endereco: it.dataset.cidade }));
   const passo = resumo && resumo.min > 0 && paradas.length ? resumo.min / paradas.length : 0;
   if (ordem) ordem.innerHTML = paradas.map((p, i) => `<div class="tl-i"><span class="tl-d">${i + 1}</span><div><b>${esc(p.nome || 'Cliente')}</b><small>${esc(p.endereco || '')}</small></div>${passo ? `<time>~${hora(passo * (i + 1))}</time>` : ''}</div>`).join('') || '<p class="tiny muted" style="margin:0">Nenhum pacote selecionado.</p>';
-  const dist = document.getElementById('fx-rota-dist'); if (dist) dist.textContent = resumo && resumo.km > 0 ? `${resumo.km.toFixed(1).replace('.', ',')} km` : '—';
+  const dist = document.getElementById('fx-rota-dist'); if (dist) dist.textContent = window.fxKmRota ? window.fxKmRota(resumo) : '—';
   const tempo = document.getElementById('fx-rota-tempo'); if (tempo) tempo.textContent = resumo && resumo.min > 0 ? (resumo.min >= 60 ? `~${Math.floor(resumo.min / 60)}h${String(Math.round(resumo.min % 60)).padStart(2, '0')}` : `~${Math.round(resumo.min)} min`) : '—';
   const p = document.getElementById('fx-rota-paradas'); if (p) p.textContent = itens.length;
   const c = document.getElementById('fx-rota-cidades'); const sc = document.getElementById('rota-selected-cities'); if (c && sc) c.textContent = sc.textContent.replace(' cidades', '');
@@ -592,8 +592,49 @@ window.fxTrocarColetaRota = function () { fxEmBreve('Trocar o local de coleta');
     }).observe(code, { childList: true, characterData: true, subtree: true });
   });
 })();
+/* Quando coletar: Agora, Em 30 min (conta da publicação) ou Agendar (até 7 dias). */
+let fxColetaM = 'agora';
+function fxColetaAgendada() {
+  const dia = Number(document.getElementById('fx-coleta-dia')?.value || 0);
+  const [h, m] = (document.getElementById('fx-coleta-hora')?.value || '').split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+  const d = new Date(); d.setDate(d.getDate() + dia); d.setHours(h, m, 0, 0);
+  return d.getTime();
+}
+window.fxColetaEm = () => {
+  if (fxColetaM === '30') return Date.now() + 30 * 60000;
+  const ts = fxColetaM === 'agenda' ? fxColetaAgendada() : 0;
+  return ts > Date.now() ? ts : 0; // passou da hora enquanto pagava: vale como "Agora"
+};
+window.fxColetaResumo = () => { const ts = window.fxColetaEm(); return ts ? 'coleta ' + window.fxDiaHora(ts) : ''; };
+window.fxColetaPintar = () => {
+  const dica = document.getElementById('fx-coleta-dica');
+  if (!dica) return;
+  const ts = window.fxColetaEm();
+  dica.textContent = fxColetaM === 'agora' ? 'O entregador tem 20 min para chegar à loja depois de aceitar.'
+    : ts ? `Coleta ${window.fxDiaHora(ts)}. Os entregadores já veem a rota, com esse horário.` : 'Escolha um horário que ainda não passou.';
+};
+window.fxColetaModo = (m) => {
+  fxColetaM = m;
+  document.querySelectorAll('#fx-coleta-seg button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+  document.getElementById('fx-coleta-agenda')?.classList.toggle('hidden', m !== 'agenda');
+  const sel = document.getElementById('fx-coleta-dia'), hora = document.getElementById('fx-coleta-hora');
+  if (m === 'agenda' && sel && hora) {
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    sel.innerHTML = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(hoje); d.setDate(d.getDate() + i);
+      const nome = i === 0 ? 'Hoje' : i === 1 ? 'Amanhã' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+      return `<option value="${i}">${nome}</option>`;
+    }).join('');
+    const s = new Date(Math.ceil((Date.now() + 60 * 60000) / 900000) * 900000); // daqui a 1 h, de 15 em 15
+    sel.value = s.getDate() === hoje.getDate() ? '0' : '1';
+    hora.value = `${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`;
+  }
+  window.fxColetaPintar();
+};
 window.fxAcaoRota = async function () {
   if (fxVis('fx-rota-step-coleta')) {
+    if (fxColetaM === 'agenda' && !window.fxColetaEm()) { window.notificarErro?.('Escolha um horário de coleta que ainda não passou.'); return; }
     document.getElementById('fx-rota-step-coleta').classList.add('hidden');
     document.getElementById('rota-flow-step-2').classList.remove('hidden');
     fxRotaCabecalho('Passo 3 de 3', 'Pagamento', null);
@@ -613,7 +654,7 @@ window.fxAcaoRota = async function () {
   } else if (fxVis('rota-flow-step-2')) {
     fxRotaCabecalho('Passo 3 de 3', 'Pagamento', null);
   } else if (fxVis('rota-flow-step-3')) {
-    fxRotaCabecalho('Rota criada', 'Tudo certo', 'Concluir');
+    fxRotaCabecalho('Rota criada', 'Tudo certo', 'Acompanhar busca');
     const back = document.getElementById('rota-flow-back'); if (back) back.style.visibility = 'hidden';
   }
 };
@@ -1188,5 +1229,5 @@ document.addEventListener('click', (e) => {
   const item = e.target.closest('#main-nav .nav-item');
   if (!item || item.classList.contains('fx-nav-carteira')) return;
   const pag = document.getElementById('modal-pagamento');
-  if (pag && pag.classList.contains('is-open') && typeof window.fecharModalPagamento === 'function') window.fecharModalPagamento();
+  if (pag && (pag.classList.contains('is-open') || pag.dataset.abrir === '1') && typeof window.fecharModalPagamento === 'function') window.fecharModalPagamento();
 }, true);

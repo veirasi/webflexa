@@ -352,7 +352,7 @@ const ALLOWLIST_CLIENTE_ENDERECO = ['cidade', 'estado', 'uf', 'endereco', 'cep',
 // modelo aditivo novo (totalRepasseEntregador é o valor cheio, sem desconto
 // — comissaoPlataforma NÃO entra aqui de propósito, é informação só da
 // plataforma/lojista).
-const ALLOWLIST_ROTA_MARKETPLACE = ['status', 'pagamentoStatus', 'totalFrete', 'totalRepasseEntregador', 'distanciaTotal', 'duracaoTotal', 'pacoteIds', 'pacotes', 'quantidade', 'entregadorId', 'aceitoPor', 'criadoEm', 'aceitoEm', 'coletaConfirmada'];
+const ALLOWLIST_ROTA_MARKETPLACE = ['status', 'pagamentoStatus', 'totalFrete', 'totalRepasseEntregador', 'distanciaTotal', 'duracaoTotal', 'pacoteIds', 'pacotes', 'quantidade', 'entregadorId', 'aceitoPor', 'criadoEm', 'aceitoEm', 'coletaConfirmada', 'coletaEm'];
 
 // Prazo pra confirmar a coleta na loja depois de aceitar a rota (pedido do
 // dono 2026-10-09, prevenção contra entregador "travar" uma rota sem nunca
@@ -361,11 +361,41 @@ const ALLOWLIST_ROTA_MARKETPLACE = ['status', 'pagamentoStatus', 'totalFrete', '
 // (aceite atrasado) e liberarRotasAtrasadasServer (limpeza proativa).
 const PRAZO_COLETA_MS = 20 * 60 * 1000;
 
+// Coleta marcada pela loja (rota.coletaEm, 2026-12-23): o prazo conta do
+// horário marcado ou do aceite, o que vier depois. Quem grava coletaEm é o
+// app, então horário além do limite da tela (7 dias) é ignorado.
+const COLETA_MAX_FUTURO_MS = 8 * 24 * 60 * 60 * 1000;
+function inicioColetaMs(rota) {
+  const aceitoEm = Number(rota?.aceitoEm || 0);
+  if (!aceitoEm) return 0;
+  const coletaEm = Number(rota?.coletaEm || 0);
+  return coletaEm > aceitoEm && coletaEm - aceitoEm <= COLETA_MAX_FUTURO_MS ? coletaEm : aceitoEm;
+}
+
 function filtrarCampos(obj, campos) {
   const out = {};
   campos.forEach((c) => {
     if (obj && obj[c] !== undefined && obj[c] !== null) out[c] = obj[c];
   });
+  return out;
+}
+
+// Localização no espelho (2026-12-26): serve só para medir distância e desvio
+// na lista do entregador. Vai arredondada (3 casas, ~110 m) porque qualquer
+// conta logada lê o espelho; o ponto exato continua fora dele.
+const MARKETPLACE_ESPELHO_VERSAO = 2;
+function geoAproximada(geo) {
+  if (!geo || geo.lat == null) return null;
+  const g = normalizeGeo({ lat: geo.lat, lon: geo.lon ?? geo.lng });
+  if (!g || (!g.lat && !g.lon)) return null;
+  return { lat: Number(g.lat.toFixed(3)), lon: Number(g.lon.toFixed(3)) };
+}
+function itemMarketplace(item, geoCliente) {
+  const out = filtrarCampos(item, ALLOWLIST_HISTORICO_ITEM);
+  const destino = geoAproximada(item?.destinoGeo) || geoAproximada(geoCliente);
+  if (destino) out.destinoGeo = destino;
+  const origem = item?.tipoFluxo === 'coleta_reversa' ? geoAproximada(item?.origemGeo) : null;
+  if (origem) out.origemGeo = origem;
   return out;
 }
 
@@ -406,14 +436,14 @@ async function montarMarketplacePublicoDoLojista(uid) {
     const historico = Array.isArray(cliente.historico) ? cliente.historico : [];
     clientesFiltrados[cid] = {
       ...filtrarCampos(cliente, ALLOWLIST_CLIENTE_ENDERECO),
-      historico: historico.map((h) => filtrarCampos(h, ALLOWLIST_HISTORICO_ITEM))
+      historico: historico.map((h) => itemMarketplace(h, cliente.geo))
     };
   });
 
   const pacotesRaizNo = pacotesRaizSnap.val() || {};
   const pacotesRaizFiltrados = {};
   Object.keys(pacotesRaizNo).forEach((pid) => {
-    pacotesRaizFiltrados[pid] = filtrarCampos(pacotesRaizNo[pid], ALLOWLIST_HISTORICO_ITEM);
+    pacotesRaizFiltrados[pid] = itemMarketplace(pacotesRaizNo[pid]);
   });
 
   // BUG CORRIGIDO 2026-09-28: faltava espelhar usuarios/{uid}/pacotes (o
@@ -425,7 +455,7 @@ async function montarMarketplacePublicoDoLojista(uid) {
   const pacotesNovoNo = usuario.pacotes || {};
   const pacotesNovoFiltrados = {};
   Object.keys(pacotesNovoNo).forEach((pid) => {
-    pacotesNovoFiltrados[pid] = filtrarCampos(pacotesNovoNo[pid], ALLOWLIST_HISTORICO_ITEM);
+    pacotesNovoFiltrados[pid] = itemMarketplace(pacotesNovoNo[pid]);
   });
 
   await marketplaceRef.set({
@@ -439,8 +469,10 @@ async function montarMarketplacePublicoDoLojista(uid) {
         uf: usuario.endereco?.uf || '',
         estado: usuario.endereco?.estado || '',
         bairro: usuario.endereco?.bairro || ''
-      }
+      },
+      geo: geoAproximada(usuario.endereco?.geo)
     },
+    versao: MARKETPLACE_ESPELHO_VERSAO,
     rotas: rotasFiltradas,
     clientes: clientesFiltrados,
     pacotesRaiz: pacotesRaizFiltrados,
@@ -1197,43 +1229,72 @@ function pacoteEhFlashServer(pacote) {
   return servico.includes('flash') || servico.includes('expresso');
 }
 
-async function entregadorTemFlashPendente(uidEntregador) {
+// Limite de trabalho por entregador (pedido do dono 2026-12-26): até 30 pedidos
+// pendentes OU 8 h estimadas, o que chegar primeiro. O tempo é o trajeto que
+// falta mais 5 min por parada (endereços iguais contam uma vez). Só entra o que
+// ainda não foi entregue. Os mesmos números estão no app (FX_CARGA).
+const CARGA_MAX_PEDIDOS = 30;
+const CARGA_MAX_MIN = 8 * 60;
+const CARGA_MIN_PARADA = 5;
+const CARGA_MIN_TRAJETO_PADRAO = 10; // por pedido, quando a rota não tem duração gravada
+
+function pacotePendenteServer(pacote) {
+  const s = String(pacote?.status || '').trim().toUpperCase();
+  return !['ENTREGUE', 'CONCLUIDO', 'CONCLUIDA', 'FINALIZADO', 'FINALIZADA', 'CANCELADO', 'CANCELADA'].includes(s);
+}
+
+function minutosDaRotaServer(rota, totalPedidos, pendentes) {
+  if (!pendentes.length) return 0;
+  const duracao = Number(rota?.duracaoTotal || 0);
+  const trajeto = duracao > 0 ? duracao * (pendentes.length / Math.max(1, totalPedidos)) : CARGA_MIN_TRAJETO_PADRAO * pendentes.length;
+  const enderecos = new Set(pendentes.map((p, i) => String(p?.destinoEndereco || p?.destino || '').trim().toLowerCase() || `sem-${i}`));
+  return trajeto + enderecos.size * CARGA_MIN_PARADA;
+}
+
+function excedeCargaServer(atual, nova) {
+  // Sem nada pendente, uma rota grande sozinha continua liberada (senão ninguém poderia aceitar).
+  if (!atual.pedidos) return '';
+  if (atual.pedidos + nova.pedidos > CARGA_MAX_PEDIDOS) return 'pedidos';
+  if (Math.round(atual.minutos + nova.minutos) > CARGA_MAX_MIN) return 'tempo';
+  return '';
+}
+
+// Lê as rotas em andamento do entregador uma vez só: entrega Flash pendente e carga de trabalho.
+async function cargaDoEntregadorServer(uidEntregador) {
+  const carga = { flash: null, pedidos: 0, minutos: 0 };
   const rotasSnap = await db.ref(`usuarios/${uidEntregador}/rotas`).once('value');
   const rotasNo = rotasSnap.val() || {};
   const rotasEmRota = Object.entries(rotasNo)
     .filter(([, r]) => normalizarStatusRotaServer(r?.status || r?.pagamentoStatus || 'CRIADA') === 'EM_ROTA');
+  const mapas = new Map(); // um mapa de pacotes por loja
 
   for (const [rotaId, rota] of rotasEmRota) {
     const lojistaUid = rota?.origemLojistaUid || rota?.lojistaId || rota?.lojistaUid;
     const pacoteIds = Array.isArray(rota?.pacoteIds) ? rota.pacoteIds : (Array.isArray(rota?.pacotes) ? rota.pacotes : []);
     if (!lojistaUid || !pacoteIds.length) continue;
 
-    const [clientesSnap, pacotesSnap] = await Promise.all([
-      db.ref(`usuarios/${lojistaUid}/clientes`).once('value'),
-      db.ref(`usuarios/${lojistaUid}/pacotes`).once('value')
-    ]);
-    const mapa = new Map();
-    const clientesNo = clientesSnap.val() || {};
-    Object.values(clientesNo).forEach((cliente) => {
-      const historico = Array.isArray(cliente?.historico) ? cliente.historico : [];
-      historico.forEach((h) => { if (h?.id) mapa.set(String(h.id), h); });
-    });
-    const pacotesNo = pacotesSnap.val() || {};
-    Object.keys(pacotesNo).forEach((pid) => mapa.set(String(pid), pacotesNo[pid]));
-
-    for (const pid of pacoteIds) {
-      const p = mapa.get(String(pid));
-      if (!p || !pacoteEhFlashServer(p)) continue;
-      const status = String(p?.status || '').toUpperCase();
-      if (status === 'CONCLUIDO' || status === 'CANCELADO') continue;
-      return {
-        bloqueado: true,
-        rotaId,
-        prazoFlashAte: Number(rota?.aceitoEm || rota?.criadoEm || Date.now()) + FLASH_PRAZO_MS
-      };
+    if (!mapas.has(lojistaUid)) {
+      const [clientesSnap, pacotesSnap] = await Promise.all([
+        db.ref(`usuarios/${lojistaUid}/clientes`).once('value'),
+        db.ref(`usuarios/${lojistaUid}/pacotes`).once('value')
+      ]);
+      const mapa = new Map();
+      Object.values(clientesSnap.val() || {}).forEach((cliente) => {
+        const historico = Array.isArray(cliente?.historico) ? cliente.historico : [];
+        historico.forEach((h) => { if (h?.id) mapa.set(String(h.id), h); });
+      });
+      const pacotesNo = pacotesSnap.val() || {};
+      Object.keys(pacotesNo).forEach((pid) => mapa.set(String(pid), pacotesNo[pid]));
+      mapas.set(lojistaUid, mapa);
+    }
+    const pendentes = pacoteIds.map((pid) => mapas.get(lojistaUid).get(String(pid))).filter((p) => p && pacotePendenteServer(p));
+    carga.pedidos += pendentes.length;
+    carga.minutos += minutosDaRotaServer(rota, pacoteIds.length, pendentes);
+    if (!carga.flash && pendentes.some(pacoteEhFlashServer)) {
+      carga.flash = { rotaId, prazoFlashAte: (inicioColetaMs(rota) || Number(rota?.criadoEm || Date.now())) + FLASH_PRAZO_MS };
     }
   }
-  return { bloqueado: false };
+  return carga;
 }
 
 function normalizarStatusRotaServer(status) {
@@ -1259,6 +1320,12 @@ async function liberarRotasAtrasadasServer() {
   const agora = Date.now();
   const liberadas = [];
 
+  // Espelho montado por uma versão antiga do servidor (sem localização):
+  // remonta uma vez, para as rotas já publicadas ganharem os campos novos.
+  await Promise.all(Object.keys(usuariosNo)
+    .filter((uid) => Number(usuariosNo[uid]?.versao || 0) < MARKETPLACE_ESPELHO_VERSAO)
+    .map((uid) => montarMarketplacePublicoDoLojista(uid).catch((err) => logger.error('marketplace_publico_remontar_error', err))));
+
   for (const lojistaUid of Object.keys(usuariosNo)) {
     const rotasNo = usuariosNo[lojistaUid]?.rotas || {};
     for (const rotaId of Object.keys(rotasNo)) {
@@ -1267,7 +1334,7 @@ async function liberarRotasAtrasadasServer() {
       if (!entregadorIdEspelho) continue;
       if (normalizarStatusRotaServer(rotaEspelho.status || rotaEspelho.pagamentoStatus) !== 'EM_ROTA') continue;
       if (rotaEspelho.coletaConfirmada === true) continue;
-      const aceitoEmEspelho = Number(rotaEspelho.aceitoEm || 0);
+      const aceitoEmEspelho = inicioColetaMs(rotaEspelho);
       if (!aceitoEmEspelho || (agora - aceitoEmEspelho) < PRAZO_COLETA_MS) continue;
 
       // Confere e reverte de verdade via transação na origem (nunca confia
@@ -1278,7 +1345,7 @@ async function liberarRotasAtrasadasServer() {
         if (!atual) return atual;
         if (normalizarStatusRotaServer(atual?.status || atual?.pagamentoStatus) !== 'EM_ROTA') return;
         if (atual?.coletaConfirmada === true) return;
-        const aceitoEmAtual = Number(atual?.aceitoEm || 0);
+        const aceitoEmAtual = inicioColetaMs(atual);
         if (!aceitoEmAtual || (agora - aceitoEmAtual) < PRAZO_COLETA_MS) return;
         entregadorRevertidoId = String(atual?.entregadorId || atual?.aceitoPor || '');
         return {
@@ -2402,13 +2469,13 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         });
       }
 
-      const flashCheck = await entregadorTemFlashPendente(uidEntregador);
-      if (flashCheck.bloqueado) {
+      const cargaAtual = await cargaDoEntregadorServer(uidEntregador);
+      if (cargaAtual.flash) {
         return res.status(403).json({
           error: 'Você tem uma entrega Flash pendente — finalize-a antes de aceitar outra rota',
           motivo: 'flash_pendente',
-          rotaId: flashCheck.rotaId,
-          prazoFlashAte: flashCheck.prazoFlashAte
+          rotaId: cargaAtual.flash.rotaId,
+          prazoFlashAte: cargaAtual.flash.prazoFlashAte
         });
       }
 
@@ -2438,6 +2505,21 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       if (pacoteIdsPre.length) {
         const pacotesSnap = await db.ref(`usuarios/${lojistaUid}/pacotes`).once('value');
         const pacotesNo = pacotesSnap.val() || {};
+        const novos = pacoteIdsPre.map((id) => pacotesNo[id] || {}).filter(pacotePendenteServer);
+        const cargaNova = { pedidos: novos.length, minutos: minutosDaRotaServer(rotaPre, pacoteIdsPre.length, novos) };
+        const limite = excedeCargaServer(cargaAtual, cargaNova);
+        if (limite) {
+          return res.status(403).json({
+            error: 'Limite de pedidos pendentes atingido',
+            motivo: 'limite_carga',
+            limite,
+            pedidosAtuais: cargaAtual.pedidos,
+            pedidosDepois: cargaAtual.pedidos + cargaNova.pedidos,
+            minutosDepois: Math.round(cargaAtual.minutos + cargaNova.minutos),
+            maxPedidos: CARGA_MAX_PEDIDOS,
+            maxMinutos: CARGA_MAX_MIN
+          });
+        }
         pacoteIdsPre.forEach((id) => {
           const cobranca = pacotesNo[id]?.cobrancaEntrega;
           if (!cobranca?.ativa || !Array.isArray(cobranca.formasAceitas) || !cobranca.formasAceitas.includes('dinheiro')) return;
@@ -2544,7 +2626,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         // rodado antes — sem essa checagem, um entregador atrasado podia
         // travar a rota pra sempre só não aparecendo na loja.
         if (statusAtual === 'EM_ROTA' && jaTemEntregador && atual?.coletaConfirmada !== true) {
-          const aceitoEmAnterior = Number(atual?.aceitoEm || 0);
+          const aceitoEmAnterior = inicioColetaMs(atual);
           if (aceitoEmAnterior && (agora - aceitoEmAnterior) >= PRAZO_COLETA_MS) {
             entregadorSubstituidoId = String(atual?.entregadorId || atual?.aceitoPor || '');
             return { ...atual, ...metaEntregador };

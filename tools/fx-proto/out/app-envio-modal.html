@@ -33,8 +33,11 @@
         <div class="card" style="padding:4px 16px" id="grupo-cobranca-entrega">
           <div class="row"><div class="row-m"><b>Cobrar na entrega</b><small>Entregador recebe do cliente e repassa pra você</small></div><span class="tg fx-tg-cobranca" onclick="definirCobrancaEntregaAtiva(!document.getElementById('cobranca-entrega-sim').classList.contains('active'))"><i></i></span><i id="cobranca-entrega-nao" class="active" hidden></i><i id="cobranca-entrega-sim" hidden></i></div>
           <div id="grupo-cobranca-entrega-formas" style="display:none;gap:8px;padding:0 0 14px"><button type="button" class="chip checkbox-pill active" id="cobranca-forma-dinheiro" onclick="alternarFormaCobrancaEntrega('dinheiro', this)"><svg class="ic " width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Dinheiro</button><button type="button" class="chip checkbox-pill active" id="cobranca-forma-pix" onclick="alternarFormaCobrancaEntrega('pix', this)"><svg class="ic " width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Pix</button></div>
+          <!-- OCULTO a pedido do dono (2026-12-26): "Quem paga o frete" não será usado. Não grava nem calcula nada. -->
+          <div data-oculto="quem-paga-frete" style="display:none" aria-hidden="true" inert>
           <div class="row"><div class="row-m"><b>Quem paga o frete</b></div></div>
           <div style="padding-bottom:14px"><div class="seg " data-seg><button class="on">Loja</button><button class="">Cliente</button><button class="">Dividir</button></div></div>
+          </div>
         </div>
         <!-- Tipo (para onde vai) e prazo (quanto tempo) com formatos diferentes para não confundir. -->
         <div class="sec"><h2>Tipo de envio</h2></div>
