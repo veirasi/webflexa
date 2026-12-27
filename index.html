@@ -8,7 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;750;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=20261202a">
-    <link rel="stylesheet" href="fx-proto.css?v=my4q713t">
+    <link rel="stylesheet" href="fx-proto.css?v=my55d6h6">
     <script>
       window.tailwind = window.tailwind || {};
       window.tailwind.config = {
@@ -154,7 +154,7 @@
             <form id="form-cadastrar" onsubmit="return false">
 <div class="fx-auth-step fx-auth-full fxs hidden" data-auth-step="cadastro-tipo"><div class="fx-screen">
 <!-- fx:app-cadastro-tipo -->
-<div class="scr  "><div class="ab"><button type="button" class="ab-btn" onclick="mostrarPassoAuth('boas-vindas')" aria-label="Voltar"><svg class="ic " width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="ab-t"><h1>Criar conta</h1></div><div class="ab-r"><span class="ab-sp"></span></div></div>
+<div class="scr  "><div class="ab"><button type="button" class="ab-btn" onclick="fxCadVoltar()" aria-label="Voltar"><svg class="ic " width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="ab-t"><h1>Criar conta</h1></div><div class="ab-r"><span class="ab-sp"></span></div></div>
     <div class="body no-tab">
       <div class="steps"><div class="steps-bar"><i class="on"></i><i class=""></i><i class=""></i></div><span>1 de 3</span></div>
       <h1 class="h-lg">Como você vai usar a Flech?</h1>
@@ -217,22 +217,6 @@
     </div>
     <div class="foot"><button type="button" class="btn btn-primary" id="fx-cad-criar" onclick="fxFinalizarCadastro()">Criar minha conta</button></div></div>
 <!-- /fx:app-cadastro-endereco -->
-</div></div>
-<div class="fx-auth-step fx-auth-full fxs hidden" data-auth-step="verificar-codigo"><div class="fx-screen">
-<!-- fx:app-verificar-codigo -->
-<div class="scr  "><div class="ab"><button type="button" class="ab-btn" onclick="mostrarPassoAuth('cadastro-endereco')" aria-label="Voltar"><svg class="ic " width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="ab-t"><h1></h1></div><div class="ab-r"><span class="ab-sp"></span></div></div>
-    <div class="body no-tab" style="display:flex;flex-direction:column">
-      <span class="tile tile-ok" style="width:64px;height:64px;border-radius:22px;margin-top:10px"><svg class="ic " width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.6z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.3-1.3-2-1-1 1a4 4 0 0 1-2.5-2.5l1-1-1-2z"/></svg></span>
-      <h1 class="h-lg mt20">Digite o código</h1>
-      <p class="lead">Enviamos um código de 6 dígitos para o WhatsApp <b style="color:var(--ink)" id="fx-otp-telefone">(11) 98765-4321</b>.</p>
-      <div class="otp mt24"><input type="text" inputmode="numeric" maxlength="1" oninput="fxOtpDigitar(this)"><input type="text" inputmode="numeric" maxlength="1" oninput="fxOtpDigitar(this)"><input type="text" inputmode="numeric" maxlength="1" oninput="fxOtpDigitar(this)"><input type="text" inputmode="numeric" maxlength="1" oninput="fxOtpDigitar(this)"><input type="text" inputmode="numeric" maxlength="1" oninput="fxOtpDigitar(this)"><input type="text" inputmode="numeric" maxlength="1" oninput="fxOtpDigitar(this)"></div>
-      <p class="center muted mt20" style="font-size:14px">Reenviar em <b class="mono" style="color:var(--ink)">0:42</b></p>
-      <div style="margin-top:auto;padding-bottom:10px">
-        <button type="button" class="btn btn-primary" onclick="mostrarPassoAuth('login')">Confirmar</button>
-        <button type="button" class="btn mt8" style="color:var(--brand)" onclick="mostrarPassoAuth('cadastro-dados')">Trocar número</button>
-      </div>
-    </div></div>
-<!-- /fx:app-verificar-codigo -->
 </div></div>
             </form>
 
@@ -489,8 +473,7 @@
       </div>
       <h1 class="h-md mt12" id="perfil-nome-display">Nome da loja</h1>
       <p class="tiny muted" style="margin:4px 0 0"><a class="link" id="perfil-insta-display" href="#" target="_blank" rel="noopener noreferrer">@instagram</a><span id="fx-perfil-desde"></span></p>
-      <!-- "★ —": ESTÁTICO — backend pendente: avaliação da loja pelos entregadores (ainda não existe nota). -->
-      <div class="flex" style="justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="bd bd-ok" id="fx-perfil-selo">Conta ativa</span><span class="bd bd-amber" title="Avaliações em breve">★ —</span></div>
+      <div class="flex" style="justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="bd bd-ok" id="fx-perfil-selo">Conta ativa</span></div>
       <div style="display:none"><span id="perfil-whatsapp-display">--</span><span id="perfil-email-display">--</span></div>
     </div>
     <div class="list mt16">
@@ -546,19 +529,18 @@
       <h1 class="h-md mt12" id="perfil-entregador-nome-display" style="color:#fff">Entregador</h1>
       <a class="fx-pe-insta" id="perfil-entregador-insta-display" href="#" target="_blank" rel="noopener noreferrer"></a>
       <div class="flex" style="justify-content:center;gap:8px;margin-top:8px;flex-wrap:wrap">
-        <!-- ESTÁTICO — backend pendente: avaliação média do entregador (notas dos clientes). -->
-        <span class="bd bd-glass" id="fx-pe-avaliacao">★ —</span>
+        <span class="bd bd-glass" id="fx-pe-avaliacao" style="display:none"></span>
         <span class="bd bd-glass" id="fx-pe-entregas">0 entregas</span>
-        <!-- ESTÁTICO — backend pendente: nível do entregador (regra de níveis/recompensas). -->
-        <span class="bd bd-glass" id="fx-pe-nivel">Nível —</span>
+        <!-- ESTÁTICO — backend pendente: nível do entregador (regra de níveis/recompensas). Escondido até existir. -->
+        <span class="bd bd-glass" id="fx-pe-conclusao">Conclusão —</span>
+        <span class="bd bd-glass" id="fx-pe-nivel" style="display:none"></span>
       </div>
     </div>
     <div class="card mt16 flex fx-pe-veic"><span class="tile tile-brand"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M15 6h2.5l2 7.5M5.5 17l4-6.5h5.5l3.5 6.5M8 6.5h3.5"/></svg></span><div class="grow"><b id="fx-pe-veiculo">Cadastre seu veículo</b><div class="tiny muted" id="fx-pe-veiculo-sub">Marca, modelo, cor e placa</div></div><a class="link" onclick="abrirModalPerfil()">Editar</a></div>
     <div class="list mt12">
       <div class="row fx-acc" onclick="abrirModalDocumentosEntregador()"><span class="tile tile-ok"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3 8-10V5l-8-3-8 3v7c0 7 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span><div class="row-m"><b>Documentos</b><small id="fx-pe-docs-sub">CNH, endereço e veículo</small></div><span class="status-chip" id="perfil-documentos-badge" style="display:none"></span><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>
-      <div class="row fx-acc" onclick="abrirPagamento()"><span class="tile tile-amber"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M15 8l2 2"/></svg></span><div class="row-m"><b>Chave Pix</b><small>Para receber seus saques</small></div><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>
-      <!-- ESTÁTICO — backend pendente: área de atuação (região e raio onde o entregador quer rotas). -->
-      <div class="row fx-acc" onclick="fxEmBreve('Área de atuação')"><span class="tile tile-blue"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg></span><div class="row-m"><b>Área de atuação</b><small>Defina sua região e raio</small></div><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>
+      <div class="row fx-acc" onclick="fxAbrirChavePix()"><span class="tile tile-amber"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M15 8l2 2"/></svg></span><div class="row-m"><b>Chave Pix</b><small id="fx-pe-pix-sub">Para receber seus saques</small></div><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>
+      <div class="row fx-acc" onclick="fxAreaAbrir()"><span class="tile tile-blue"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg></span><div class="row-m"><b>Área de atuação</b><small id="fx-pe-area-sub">Defina sua cidade, bairros e raio</small></div><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>
       <div class="row"><span class="tile tile-ink"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span><div class="row-m"><b>Tema escuro</b><small>Mapa noturno e telas escuras</small></div><span class="tg" data-fx-tema onclick="fxAlternarTema()"><i></i></span></div>
       <div class="row fx-acc" onclick="abrirAjuda()"><span class="tile tile-brand"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg></span><div class="row-m"><b>Central de ajuda</b><small>Perguntas frequentes</small></div><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></div>
     </div>
@@ -647,7 +629,7 @@
     <rect width="390" height="170" fill="#ffffff"/>
     <g transform="rotate(-14 195 85)"><rect x="-208" y="-184" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="-208" y="-138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-208" y="-92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-208" y="-46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-208" y="0" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-208" y="46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-208" y="138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-208" y="184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-208" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-208" y="276" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="-208" y="322" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="-156" y="-184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-156" y="-138" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="-156" y="-92" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="-156" y="-46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-156" y="0" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-156" y="46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-156" y="92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-156" y="138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-156" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-156" y="276" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-156" y="322" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-104" y="-184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-104" y="-138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-104" y="-92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-104" y="-46" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="-104" y="0" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="-104" y="46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-104" y="92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-104" y="138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-104" y="184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-104" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-104" y="322" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-52" y="-184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-52" y="-92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-52" y="-46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-52" y="0" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-52" y="46" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="-52" y="92" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="-52" y="138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-52" y="184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-52" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-52" y="276" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="-52" y="322" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="0" y="-184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="0" y="-138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="0" y="-92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="0" y="0" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="0" y="46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="0" y="92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="0" y="138" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="0" y="184" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="0" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="0" y="276" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="0" y="322" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="52" y="-184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="52" y="-138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="52" y="-92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="52" y="-46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="52" y="0" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="52" y="92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="52" y="138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="52" y="184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="52" y="230" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="52" y="276" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="52" y="322" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="104" y="-184" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="104" y="-138" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="104" y="-92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="104" y="-46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="104" y="0" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="104" y="46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="104" y="92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="104" y="184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="104" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="104" y="276" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="104" y="322" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="156" y="-184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="156" y="-138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="156" y="-92" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="156" y="-46" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="156" y="0" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="156" y="46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="156" y="92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="156" y="138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="156" y="184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="156" y="276" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="156" y="322" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="208" y="-138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="208" y="-92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="208" y="-46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="208" y="0" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="208" y="46" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="208" y="92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="208" y="138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="208" y="184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="208" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="208" y="276" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="260" y="-184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="260" y="-138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="260" y="-46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="260" y="0" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="260" y="46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="260" y="92" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="260" y="138" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="260" y="184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="260" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="260" y="276" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="260" y="322" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="312" y="-184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="312" y="-138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="312" y="-92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="312" y="-46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="312" y="46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="312" y="92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="312" y="138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="312" y="184" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="312" y="230" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="312" y="276" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="312" y="322" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="364" y="-184" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="364" y="-138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="364" y="-92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="364" y="-46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="364" y="0" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="364" y="46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="364" y="138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="364" y="184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="364" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="364" y="276" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="364" y="322" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="416" y="-184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="416" y="-138" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="416" y="-92" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="416" y="-46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="416" y="0" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="416" y="46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="416" y="92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="416" y="138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="416" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="416" y="276" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="416" y="322" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="468" y="-184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="468" y="-138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="468" y="-92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="468" y="-46" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="468" y="0" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="468" y="46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="468" y="92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="468" y="138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="468" y="184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="468" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="468" y="322" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="520" y="-184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="520" y="-92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="520" y="-46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="520" y="0" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="520" y="46" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="520" y="92" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="520" y="138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="520" y="184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="520" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="520" y="276" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="520" y="322" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="572" y="-184" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="572" y="-138" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="572" y="-92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="572" y="0" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="572" y="46" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="572" y="92" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="572" y="138" width="44" height="38" rx="6" fill="#d6eedd"/><rect x="572" y="184" width="96" height="38" rx="6" fill="#ecebf3"/><rect x="572" y="230" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="572" y="276" width="44" height="38" rx="6" fill="#ecebf3"/><rect x="572" y="322" width="44" height="38" rx="6" fill="#ecebf3"/></g><path d="M-40 132.6 C 97.5 105.4, 175.5 173.4, 430 146.2" stroke="#cfe2f7" stroke-width="34" fill="none"/><path d="M-20 51 L 410 30.599999999999998" stroke="#ffeec2" stroke-width="11"/><path d="M241.8 -20 L 195 190" stroke="#ffeec2" stroke-width="11"/><g transform="translate(70 130)"><rect x="-15" y="-15" width="30" height="30" rx="10" fill="#ffb020" stroke="#ffffff" stroke-width="3"/><path d="M-6 -2 -5 -7h10l1 5M-6 -2v8h12v-8M-6 -2h12" stroke="#2a1d00" stroke-width="1.8" fill="none" stroke-linejoin="round"/></g><g transform="translate(140 60)"><circle r="12" fill="#16131f" stroke="#ffffff" stroke-width="3"/><text y="4.2" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff" font-family="Geist, sans-serif">1</text></g><g transform="translate(220 100)"><circle r="12" fill="#16131f" stroke="#ffffff" stroke-width="3"/><text y="4.2" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff" font-family="Geist, sans-serif">2</text></g><g transform="translate(300 55)"><circle r="12" fill="#16131f" stroke="#ffffff" stroke-width="3"/><text y="4.2" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff" font-family="Geist, sans-serif">3</text></g><g transform="translate(330 130)"><circle r="12" fill="#16131f" stroke="#ffffff" stroke-width="3"/><text y="4.2" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff" font-family="Geist, sans-serif">4</text></g></svg>
           <span class="float-pill" style="left:10px;bottom:10px;height:32px;font-size:12.5px"><svg class="ic " width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> <span id="rota-selected-cities">0/3 cidades</span></span></div>
-        <p class="tiny muted" style="margin:12px 2px 0;line-height:1.45">Uma rota tem um tipo só de serviço (tudo Flash ou tudo Start), até 3 cidades e até 30 pedidos.</p>
+        <p class="tiny muted" style="margin:12px 2px 0;line-height:1.45">Uma rota tem um tipo só de serviço (tudo Flash ou tudo Start), <span id="fx-rota-regra-cidades">até 3 cidades</span> e até 30 pedidos.</p>
         <div class="flex between" style="margin:14px 2px 10px"><b id="rota-selected-total">0 pacotes pendentes</b><a class="link" id="fx-rota-sel-todos" onclick="fxSelecionarTodosRota()">Selecionar todos</a></div>
         <div class="list" id="rota-pending-list"></div>
       </section>
@@ -949,14 +931,15 @@
   <div class="fxs"><div class="fx-screen">
 <!-- fx:app-financeiro -->
 <div class="scr">
-    <div class="ab"><button type="button" class="ab-btn" onclick="fecharModalPagamento()" aria-label="Voltar"><svg class="ic " width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="ab-t"><h1><span class="fx-so-loja">Financeiro</span><span class="fx-so-ent">Carteira</span></h1></div><div class="ab-r"><button type="button" class="ab-btn fx-so-ent" onclick="fxEmBreve('Escolher período da carteira')" aria-label="Período"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button><button type="button" class="ab-btn fx-so-ent" onclick="carregarExtratoPagamento()" aria-label="Atualizar"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5"/></svg></button><button type="button" class="ab-btn fx-so-loja" onclick="fxBaixarExtrato()" aria-label="Baixar extrato"><svg class="ic " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg></button></div></div>
+    <div class="ab"><button type="button" class="ab-btn" onclick="fecharModalPagamento()" aria-label="Voltar"><svg class="ic " width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="ab-t"><h1><span class="fx-so-loja">Financeiro</span><span class="fx-so-ent">Carteira</span></h1></div><div class="ab-r"><button type="button" class="ab-btn fx-so-ent" onclick="fxCartPeriodo()" aria-label="Período"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button><button type="button" class="ab-btn fx-so-ent" onclick="carregarExtratoPagamento()" aria-label="Atualizar"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5"/></svg></button><button type="button" class="ab-btn fx-so-loja" onclick="fxBaixarExtrato()" aria-label="Baixar extrato"><svg class="ic " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg></button></div></div>
     <div class="body no-tab">
       <div class="hero">
         <div class="flex between"><small><span class="fx-so-loja">Saldo disponível</span><span class="fx-so-ent">Disponível para saque</span></small><span class="bd bd-glass"><svg class="ic " width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg> <span class="fx-so-loja">Pix na hora</span><span class="fx-so-ent">Saque via Pix</span></span></div>
         <div class="big" id="pag-saldo">R$ 0,00</div>
+        <div id="fx-saque-pend" style="color:#cbc4e6;font-size:12.5px;margin-top:4px" hidden></div>
         <div class="mt12 fx-so-loja" style="color:#cbc4e6;font-size:13px">Gasto com entregas neste mês</div>
         <div class="flex between fx-so-loja" style="align-items:flex-end"><b style="font-size:20px" id="fx-fin-gasto">R$ 0,00</b><span id="fx-fin-spark"></span></div>
-        <div class="btns mt16"><button type="button" class="btn btn-sm btn-amber fx-so-loja" onclick="fxAbrirAddSaldo(true)"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Adicionar saldo</button><button type="button" class="btn btn-sm btn-amber fx-so-ent" onclick="fxFinFolha('saque')"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg> Sacar agora</button><button type="button" class="btn btn-sm btn-glass fx-so-loja" onclick="fxFinFolha('saque')"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg> Sacar</button></div>
+        <div class="btns mt16"><button type="button" class="btn btn-sm btn-amber fx-so-loja" onclick="fxAbrirAddSaldo(true)"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Adicionar saldo</button><button type="button" class="btn btn-sm btn-amber fx-so-ent" onclick="fxAbrirSaque()"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg> Sacar agora</button><button type="button" class="btn btn-sm btn-glass fx-so-loja" onclick="fxAbrirSaque()"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg> Sacar</button></div>
       </div>
       <div id="pag-divida-section" class="note fx-note-danger fx-col mt16" style="display:none;gap:10px">
         <b>Dívida em aberto: <span id="pag-divida-valor">R$ 0,00</span></b>
@@ -966,7 +949,7 @@
       </div>
       <!-- Carteira do entregador: ganhos da semana (rotas concluídas de usuarios/{uid}/rotas), preenchido por fxPreencherCarteiraEntregador -->
       <div class="card mt16 fx-so-ent fx-ent-semana">
-        <div class="card-h"><div><small class="muted tiny">Esta semana</small><div style="font-size:24px;font-weight:720;letter-spacing:-.03em" id="fx-ent-semana-total">R$ 0,00</div></div><span class="delta" id="fx-ent-semana-delta" style="font-weight:600;font-size:13px"></span></div>
+        <div class="card-h"><div><small class="muted tiny" id="fx-ent-semana-titulo">Esta semana</small><div style="font-size:24px;font-weight:720;letter-spacing:-.03em" id="fx-ent-semana-total">R$ 0,00</div></div><span class="delta" id="fx-ent-semana-delta" style="font-weight:600;font-size:13px"></span></div>
         <div id="fx-ent-semana-barras"></div>
       </div>
       <div class="note mt16 fx-pend-aviso hidden" id="fx-pend-aviso" onclick="fxAbrirPendencias()" style="cursor:pointer"><span><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span><span id="fx-pend-aviso-txt">Você tem pendências.</span></div>
@@ -1002,13 +985,16 @@
     </div>
 
     <div id="fx-fin-folha-pix" class="fx-folha hidden">
-      <div class="scrim" onclick="fxFinFolha(null)"></div>
+      <div class="scrim" onclick="fxFecharChavePix()"></div>
       <div class="sheet">
-        <div class="sheet-h"><h2 class="h-md">Chave Pix</h2><button type="button" class="ab-btn" onclick="fxFinFolha(null)" aria-label="Fechar"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+        <div class="sheet-h"><h2 class="h-md">Chave Pix</h2><button type="button" class="ab-btn" onclick="fxFecharChavePix()" aria-label="Fechar"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
         <p class="lead" style="margin:-6px 0 16px;font-size:14px">É nela que você recebe os saques.</p>
         <label class="fld"><span class="fld-l">Tipo de chave</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M15 8l2 2"/></svg><select id="pag-pix-tipo" style="flex:1;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink)"><option value="">Selecione</option><option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="email">E-mail</option><option value="telefone">Telefone</option><option value="aleatoria">Aleatória</option></select></span></label>
         <label class="fld "><span class="fld-l">Chave Pix</span><span class="inp"><input type="text" id="pag-pix-chave" placeholder="Digite sua chave" ></span></label>
-        <button type="button" class="btn btn-primary mt8" onclick="fxSalvarFin()">Salvar chave Pix</button>
+        <label class="fld "><span class="fld-l">Nome do titular</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><input type="text" id="pag-pix-titular" placeholder="Nome completo, como no banco" maxlength="80"></span></label>
+        <label class="fld "><span class="fld-l">Banco ou instituição</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6"/></svg><input type="text" id="pag-pix-inst" placeholder="Ex: Nubank" maxlength="60"></span></label>
+        <label class="fld "><span class="fld-l">Cidade</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg><input type="text" id="pag-pix-cidade" placeholder="Ex: Fortaleza" maxlength="60"></span></label>
+        <button type="button" class="btn btn-primary mt8" onclick="fxSalvarPix()">Salvar chave Pix</button>
       </div>
     </div>
 
@@ -1292,14 +1278,10 @@
       <div class="map-wrap mt12" style="height:160px;background:var(--surface-2)"><iframe id="envio-detalhe-map" title="Mapa do envio" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="about:blank" style="width:100%;height:100%;border:0;display:block"></iframe></div>
       <div class="sec"><h2>Cliente</h2></div>
       <div class="card flex"><span id="fx-detalhe-cli-av"><span class="tile tile-brand"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span></span><div class="grow" style="min-width:0"><b id="envio-detalhe-cliente" style="display:block">--</b><div class="tiny muted" id="fx-detalhe-cli-end" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">--</div><span id="envio-detalhe-whatsapp" style="display:none">--</span></div><button type="button" class="ab-btn" onclick="fxWhatsDetalhe()" aria-label="WhatsApp do cliente"><svg class="ic " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.6z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.3-1.3-2-1-1 1a4 4 0 0 1-2.5-2.5l1-1-1-2z"/></svg></button><button type="button" class="ab-btn" onclick="fxLigarDetalhe()" aria-label="Ligar para o cliente"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></button></div>
-      <!-- ESTÁTICO — backend pendente: avaliação da entrega pelo lojista (nota não é salva). Só aparece em pedido entregue/concluído (fxAtualizarDetalheEnvio). -->
+      <!-- Avaliação do entregador pela loja: só em pedido entregue (fxAtualizarDetalheEnvio); conteúdo em fxAvalLoja. -->
       <div id="fx-detalhe-avaliar" style="display:none">
         <div class="sec"><h2>Avalie a entrega</h2></div>
-        <div class="card center" style="padding:18px 16px">
-          <small class="muted">Como foi a entrega deste pedido?</small>
-          <div class="stars mt12 fx-estrelas" onclick="fxAvaliarEstrela(event)"><svg class="ic " width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg><svg class="ic " width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg><svg class="ic " width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg><svg class="ic " width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg><svg class="ic " width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></div>
-          <button type="button" class="btn btn-md btn-line mt12" onclick="fxEmBreve('Avaliação da entrega')">Enviar avaliação</button>
-        </div>
+        <div id="fx-detalhe-avaliar-in"></div>
       </div>
       <div class="sec"><h2>Pacote e valores</h2></div>
       <div class="card">
@@ -1372,9 +1354,8 @@
         <div class="mt24">
           <label class="fld "><span class="fld-l">E-mail</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><input type="email" id="admin-email" placeholder="voce@flech.app" autocomplete="username"></span></label>
           <label class="fld "><span class="fld-l">Senha</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><input type="password" id="admin-pass" placeholder="Sua senha" autocomplete="current-password"><span style="color:var(--muted);cursor:pointer" onclick="togglePass('admin-pass')"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span></span></label>
-          <label class="fld-l" for="admin-codigo">Código do autenticador</label>
-          <div class="otp fx-otp-um mt8"><span></span><span></span><span></span><span></span><span></span><span></span><input id="admin-codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" oninput="fxOtpPintar(this)" onfocus="fxOtpPintar(this)" onblur="fxOtpPintar(this)"></div>
-          <p class="tiny muted" style="margin:8px 0 0">Ainda não ativou? Deixe em branco.</p>
+          <div id="admin-codigo-box" hidden><label class="fld-l" for="admin-codigo">Código do autenticador</label>
+          <div class="otp fx-otp-um mt8"><span></span><span></span><span></span><span></span><span></span><span></span><input id="admin-codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" oninput="fxOtpPintar(this)" onfocus="fxOtpPintar(this)" onblur="fxOtpPintar(this)"></div></div>
         </div>
         <p class="tiny fx-seg-aviso" id="admin-login-status" role="alert"></p>
         <button type="submit" id="admin-login-btn" class="btn btn-primary">Entrar no console</button>
@@ -1415,8 +1396,6 @@
       <div class="adm-nav-fim"><button type="button" class="admin-nav-btn" data-tab="settings" onclick="switchAdminTab('settings')"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="admin-nav-copy">Configurações</span></button>
         <div class="admin-nav-submenu" id="admin-nav-submenu-settings">
           <button type="button" class="admin-nav-subitem" data-sub-tab="settings" onclick="switchAdminTab('settings')">Taxas e regras</button>
-          <button type="button" class="admin-nav-subitem" data-sub-tab="reports" onclick="switchAdminTab('reports')">Relatórios</button>
-          <button type="button" class="admin-nav-subitem" data-sub-tab="database" onclick="switchAdminTab('database')">Banco de dados</button>
         </div></div>
     </nav>
     <div class="adm-me"><span class="adm-me-av" id="admin-avatar">M</span><div><b id="admin-topbar-nome">Master</b><small id="admin-user-email">Administrador</small></div><button type="button" onclick="logoutReal()" title="Sair" aria-label="Sair"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></div>
@@ -1641,7 +1620,7 @@
                                 <h1>Rotas ao vivo</h1>
                                 <p id="fx-adm-rotas-resumo">Carregando...</p>
                             </div>
-                            <div class="fx-adm-visao-acoes"><div class="seg" id="fx-lst-rot-modo"><button type="button" class="on" data-m="lista" onclick="fxAdmRotasModo('lista')">Lista</button><button type="button" data-m="mapa" onclick="fxAdmRotasModo('mapa')">Mapa</button></div></div>
+                            <div class="fx-adm-visao-acoes"><button type="button" class="btn btn-sm btn-line" data-fx-ic="download" title="Baixar a lista com os filtros da tela" onclick="fxLstCsv('rot')">Baixar lista</button><div class="seg" id="fx-lst-rot-modo"><button type="button" class="on" data-m="lista" onclick="fxAdmRotasModo('lista')">Lista</button><button type="button" data-m="mapa" onclick="fxAdmRotasModo('mapa')">Mapa</button></div></div>
                         </div>
                         <div class="fxs fx-adm-visao fx-lst">
                             <div class="tabs" id="fx-lst-rot-abas"></div>
@@ -1677,7 +1656,7 @@
                                 <h1>Pedidos</h1>
                                 <p id="fx-adm-ped-resumo">Carregando...</p>
                             </div>
-                            <div class="fx-adm-visao-acoes"></div>
+                            <div class="fx-adm-visao-acoes"><button type="button" class="btn btn-sm btn-line" data-fx-ic="download" title="Baixar a lista com os filtros da tela" onclick="fxLstCsv('ped')">Baixar lista</button></div>
                         </div>
                         <div class="fxs fx-adm-visao fx-lst">
                             <div class="tabs" id="fx-lst-ped-abas"></div>
@@ -1706,7 +1685,7 @@
                                 <h1>Financeiro</h1>
                                 <p id="fx-adm-fin-sub">--</p>
                             </div>
-                            <div class="fx-adm-visao-acoes">
+                            <div class="fx-adm-visao-acoes" id="fx-adm-fin-acoes">
                                 <div class="seg" id="fx-adm-fin-per">
                                     <button type="button" data-p="7" onclick="fxAdmFinPeriodo(7)">7d</button>
                                     <button type="button" class="on" data-p="30" onclick="fxAdmFinPeriodo(30)">30d</button>
@@ -1716,7 +1695,22 @@
                                 <button type="button" class="btn btn-sm btn-line" data-fx-ic="download" onclick="fxAdmFinCsv()">CSV</button>
                             </div>
                         </div>
+                        <div class="fxs fx-adm-visao"><div class="tabs" id="fx-adm-fin-abas"><button type="button" class="on" data-v="resumo" onclick="fxAdmFinVer('resumo')">Resumo</button><button type="button" data-v="saques" onclick="fxAdmFinVer('saques')">Saques <em id="fx-adm-saq-n" hidden>0</em></button><button type="button" data-v="mes" onclick="fxAdmFinVer('mes')">Fechamento do mês</button></div></div>
                         <div class="fxs fx-adm-visao" id="fx-adm-fin"></div>
+                        <div class="fxs fx-adm-visao" id="fx-adm-mes" style="display:none"></div>
+                        <!-- Saques (2026-12-26): lista e comprovante, mesmo motor de Pedidos e Rotas (FX_LST.saq). -->
+                        <div class="fxs fx-adm-visao fx-lst" id="fx-saq-pagina" style="display:none">
+                            <div class="tabs" id="fx-lst-saq-abas"></div>
+                            <div class="fx-lst-filtros">
+                                <label class="search fx-adm-busca" data-fx-ic="search"><input type="search" id="fx-lst-saq-termo" autocomplete="off" placeholder="Nome, protocolo, chave ou ID do Pix" oninput="fxLstFiltro('saq','termo',this.value)"></label>
+                                <select id="fx-lst-saq-per" aria-label="Período" onchange="fxLstFiltro('saq','per',this.value)"><option value="">Todo o período</option><option value="hoje">Hoje</option><option value="ontem">Ontem</option><option value="7">7 dias</option><option value="30">30 dias</option><option value="mes">Este mês</option><option value="datas">Escolher datas</option></select>
+                                <span class="fx-lst-datas" id="fx-lst-saq-datas" hidden><input type="date" id="fx-lst-saq-de" aria-label="De" onchange="fxLstFiltro('saq','de',this.value)"> até <input type="date" id="fx-lst-saq-ate" aria-label="Até" onchange="fxLstFiltro('saq','ate',this.value)"></span>
+                                <button type="button" class="fx-lst-limpar" id="fx-lst-saq-limpar" hidden onclick="fxLstLimpar('saq')">Limpar</button>
+                                <span class="tiny muted" id="fx-saq-resumo"></span>
+                            </div>
+                            <div class="card fx-lst-card"><div id="fx-saq-lista"><div class="fx-lst-vazio">Carregando...</div></div><div class="fx-lst-pag" id="fx-lst-saq-pag"></div></div>
+                        </div>
+                        <div class="fxs fx-adm-visao fx-adm-gaveta-wrap" id="fx-lst-saq-gaveta" style="display:none"></div>
                         <div class="fx-adm-legado" style="display:none">
                         <div class="admin-section-heading">
                             <p class="admin-kicker">Financeiro da plataforma</p>
@@ -1801,60 +1795,6 @@
                             <ul id="adm-ranking-ganhos-lojistas" class="admin-rank-list"></ul>
                         </div>
                     </div>
-                    </div>
-
-                    <div class="admin-tab" data-tab="database">
-                        <div class="admin-section-heading">
-                            <p class="admin-kicker">Ferramenta avançada</p>
-                            <h1>Banco de dados</h1>
-                            <p class="admin-subtle">Edição direta — use com cuidado, altera dados reais na hora.</p>
-                        </div>
-                        <div class="admin-panel">
-                            <div class="admin-panel-head">
-                                <strong>Banco de dados</strong>
-                                <div class="admin-panel-actions">
-                                    <button class="admin-chip" onclick="adminListTables()">Atualizar</button>
-                                </div>
-                            </div>
-                            <div class="admin-db-grid">
-                                <div>
-                                    <h4>Tabelas</h4>
-                                    <div id="adm-db-tables" class="admin-table"></div>
-                                </div>
-                                <div class="admin-db-forms">
-                                    <div class="admin-form">
-                                        <label>Nova tabela</label>
-                                        <input id="adm-new-table" type="text" placeholder="ex: relatorios">
-                                        <button class="btn-main" type="button" onclick="adminCreateTable()">Criar tabela</button>
-                                    </div>
-                                    <div class="admin-form">
-                                        <label>Adicionar campo</label>
-                                        <input id="adm-field-table" type="text" placeholder="tabela (ex: usuarios/UID)">
-                                        <input id="adm-field-key" type="text" placeholder="campo (ex: statusTeste)">
-                                        <input id="adm-field-value" type="text" placeholder="valor (texto)">
-                                        <button class="btn-main" type="button" onclick="adminCreateField()">Salvar campo</button>
-                                    </div>
-                                    <div class="admin-form">
-                                        <label>Excluir campo</label>
-                                        <input id="adm-del-path" type="text" placeholder="caminho completo ex: usuarios/UID/statusTeste">
-                                        <button class="btn-main danger" type="button" onclick="adminDeleteField()">Excluir</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="admin-tab" data-tab="reports">
-                        <div class="admin-section-heading">
-                            <p class="admin-kicker">Inteligência operacional</p>
-                            <h1>Relatórios</h1>
-                            <p class="admin-subtle">Resumo consolidado da operação, pronto pra exportar.</p>
-                        </div>
-                        <div class="admin-panel admin-report-panel">
-                            <h3>Resumo do período</h3>
-                            <p class="admin-subtle" id="admin-report-summary">Atualize o painel (aba Visão geral) pra gerar o resumo.</p>
-                            <button class="btn-main" type="button" style="width:auto;" onclick="exportarRelatorioCsvAdmin()"><i data-lucide="download" size="16"></i> Exportar CSV</button>
-                        </div>
                     </div>
 
                     <div class="admin-tab" data-tab="banners">
@@ -1990,8 +1930,8 @@
         </div>
     </section>
 
-    <script src="fx-ui.js?v=my4q713t"></script>
-    <script src="app.js?v=my4q713t"></script>
+    <script src="fx-ui.js?v=my55d6h6"></script>
+    <script src="app.js?v=my55d6h6"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </body>
 </html>

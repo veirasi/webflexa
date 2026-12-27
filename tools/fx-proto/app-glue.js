@@ -13,6 +13,7 @@ window.fxSelecionarTipo = function (tipo) {
   // EN-3 (teste do dono 22/12): escolher "cliente" depois de "entregador" deixava a CNH na tela.
   const gCnh = document.getElementById('group-cnh');
   if (gCnh) gCnh.classList.toggle('hidden', tipo !== 'entrega');
+  fxSenhaGoogle();
   if (window.fxValidarCadastroAoVivo) window.fxValidarCadastroAoVivo();
   document.querySelectorAll('[data-fx-tipo-card]').forEach((c) => c.classList.toggle('active', c.dataset.fxTipoCard === tipo));
   document.querySelectorAll('[data-fx-so]').forEach((el) => el.classList.toggle('hidden', !el.dataset.fxSo.split(' ').includes(tipo)));
@@ -161,22 +162,14 @@ window.fxFinalizarCadastro = function () {
   const aceite = document.getElementById('cadastro-aceite-termos');
   if (!aceite || !aceite.classList.contains('fx-on')) { alert('Você precisa aceitar os Termos de uso e a Política de privacidade para continuar.'); return; }
   if (window.fxTipoCadastro === 'cliente') {
-    // Cadastro de cliente ainda não cria a conta (fica para o dia do cliente).
-    // A etapa "Digite o código" pelo WhatsApp foi TIRADA do fluxo (pedido do dono, 22/12):
-    // precisa de serviço pago de mensagens. A tela app-verificar-codigo continua no código,
-    // sem ninguém abrir — FUTURO, ver docs/redesign-backend-pendente.md.
-    window.fxEmBreve && window.fxEmBreve('Cadastro de cliente');
+    // Sem código pelo WhatsApp: precisa de serviço pago (tirado a pedido do dono, 22 e 26/12).
+    window.fxCadastrarCliente && window.fxCadastrarCliente();
     return;
   }
   // A tela nova não tem "confirmar senha": a confirmação usa a mesma senha digitada.
   const s = document.getElementById('pass-cad'), c = document.getElementById('pass-conf');
   if (s && c) c.value = s.value;
   window.finalizarCadastroComTermos && window.finalizarCadastroComTermos();
-};
-
-window.fxOtpDigitar = function (el) {
-  el.value = el.value.replace(/\D/g, '').slice(0, 1);
-  if (el.value && el.nextElementSibling) el.nextElementSibling.focus();
 };
 
 /* Busca da tela de Pedidos: filtra na tela o que já está carregado (nome, código, endereço). */
@@ -382,7 +375,7 @@ window.fxAtualizarDetalheEnvio = function () {
   // Entregue: aparece o card "Avalie a entrega" (só visual). Pedido do dono 2026-12-12.
   const avisar = document.getElementById('fx-detalhe-avisar'); if (avisar) avisar.style.display = (fim || tom === 'danger') ? 'none' : '';
   const avaliar = document.getElementById('fx-detalhe-avaliar');
-  if (avaliar) { const antes = avaliar.style.display; avaliar.style.display = fim ? '' : 'none'; if (antes !== avaliar.style.display) avaliar.querySelectorAll('.fx-estrelas svg').forEach((x) => x.classList.remove('on')); }
+  if (avaliar) avaliar.style.display = fim ? '' : 'none';
   const lt = document.getElementById('fx-linha-tempo');
   if (lt) {
     lt.classList.toggle('cancelado', tom === 'danger');
@@ -479,10 +472,12 @@ window.fxSaqueResumo = function () {
 };
 window.fxSacarTudo = function () {
   const inp = document.getElementById('pag-saque-valor');
-  const saldo = fxMoedaNum(document.getElementById('pag-saldo')?.textContent);
-  if (inp) inp.value = saldo.toFixed(2).replace('.', ',');
+  const saldo = window.fxDisponivelSaque ? window.fxDisponivelSaque() : fxMoedaNum(document.getElementById('pag-saldo')?.textContent);
+  if (inp) inp.value = saldo > 0 ? fxMoeda(saldo).slice(3) : '';
   window.fxSaqueResumo();
 };
+// "Sacar agora": abre já com o valor do cartão; dá para diminuir.
+window.fxAbrirSaque = function () { window.fxSacarTudo(); window.fxFinFolha('saque'); };
 window.fxFinFolha = function (nome) {
   document.querySelectorAll('.fx-folha').forEach((f) => f.classList.toggle('hidden', f.id !== 'fx-fin-folha-' + nome));
   if (nome) window.fxAtualizarResumoFin();
@@ -773,6 +768,13 @@ window.fxCopiarCodigo = function (id, btn) {
 /* ===== Login com Google =====
    Conta que já tem perfil: entra e o app abre a tela dela (o onAuthStateChanged do app cuida).
    Primeira vez: vai para o cadastro (tipo, WhatsApp, endereço) já com nome e e-mail, sem senha. */
+// Loja e entregador com Google não criam senha; o cliente cria, porque entra por WhatsApp e senha.
+// Usa a classe "hidden": com display:none a conferência do passo 2 ainda cobrava a senha escondida.
+function fxSenhaGoogle() {
+  const semSenha = !!window.fxGoogleCadastro && window.fxTipoCadastro !== 'cliente';
+  const bloco = document.getElementById('fx-cad-senha-bloco'); if (bloco) bloco.classList.toggle('hidden', semSenha);
+  const aviso = document.getElementById('fx-cad-google-aviso'); if (aviso) aviso.classList.toggle('hidden', !semSenha);
+}
 function fxModoCadastroGoogle(user) {
   const set = (id, v) => { const el = document.getElementById(id); if (el && !el.value) el.value = v || ''; };
   const em = document.getElementById('fx-cad-email');
@@ -785,8 +787,7 @@ function fxModoCadastroGoogle(user) {
     if (em.readOnly) em.value = '';
     em.readOnly = false;
   }
-  const bloco = document.getElementById('fx-cad-senha-bloco'); if (bloco) bloco.style.display = user ? 'none' : '';
-  const aviso = document.getElementById('fx-cad-google-aviso'); if (aviso) aviso.classList.toggle('hidden', !user);
+  fxSenhaGoogle();
   const ae = document.getElementById('fx-cad-google-email'); if (ae) ae.textContent = user ? (user.email || '') : '';
 }
 async function fxPosGoogle(user) {

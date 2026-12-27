@@ -37,8 +37,6 @@ screen({
       <div class="adm-nav-fim">${admNav('settings', 'sliders', 'Configurações')}
         <div class="admin-nav-submenu" id="admin-nav-submenu-settings">
           <button type="button" class="admin-nav-subitem" data-sub-tab="settings" onclick="switchAdminTab('settings')">Taxas e regras</button>
-          <button type="button" class="admin-nav-subitem" data-sub-tab="reports" onclick="switchAdminTab('reports')">Relatórios</button>
-          <button type="button" class="admin-nav-subitem" data-sub-tab="database" onclick="switchAdminTab('database')">Banco de dados</button>
         </div></div>
     </nav>
     <div class="adm-me"><span class="adm-me-av" id="admin-avatar">M</span><div><b id="admin-topbar-nome">Master</b><small id="admin-user-email">Administrador</small></div><button type="button" onclick="logoutReal()" title="Sair" aria-label="Sair">${ic('logout', 16)}</button></div>`,
@@ -77,9 +75,8 @@ screen({
         <div class="mt24">
           ${afld('E-mail', { id: 'admin-email', type: 'email', icon: 'user', ph: 'voce@flech.app', extra: 'autocomplete="username"' })}
           ${afld('Senha', { id: 'admin-pass', type: 'password', icon: 'lock', ph: 'Sua senha', suffix: eye('admin-pass'), extra: 'autocomplete="current-password"' })}
-          <label class="fld-l" for="admin-codigo">Código do autenticador</label>
-          <div class="otp fx-otp-um mt8">${'<span></span>'.repeat(6)}<input id="admin-codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" oninput="fxOtpPintar(this)" onfocus="fxOtpPintar(this)" onblur="fxOtpPintar(this)"></div>
-          <p class="tiny muted" style="margin:8px 0 0">Ainda não ativou? Deixe em branco.</p>
+          <div id="admin-codigo-box" hidden><label class="fld-l" for="admin-codigo">Código do autenticador</label>
+          <div class="otp fx-otp-um mt8">${'<span></span>'.repeat(6)}<input id="admin-codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" oninput="fxOtpPintar(this)" onfocus="fxOtpPintar(this)" onblur="fxOtpPintar(this)"></div></div>
         </div>
         <p class="tiny fx-seg-aviso" id="admin-login-status" role="alert"></p>
         <button type="submit" id="admin-login-btn" class="btn btn-primary">Entrar no console</button>
@@ -170,7 +167,7 @@ screen({
 
 screen({
   id: 'app-cadastro-tipo', group: 'app', title: 'App · cadastro 1 tipo',
-  html: () => P(`${ab("mostrarPassoAuth('boas-vindas')", 'Criar conta')}
+  html: () => P(`${ab('fxCadVoltar()', 'Criar conta')}
     <div class="body no-tab">
       ${steps(1, 3, '1 de 3')}
       <h1 class="h-lg">Como você vai usar a Flech?</h1>
@@ -229,23 +226,6 @@ screen({
       </div>
     </div>
     <div class="foot"><button type="button" class="btn btn-primary" id="fx-cad-criar" onclick="fxFinalizarCadastro()">Criar minha conta</button></div>`),
-});
-
-screen({
-  // FUTURO — fora do fluxo desde 22/12: código pelo WhatsApp precisa de serviço pago. Nada abre esta tela.
-  id: 'app-verificar-codigo', group: 'app', title: 'App · confirmar WhatsApp',
-  html: () => P(`${ab("mostrarPassoAuth('cadastro-endereco')")}
-    <div class="body no-tab" style="display:flex;flex-direction:column">
-      <span class="tile tile-ok" style="width:64px;height:64px;border-radius:22px;margin-top:10px">${ic('whats', 30)}</span>
-      <h1 class="h-lg mt20">Digite o código</h1>
-      <p class="lead">Enviamos um código de 6 dígitos para o WhatsApp <b style="color:var(--ink)" id="fx-otp-telefone">(11) 98765-4321</b>.</p>
-      <div class="otp mt24">${Array.from({ length: 6 }, () => '<input type="text" inputmode="numeric" maxlength="1" oninput="fxOtpDigitar(this)">').join('')}</div>
-      <p class="center muted mt20" style="font-size:14px">Reenviar em <b class="mono" style="color:var(--ink)">0:42</b></p>
-      <div style="margin-top:auto;padding-bottom:10px">
-        <button type="button" class="btn btn-primary" onclick="mostrarPassoAuth('login')">Confirmar</button>
-        <button type="button" class="btn mt8" style="color:var(--brand)" onclick="mostrarPassoAuth('cadastro-dados')">Trocar número</button>
-      </div>
-    </div>`),
 });
 
 screen({
@@ -471,7 +451,7 @@ screen({
       <section id="rota-flow-step-1">
         <div class="map-wrap" style="height:170px">${mapSVG({ h: 170, pts: [{ x: 70, y: 130, t: 'store' }, { x: 140, y: 60, n: 1 }, { x: 220, y: 100, n: 2 }, { x: 300, y: 55, n: 3 }, { x: 330, y: 130, n: 4 }], seed: 6 })}
           <span class="float-pill" style="left:10px;bottom:10px;height:32px;font-size:12.5px">${ic('globe', 15)} <span id="rota-selected-cities">0/3 cidades</span></span></div>
-        <p class="tiny muted" style="margin:12px 2px 0;line-height:1.45">Uma rota tem um tipo só de serviço (tudo Flash ou tudo Start), até 3 cidades e até 30 pedidos.</p>
+        <p class="tiny muted" style="margin:12px 2px 0;line-height:1.45">Uma rota tem um tipo só de serviço (tudo Flash ou tudo Start), <span id="fx-rota-regra-cidades">até 3 cidades</span> e até 30 pedidos.</p>
         <div class="flex between" style="margin:14px 2px 10px"><b id="rota-selected-total">0 pacotes pendentes</b><a class="link" id="fx-rota-sel-todos" onclick="fxSelecionarTodosRota()">Selecionar todos</a></div>
         <div class="list" id="rota-pending-list"></div>
       </section>
@@ -557,14 +537,10 @@ screen({
       <div class="map-wrap mt12" style="height:160px;background:var(--surface-2)"><iframe id="envio-detalhe-map" title="Mapa do envio" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="about:blank" style="width:100%;height:100%;border:0;display:block"></iframe></div>
       <div class="sec"><h2>Cliente</h2></div>
       <div class="card flex"><span id="fx-detalhe-cli-av">${tile('user', 'brand')}</span><div class="grow" style="min-width:0"><b id="envio-detalhe-cliente" style="display:block">--</b><div class="tiny muted" id="fx-detalhe-cli-end" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">--</div><span id="envio-detalhe-whatsapp" style="display:none">--</span></div><button type="button" class="ab-btn" onclick="fxWhatsDetalhe()" aria-label="WhatsApp do cliente">${ic('whats', 19)}</button><button type="button" class="ab-btn" onclick="fxLigarDetalhe()" aria-label="Ligar para o cliente">${ic('phone', 18)}</button></div>
-      <!-- ESTÁTICO — backend pendente: avaliação da entrega pelo lojista (nota não é salva). Só aparece em pedido entregue/concluído (fxAtualizarDetalheEnvio). -->
+      <!-- Avaliação do entregador pela loja: só em pedido entregue (fxAtualizarDetalheEnvio); conteúdo em fxAvalLoja. -->
       <div id="fx-detalhe-avaliar" style="display:none">
         <div class="sec"><h2>Avalie a entrega</h2></div>
-        <div class="card center" style="padding:18px 16px">
-          <small class="muted">Como foi a entrega deste pedido?</small>
-          <div class="stars mt12 fx-estrelas" onclick="fxAvaliarEstrela(event)">${ic('star', 32).repeat(5)}</div>
-          <button type="button" class="btn btn-md btn-line mt12" onclick="fxEmBreve('Avaliação da entrega')">Enviar avaliação</button>
-        </div>
+        <div id="fx-detalhe-avaliar-in"></div>
       </div>
       <div class="sec"><h2>Pacote e valores</h2></div>
       <div class="card">
@@ -667,8 +643,7 @@ screen({
       </div>
       <h1 class="h-md mt12" id="perfil-nome-display">Nome da loja</h1>
       <p class="tiny muted" style="margin:4px 0 0"><a class="link" id="perfil-insta-display" href="#" target="_blank" rel="noopener noreferrer">@instagram</a><span id="fx-perfil-desde"></span></p>
-      <!-- "★ —": ESTÁTICO — backend pendente: avaliação da loja pelos entregadores (ainda não existe nota). -->
-      <div class="flex" style="justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="bd bd-ok" id="fx-perfil-selo">Conta ativa</span><span class="bd bd-amber" title="Avaliações em breve">★ —</span></div>
+      <div class="flex" style="justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="bd bd-ok" id="fx-perfil-selo">Conta ativa</span></div>
       <div style="display:none"><span id="perfil-whatsapp-display">--</span><span id="perfil-email-display">--</span></div>
     </div>
     <div class="list mt16">
@@ -715,14 +690,15 @@ screen({
 screen({
   id: 'app-financeiro', group: 'app', title: 'App · financeiro',
   html: () => `<div class="scr">
-    <div class="ab"><button type="button" class="ab-btn" onclick="fecharModalPagamento()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1><span class="fx-so-loja">Financeiro</span><span class="fx-so-ent">Carteira</span></h1></div><div class="ab-r"><button type="button" class="ab-btn fx-so-ent" onclick="fxEmBreve('Escolher período da carteira')" aria-label="Período">${ic('calendar', 20)}</button><button type="button" class="ab-btn fx-so-ent" onclick="carregarExtratoPagamento()" aria-label="Atualizar">${ic('refresh', 18)}</button><button type="button" class="ab-btn fx-so-loja" onclick="fxBaixarExtrato()" aria-label="Baixar extrato">${ic('download', 19)}</button></div></div>
+    <div class="ab"><button type="button" class="ab-btn" onclick="fecharModalPagamento()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1><span class="fx-so-loja">Financeiro</span><span class="fx-so-ent">Carteira</span></h1></div><div class="ab-r"><button type="button" class="ab-btn fx-so-ent" onclick="fxCartPeriodo()" aria-label="Período">${ic('calendar', 20)}</button><button type="button" class="ab-btn fx-so-ent" onclick="carregarExtratoPagamento()" aria-label="Atualizar">${ic('refresh', 18)}</button><button type="button" class="ab-btn fx-so-loja" onclick="fxBaixarExtrato()" aria-label="Baixar extrato">${ic('download', 19)}</button></div></div>
     <div class="body no-tab">
       <div class="hero">
         <div class="flex between"><small><span class="fx-so-loja">Saldo disponível</span><span class="fx-so-ent">Disponível para saque</span></small><span class="bd bd-glass">${ic('zap', 12)} <span class="fx-so-loja">Pix na hora</span><span class="fx-so-ent">Saque via Pix</span></span></div>
         <div class="big" id="pag-saldo">R$ 0,00</div>
+        <div id="fx-saque-pend" style="color:#cbc4e6;font-size:12.5px;margin-top:4px" hidden></div>
         <div class="mt12 fx-so-loja" style="color:#cbc4e6;font-size:13px">Gasto com entregas neste mês</div>
         <div class="flex between fx-so-loja" style="align-items:flex-end"><b style="font-size:20px" id="fx-fin-gasto">R$ 0,00</b><span id="fx-fin-spark"></span></div>
-        <div class="btns mt16"><button type="button" class="btn btn-sm btn-amber fx-so-loja" onclick="fxAbrirAddSaldo(true)">${ic('plus', 16)} Adicionar saldo</button><button type="button" class="btn btn-sm btn-amber fx-so-ent" onclick="fxFinFolha('saque')">${ic('arrowUp', 16)} Sacar agora</button><button type="button" class="btn btn-sm btn-glass fx-so-loja" onclick="fxFinFolha('saque')">${ic('arrowUp', 16)} Sacar</button></div>
+        <div class="btns mt16"><button type="button" class="btn btn-sm btn-amber fx-so-loja" onclick="fxAbrirAddSaldo(true)">${ic('plus', 16)} Adicionar saldo</button><button type="button" class="btn btn-sm btn-amber fx-so-ent" onclick="fxAbrirSaque()">${ic('arrowUp', 16)} Sacar agora</button><button type="button" class="btn btn-sm btn-glass fx-so-loja" onclick="fxAbrirSaque()">${ic('arrowUp', 16)} Sacar</button></div>
       </div>
       <div id="pag-divida-section" class="note fx-note-danger fx-col mt16" style="display:none;gap:10px">
         <b>Dívida em aberto: <span id="pag-divida-valor">R$ 0,00</span></b>
@@ -732,7 +708,7 @@ screen({
       </div>
       <!-- Carteira do entregador: ganhos da semana (rotas concluídas de usuarios/{uid}/rotas), preenchido por fxPreencherCarteiraEntregador -->
       <div class="card mt16 fx-so-ent fx-ent-semana">
-        <div class="card-h"><div><small class="muted tiny">Esta semana</small><div style="font-size:24px;font-weight:720;letter-spacing:-.03em" id="fx-ent-semana-total">R$ 0,00</div></div><span class="delta" id="fx-ent-semana-delta" style="font-weight:600;font-size:13px"></span></div>
+        <div class="card-h"><div><small class="muted tiny" id="fx-ent-semana-titulo">Esta semana</small><div style="font-size:24px;font-weight:720;letter-spacing:-.03em" id="fx-ent-semana-total">R$ 0,00</div></div><span class="delta" id="fx-ent-semana-delta" style="font-weight:600;font-size:13px"></span></div>
         <div id="fx-ent-semana-barras"></div>
       </div>
       <div class="note mt16 fx-pend-aviso hidden" id="fx-pend-aviso" onclick="fxAbrirPendencias()" style="cursor:pointer"><span>${ic('alert', 18)}</span><span id="fx-pend-aviso-txt">Você tem pendências.</span></div>
@@ -768,13 +744,16 @@ screen({
     </div>
 
     <div id="fx-fin-folha-pix" class="fx-folha hidden">
-      <div class="scrim" onclick="fxFinFolha(null)"></div>
+      <div class="scrim" onclick="fxFecharChavePix()"></div>
       <div class="sheet">
-        <div class="sheet-h"><h2 class="h-md">Chave Pix</h2><button type="button" class="ab-btn" onclick="fxFinFolha(null)" aria-label="Fechar">${ic('x', 18)}</button></div>
+        <div class="sheet-h"><h2 class="h-md">Chave Pix</h2><button type="button" class="ab-btn" onclick="fxFecharChavePix()" aria-label="Fechar">${ic('x', 18)}</button></div>
         <p class="lead" style="margin:-6px 0 16px;font-size:14px">É nela que você recebe os saques.</p>
         <label class="fld"><span class="fld-l">Tipo de chave</span><span class="inp">${ic('key', 18)}<select id="pag-pix-tipo" style="flex:1;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink)"><option value="">Selecione</option><option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="email">E-mail</option><option value="telefone">Telefone</option><option value="aleatoria">Aleatória</option></select></span></label>
         ${afld('Chave Pix', { id: 'pag-pix-chave', ph: 'Digite sua chave' })}
-        <button type="button" class="btn btn-primary mt8" onclick="fxSalvarFin()">Salvar chave Pix</button>
+        ${afld('Nome do titular', { id: 'pag-pix-titular', icon: 'user', ph: 'Nome completo, como no banco', extra: 'maxlength="80"' })}
+        ${afld('Banco ou instituição', { id: 'pag-pix-inst', icon: 'store', ph: 'Ex: Nubank', extra: 'maxlength="60"' })}
+        ${afld('Cidade', { id: 'pag-pix-cidade', icon: 'pin', ph: 'Ex: Fortaleza', extra: 'maxlength="60"' })}
+        <button type="button" class="btn btn-primary mt8" onclick="fxSalvarPix()">Salvar chave Pix</button>
       </div>
     </div>
 
@@ -1006,19 +985,18 @@ screen({
       <h1 class="h-md mt12" id="perfil-entregador-nome-display" style="color:#fff">Entregador</h1>
       <a class="fx-pe-insta" id="perfil-entregador-insta-display" href="#" target="_blank" rel="noopener noreferrer"></a>
       <div class="flex" style="justify-content:center;gap:8px;margin-top:8px;flex-wrap:wrap">
-        <!-- ESTÁTICO — backend pendente: avaliação média do entregador (notas dos clientes). -->
-        <span class="bd bd-glass" id="fx-pe-avaliacao">★ —</span>
+        <span class="bd bd-glass" id="fx-pe-avaliacao" style="display:none"></span>
         <span class="bd bd-glass" id="fx-pe-entregas">0 entregas</span>
-        <!-- ESTÁTICO — backend pendente: nível do entregador (regra de níveis/recompensas). -->
-        <span class="bd bd-glass" id="fx-pe-nivel">Nível —</span>
+        <!-- ESTÁTICO — backend pendente: nível do entregador (regra de níveis/recompensas). Escondido até existir. -->
+        <span class="bd bd-glass" id="fx-pe-conclusao">Conclusão —</span>
+        <span class="bd bd-glass" id="fx-pe-nivel" style="display:none"></span>
       </div>
     </div>
     <div class="card mt16 flex fx-pe-veic">${tile('moto', 'brand')}<div class="grow"><b id="fx-pe-veiculo">Cadastre seu veículo</b><div class="tiny muted" id="fx-pe-veiculo-sub">Marca, modelo, cor e placa</div></div><a class="link" onclick="abrirModalPerfil()">Editar</a></div>
     <div class="list mt12">
       ${rowEnt('shield', 'ok', 'Documentos', 'CNH, endereço e veículo', 'abrirModalDocumentosEntregador()', `<span class="status-chip" id="perfil-documentos-badge" style="display:none"></span>${ic('chevR', 18)}`, 'fx-pe-docs-sub')}
-      ${rowEnt('key', 'amber', 'Chave Pix', 'Para receber seus saques', 'abrirPagamento()')}
-      <!-- ESTÁTICO — backend pendente: área de atuação (região e raio onde o entregador quer rotas). -->
-      ${rowEnt('pin', 'blue', 'Área de atuação', 'Defina sua região e raio', "fxEmBreve('Área de atuação')")}
+      ${rowEnt('key', 'amber', 'Chave Pix', 'Para receber seus saques', 'fxAbrirChavePix()', ic('chevR', 18), 'fx-pe-pix-sub')}
+      ${rowEnt('pin', 'blue', 'Área de atuação', 'Defina sua cidade, bairros e raio', 'fxAreaAbrir()', ic('chevR', 18), 'fx-pe-area-sub')}
       <div class="row">${tile('moon', 'ink')}<div class="row-m"><b>Tema escuro</b><small>Mapa noturno e telas escuras</small></div><span class="tg" data-fx-tema onclick="fxAlternarTema()"><i></i></span></div>
       ${rowEnt('help', 'brand', 'Central de ajuda', 'Perguntas frequentes', 'abrirAjuda()')}
     </div>

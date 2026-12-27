@@ -199,7 +199,7 @@ export function precoParaInput(preco) {
 /** Valor monetário formatado pra exibição, padrão BR (ex.: "R$ 12,50"). */
 export function precoParaMoeda(preco) {
     const numero = parseMoedaParaNumero(preco);
-    return 'R$ ' + numero.toFixed(2).replace('.', ',');
+    return 'R$ ' + numero.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
 /** "12,3 km" (ou "--" se inválido). */

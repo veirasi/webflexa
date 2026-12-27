@@ -26,7 +26,7 @@
         // etc) — master também, via ".read" do nível acima (regras do
         // Firebase concedem leitura se QUALQUER nível no caminho permitir).
         ".read": "$uid === auth.uid",
-        ".write": "$uid === auth.uid",
+        ".write": "$uid === auth.uid && data.child('status').val() !== 'suspenso'",
 
         // Perfil "público" do app: nome/loja/foto/tipo/status/endereço
         // precisam ser legíveis por qualquer usuário autenticado porque o
@@ -72,7 +72,13 @@
           ".write": "$uid === auth.uid",
           ".validate": "newData.val() === data.val() || (!data.exists() && newData.val() !== 'master' && newData.val() !== 'admin')"
         },
-        "status": { ".read": "auth != null" },
+        // Só o administrador suspende e reativa. Conta suspensa não grava no próprio cadastro (ver
+        // .write do $uid), então não consegue se reativar sozinha (2026-12-26).
+        "status": {
+          ".read": "auth != null",
+          ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+          ".validate": "newData.val() === 'ativo' || newData.val() === 'suspenso' || newData.val() === data.val()"
+        },
         "endereco": { ".read": "auth != null" },
 
         // Dinheiro é a parte mais sensível do app. Dono lê/escreve; master/admin
@@ -132,7 +138,9 @@
         // aceitável agora; checar vínculo real com a rota é o próximo passo.
         "pacotes": {
           ".read": "auth != null",
-          ".write": "auth != null"
+          ".write": "auth != null",
+          // Modo manutenção do console: não nasce pedido novo; os que existem seguem normalmente.
+          "$pacoteId": { ".validate": "data.exists() || root.child('recursosConfig').child('manutencao').val() !== true" }
         },
 
         // Entregador aceita/atualiza rota de OUTRO usuário; marketplace lê
@@ -377,6 +385,49 @@
         ".validate": "newData.val() === true"
       }
     },
+    // ===== [COMPROVANTE DE SAQUE] (2026-12-26) =====
+    // Prova de pagamento: só o master lê e só cria. Depois de criado ninguém
+    // altera nem apaga pelo app, nem o próprio master (!data.exists()).
+    "saquesControle": {
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+      "$uid": {
+        "$saqueId": {
+          ".write": "auth != null && !data.exists() && newData.exists() && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+          ".validate": "newData.hasChildren(['protocolo', 'e2e', 'valor', 'pagoEm', 'registradoEm', 'registradoUid', 'anexo']) && newData.child('registradoUid').val() === auth.uid && newData.child('e2e').val().matches(/^E[0-9]{20}[A-Za-z0-9]{11}$/) && newData.child('valor').isNumber()"
+        }
+      }
+    },
+    // Cópia do comprovante para o próprio usuário (sem o anexo do banco). Nasce junto com o registro travado.
+    "saquesRecibos": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)))",
+        "$saqueId": {
+          ".write": "auth != null && !data.exists() && newData.exists() && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+          ".validate": "newData.hasChildren(['protocolo', 'e2e', 'valor', 'pagoEm']) && newData.child('e2e').val() === newData.parent().parent().parent().child('saquesControle').child($uid).child($saqueId).child('e2e').val() && newData.child('valor').val() === newData.parent().parent().parent().child('saquesControle').child($uid).child($saqueId).child('valor').val()"
+        }
+      }
+    },
+    // Dados de quem paga os saques (aparecem no comprovante).
+    "saquesEmpresa": {
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+      ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
+    },
+    // ===== [AVALIAÇÃO DO ENTREGADOR] (2026-12-26) =====
+    // Só o servidor grava (avaliarEntregador). As notas com comentário só o
+    // master lê; o resumo (média e quantidade) qualquer usuário logado lê.
+    "avaliacoes": {
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+      "$uid": { ".indexOn": ["em"] }
+    },
+    "avaliacoesResumo": {
+      ".read": "auth != null"
+    },
+    // Chaves "Recursos" do console. Leitura aberta: o rastreio do cliente abre sem login.
+    "recursosConfig": {
+      ".read": true,
+      ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+      "$chave": { ".validate": "newData.isBoolean() && $chave.matches(/^(codigoEntrega|pagamentoEntrega|variasCidades|avaliacaoObrigatoria|bannersRastreio|manutencao)$/)" }
+    },
     "moedasConfig": {
       ".read": "auth != null",
       ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
@@ -384,6 +435,10 @@
     "recompensas": {
       ".read": "auth != null",
       ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
+    },
+    // Pedidos de troca de moedas: só o servidor grava; só o master lê (tem chave Pix do cliente).
+    "trocas": {
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
     },
 
     // ===== [IDENTIDADE GLOBAL DO CLIENTE FINAL] (2026-09-21) =====

@@ -1367,6 +1367,8 @@ async function liberarRotasAtrasadasServer() {
 
       liberadas.push({ lojistaUid, rotaId, entregadorId: entregadorRevertidoId });
       await db.ref(`usuarios/${entregadorRevertidoId}/rotas/${rotaId}`).remove().catch(() => {});
+      // Entra na taxa de conclusão do entregador (ver fxTaxaConclusao no app).
+      await db.ref(`usuarios/${entregadorRevertidoId}/rotasNaoConcluidas/${rotaId}`).set({ motivo: 'prazo', em: agora }).catch(() => {});
       await db.ref(`rastreioPublico/${rotaId}`).update({ statusRota: 'BUSCANDO' }).catch(() => {});
       await db.ref(`usuarios/${entregadorRevertidoId}/notificacoes`).push({
         tipo: 'rota_liberada_atraso',
@@ -1650,6 +1652,187 @@ async function responderQuizAnuncio(req, res, requester) {
   }
 }
 
+// ===== [MOEDAS FLECH — TROCA POR RECOMPENSA] (2026-12-26) =====
+// O cliente pede, as moedas saem na hora e o pedido entra em trocas/ para o master concluir ou
+// recusar (recusa devolve as moedas). Preço e saldo são conferidos aqui; o app só mostra.
+// O número do pedido vem do app e se repete nas novas tentativas, então nunca debita duas vezes.
+async function trocarMoedas(req, res, requester) {
+  const body = req.body || {};
+  const uid = requester.uid;
+  const ID = /^[\w-]{5,80}$/;
+  const ler = async (caminho) => (await db.ref(caminho).once('value')).val();
+  const falha = (codigo, motivo, error) => res.status(codigo).json({ error, motivo });
+  const estoque = (id, n) => db.ref(`recompensas/${id}/estoque`).transaction((a) => (a === null ? a : Number(a) + n < 0 ? undefined : Number(a) + n));
+  const contar = (id, n) => db.ref(`recompensas/${id}`).transaction((x) => (x === null ? x : { ...x, trocas: Math.max(0, Number(x.trocas || 0) + n) }));
+  const agora = Date.now();
+  const tipo = await ler(`usuarios/${uid}/tipo`);
+
+  if (body.acao === 'resolver') {
+    if (tipo !== 'master') return falha(403, 'so_admin', 'Só administradores');
+    if (requester.mfa !== true && (await ler(`adminMfa/${uid}/ativo`)) === true) return falha(403, 'precisa_codigo', 'Falta o código');
+    if (typeof body.trocaId !== 'string' || !ID.test(body.trocaId) || typeof body.aprovar !== 'boolean') return falha(400, 'invalido', 'Missing/invalid fields');
+    const troca = await ler(`trocas/${body.trocaId}`);
+    if (!troca) return falha(404, 'invalido', 'Troca não encontrada');
+    const novo = body.aprovar ? 'aprovada' : 'recusada';
+    const t = await db.ref(`trocas/${body.trocaId}/status`).transaction((a) => (a === null ? a : a === 'pendente' ? novo : undefined));
+    // Repetir a mesma recusa refaz a devolução que tenha falhado no meio; o extrato impede devolver duas vezes.
+    if (!t.committed && !(novo === 'recusada' && t.snapshot.val() === 'recusada')) return falha(409, 'ja_resolvida', 'Troca já resolvida');
+    let devolveu = false;
+    await db.ref(`moedas/${troca.uid}`).transaction((c) => {
+      devolveu = false;
+      if (c === null) return c;
+      const ext = { ...(c.extrato || {}) };
+      if (ext[body.trocaId]) ext[body.trocaId] = { ...ext[body.trocaId], status: novo };
+      if (novo === 'recusada' && !ext[`${body.trocaId}-volta`]) {
+        devolveu = true;
+        c.saldo = Number(c.saldo || 0) + Number(troca.custo);
+        ext[`${body.trocaId}-volta`] = { tipo: 'estorno', valor: Number(troca.custo), titulo: troca.nome, em: agora };
+      }
+      return { ...c, extrato: ext };
+    });
+    if (devolveu) { await estoque(troca.recompensaId, 1); await contar(troca.recompensaId, -1); }
+    await db.ref(`trocas/${body.trocaId}`).update({ resolvidoEm: agora, resolvidoPor: uid });
+    const notif = db.ref(`usuarios/${troca.uid}/notificacoes`).push();
+    await notif.set({ id: notif.key, tipo: 'moedas', titulo: body.aprovar ? 'Troca concluída' : 'Troca recusada', mensagem: body.aprovar ? `${troca.nome} foi concluída.` : `${troca.nome} não foi aprovada. Suas moedas voltaram.`, lida: false, criadoEm: agora }).catch(() => {});
+    return res.status(200).json({ ok: true });
+  }
+
+  if (tipo !== 'cliente') return falha(403, 'so_cliente', 'Só clientes trocam moedas');
+  if (typeof body.recompensaId !== 'string' || !ID.test(body.recompensaId) || typeof body.pedido !== 'string' || !/^[a-f0-9]{16}$/.test(body.pedido)) {
+    return falha(400, 'invalido', 'Missing/invalid fields');
+  }
+  const trocaId = `${uid}-${body.pedido}`;
+  const mascara = (c) => (c ? `${c.slice(0, 3)}***${c.slice(-2)}` : '');
+  const responder = async (t) => res.status(200).json({ protocolo: t.protocolo, custo: t.custo, chave: mascara(t.chavePix), saldo: Number(await ler(`moedas/${uid}/saldo`) || 0) });
+  const existente = await ler(`trocas/${trocaId}`);
+  if (existente) return responder(existente);
+
+  const item = await ler(`recompensas/${body.recompensaId}`);
+  // Se uma tentativa anterior debitou e caiu antes de gravar o pedido, só falta gravar: não reserva
+  // estoque de novo nem recusa por preço, estoque ou recompensa pausada depois do débito.
+  const jaDebitado = await ler(`moedas/${uid}/extrato/${trocaId}`);
+  const custo = jaDebitado ? Math.abs(Number(jaDebitado.valor)) : Number(item?.custo);
+  if (!jaDebitado && (!item || item.ativo !== true || !Number.isInteger(custo) || custo < 1)) return falha(409, 'indisponivel', 'Recompensa indisponível');
+  if (!jaDebitado && Number(body.custo) !== custo) return falha(409, 'mudou', 'O valor mudou');
+  const chavePix = String(body.chavePix || '').trim();
+  if (item?.tipo === 'Pix' && (chavePix.length < 8 || chavePix.length > 77 || /[<>\s]/.test(chavePix))) return falha(400, 'chave', 'Chave Pix inválida');
+
+  const nome = String(jaDebitado?.titulo || item?.nome || 'Recompensa').slice(0, 40);
+  let debitou = false;
+  if (!jaDebitado) {
+    const reserva = await estoque(body.recompensaId, -1);
+    if (!reserva.committed) return falha(409, 'esgotado', 'Esgotado');
+    let motivo = '';
+    let debito;
+    try {
+      debito = await db.ref(`moedas/${uid}`).transaction((c) => {
+        motivo = '';
+        if (c === null) return c;
+        if (c.extrato?.[trocaId]) motivo = 'ja_feita';
+        else if (Number(c.saldo || 0) < custo) motivo = 'saldo';
+        if (motivo) return undefined;
+        return { ...c, saldo: Number(c.saldo) - custo, extrato: { ...(c.extrato || {}), [trocaId]: { tipo: 'troca', valor: -custo, titulo: nome, status: 'pendente', em: agora } } };
+      });
+    } catch (err) { await estoque(body.recompensaId, 1); throw err; }
+    debitou = debito.committed && debito.snapshot.exists();
+    if (!debitou) await estoque(body.recompensaId, 1);
+    if (!debitou && motivo !== 'ja_feita') return falha(409, 'saldo', 'Saldo insuficiente');
+  }
+
+  const [clienteNome, whatsapp] = await Promise.all([ler(`usuarios/${uid}/nome`), ler(`usuarios/${uid}/whatsapp`)]);
+  const troca = { uid, recompensaId: body.recompensaId, nome, tipo: item?.tipo || 'Brinde', custo, status: 'pendente', protocolo: `RG-${body.pedido.slice(0, 6).toUpperCase()}`, clienteNome: String(clienteNome || 'Cliente').slice(0, 80), whatsapp: String(whatsapp || ''), em: agora };
+  if (item?.tipo === 'Pix') troca.chavePix = chavePix;
+  await db.ref(`trocas/${trocaId}`).transaction((a) => (a === null ? troca : undefined));
+  if (debitou) await contar(body.recompensaId, 1).catch(() => {});
+  return responder(troca);
+}
+
+// ===== [AVALIAÇÃO DO ENTREGADOR] (2026-12-26) =====
+// Uma nota do cliente e uma da loja por pedido entregue. O cliente prova quem é
+// pelo rastreioToken (link sem login); a loja, pelo próprio login. O entregador
+// é descoberto aqui pela rota, nunca vem do navegador.
+const ELOGIOS_ENTREGADOR = ['Rápido', 'Educado', 'Cuidadoso', 'Pontual'];
+async function avaliarEntregador(req, res, requester) {
+  const body = req.body || {};
+  const nota = Number(body.nota);
+  if (!Number.isInteger(nota) || nota < 1 || nota > 5) {
+    return res.status(400).json({ error: 'Escolha de 1 a 5 estrelas' });
+  }
+  const elogios = (Array.isArray(body.elogios) ? body.elogios : []).filter((e, i, l) => ELOGIOS_ENTREGADOR.includes(e) && l.indexOf(e) === i);
+  const comentario = String(body.comentario || '').trim().slice(0, 300);
+
+  const autor = requester ? 'loja' : 'cliente';
+  let lojistaUid = '';
+  let pacoteId = '';
+  let rotaId = '';
+  if (requester) {
+    lojistaUid = requester.uid;
+    pacoteId = String(body.pacoteId || '');
+  } else {
+    const resolvido = await resolverRastreioTokenServer(body.rastreioToken);
+    if (!resolvido) return res.status(404).json({ error: 'Link de rastreio inválido' });
+    ({ lojistaUid, pacoteId, rotaId } = resolvido);
+  }
+  if (!pacoteId || /[.#$/[\]]/.test(pacoteId)) return res.status(400).json({ error: 'Pedido inválido' });
+
+  const { dados: pacote } = await resolverEnvioLojista(lojistaUid, pacoteId);
+  if (!pacote) return res.status(404).json({ error: 'Pedido não encontrado' });
+  if (!rotaId) rotaId = String(pacote.rotaId || '');
+  let rota = rotaId ? (await db.ref(`usuarios/${lojistaUid}/rotas/${rotaId}`).once('value')).val() : null;
+  if (!rota) {
+    const rotas = (await db.ref(`usuarios/${lojistaUid}/rotas`).once('value')).val() || {};
+    rotaId = Object.keys(rotas).find((id) => Object.values(rotas[id]?.pacoteIds || rotas[id]?.pacotes || {}).map(String).includes(pacoteId)) || '';
+    rota = rotas[rotaId] || null;
+  }
+  const entregadorUid = String(rota?.entregadorId || rota?.aceitoPor || '');
+  if (!entregadorUid || entregadorUid === requester?.uid) {
+    return res.status(404).json({ error: 'Não achamos o entregador deste pedido' });
+  }
+
+  const status = String(pacote.statusRaw || pacote.status || '').toUpperCase();
+  let entregue = ['ENTREGUE', 'CONCLUIDO', 'CONCLUIDA', 'FINALIZADO', 'FINALIZADA'].includes(status);
+  if (!entregue) {
+    const publico = (await db.ref(`rastreioPublico/${rotaId}`).once('value')).val() || {};
+    entregue = publico.tipoFluxo === 'coleta_reversa' && publico.pacotes?.[pacoteId]?.retiradaConfirmada === true;
+  }
+  if (!entregue) return res.status(422).json({ error: 'Você pode avaliar depois da entrega' });
+
+  const em = Date.now();
+  const tx = await db.ref(`avaliacoes/${entregadorUid}/${pacoteId}_${autor}`).transaction((atual) => (
+    atual ? undefined : { nota, elogios, comentario, autor, lojistaUid, pacoteId, rotaId, em }
+  ));
+  if (!tx.committed) return res.status(409).json({ error: 'Este pedido já foi avaliado', motivo: 'ja_avaliado' });
+
+  await db.ref(`avaliacoesResumo/${entregadorUid}`).transaction((atual) => {
+    const soma = Number(atual?.soma || 0) + nota;
+    const qtd = Number(atual?.qtd || 0) + 1;
+    return { soma, qtd, media: Math.round((soma / qtd) * 100) / 100 };
+  });
+  const marca = autor === 'loja' ? `usuarios/${lojistaUid}/avaliacoesFeitas/${pacoteId}` : `rastreioPublico/${rotaId}/pacotes/${pacoteId}/avaliacaoNota`;
+  await db.ref(marca).set(nota).catch(() => {});
+  // Nota da loja na rota do entregador (tela de rota concluída e histórico dele).
+  const rotaEntPath = `usuarios/${entregadorUid}/rotas/${rotaId}`;
+  if (autor === 'loja' && (await db.ref(`${rotaEntPath}/id`).once('value')).exists()) {
+    await db.ref(`${rotaEntPath}/avaliacaoLoja`).transaction((a) => ({ soma: Number(a?.soma || 0) + nota, qtd: Number(a?.qtd || 0) + 1 })).catch(() => {});
+  }
+
+  // Só nota boa vira aviso: o entregador sabe onde o cliente mora, então nota
+  // baixa entra na média e no console, sem dizer a ele de qual entrega veio.
+  if (nota >= 4) {
+    const notif = db.ref(`usuarios/${entregadorUid}/notificacoes`).push();
+    await notif.set({
+      id: notif.key,
+      tipo: 'avaliacao',
+      titulo: `Você recebeu ${nota} estrelas`,
+      mensagem: [autor === 'loja' ? 'Avaliação de uma loja.' : 'Avaliação de um cliente.', elogios.join(', '), comentario && `“${comentario}”`].filter(Boolean).join(' '),
+      rotaId: '',
+      lida: false,
+      criadoEm: em
+    }).catch(() => {});
+  }
+  return res.status(200).json({ ok: true, nota });
+}
+
 // Endpoints: POST /create-pix, POST /check-pix
 // O access token do Mercado Pago nunca sai do servidor. O valor cobrado é
 // sempre recalculado aqui a partir dos envios persistidos (nunca confia em
@@ -1665,7 +1848,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
   }
 
   const path = (req.path || '/').replace(/\/+$/, '') || '/';
-  const rotasValidas = ['/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin'];
+  const rotasValidas = ['/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas'];
   if (!rotasValidas.includes(path)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -1714,6 +1897,15 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
     }
   }
 
+  if (path === '/avaliar-entregador' && req.body?.rastreioToken) {
+    try {
+      return await avaliarEntregador(req, res, null);
+    } catch (error) {
+      logger.error('avaliar_entregador_error', error);
+      return res.status(500).json({ error: 'Internal error', message: error.message });
+    }
+  }
+
   let ambiente = null;
   try {
     const requester = await resolveRequester(req);
@@ -1724,8 +1916,14 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
     if (path === '/gerar-login-cliente') {
       return await gerarLoginCliente(req, res, requester);
     }
+    if (path === '/avaliar-entregador') {
+      return await avaliarEntregador(req, res, requester);
+    }
     if (path === '/codigo-admin') {
       return await codigoAdmin(req, res, requester);
+    }
+    if (path === '/trocar-moedas') {
+      return await trocarMoedas(req, res, requester);
     }
     if (path === '/responder-quiz-anuncio') {
       return await responderQuizAnuncio(req, res, requester);
@@ -2644,6 +2842,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       // sendo dele mesmo depois de ter sido aceita por outra pessoa.
       if (entregadorSubstituidoId && entregadorSubstituidoId !== uidEntregador) {
         await db.ref(`usuarios/${entregadorSubstituidoId}/rotas/${rotaId}`).remove().catch(() => {});
+        await db.ref(`usuarios/${entregadorSubstituidoId}/rotasNaoConcluidas/${rotaId}`).set({ motivo: 'prazo', em: agora }).catch(() => {});
         await db.ref(`usuarios/${entregadorSubstituidoId}/notificacoes`).push({
           tipo: 'rota_liberada_atraso',
           titulo: 'Rota liberada por atraso',
@@ -2692,6 +2891,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
 
       await db.ref(`rastreioPublico/${rotaId}`).update({
         entregadorNome,
+        entregadorNota: (await db.ref(`avaliacoesResumo/${uidEntregador}/media`).once('value').catch(() => null))?.val() || null,
         statusRota: 'EM_ROTA',
         atualizadoEm: agora
       }).catch(() => {});

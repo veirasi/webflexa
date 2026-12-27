@@ -46,6 +46,17 @@ service firebase.storage {
         && request.resource.contentType.matches('application/pdf|image/(jpeg|png)');
     }
 
+    // Comprovante bancário dos saques (2026-12-26): prova de pagamento do dono.
+    // Só "create": o arquivo não pode ser trocado nem apagado pelo app. O
+    // link fica em saquesControle, que só o master lê.
+    match /comprovantesSaque/{uid}/{arquivo} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('application/pdf|image/(jpeg|png)');
+    }
+
     // Tudo o mais fica bloqueado por padrão.
     match /{allPaths=**} {
       allow read, write: if false;
