@@ -3355,6 +3355,7 @@ ${xref}
     }
   }
   function abrirModalNovoCliente() {
+    fxCliAchadoLimpar();
     fxGeoPendenteCliente = null;
     setTimeout(() => {
       fxAtualizarBotaoPino();
@@ -3542,6 +3543,7 @@ ${xref}
       garantirGeoClienteSelecionado().catch(() => {
       });
     }
+    fxFidAvisoPedido(cliente);
     abrirModalEnvioDetalhes();
   }
   function selecionarServico(tipo) {
@@ -3786,6 +3788,7 @@ ${xref}
     telInput.addEventListener("input", function(e) {
       const x = e.target.value.replace(/\D/g, "").match(/(\d{0,2})(\d{0,5})(\d{0,4})/);
       e.target.value = !x[2] ? x[1] : "(" + x[1] + ") " + x[2] + (x[3] ? "-" + x[3] : "");
+      fxCliAchadoDigitado(e.target.value);
     });
   }
   var cepInputCliente = document.getElementById("new-cli-cep");
@@ -4581,6 +4584,14 @@ ${xref}
       }
     }, 450);
   };
+  function fxMapaEnquadre(el, a, b) {
+    const px = (p2) => ({ x: (p2.lng + 180) / 360, y: 0.5 - Math.log(Math.tan(Math.PI / 4 + p2.lat * Math.PI / 360)) / (2 * Math.PI) });
+    const p = px(a), q = px(b);
+    const cabe = (tam, dist) => dist ? Math.log2(Math.max(tam, 40) / 256 / dist) : 16;
+    const zoom = Math.max(2, Math.min(16, Math.floor(Math.min(cabe(el.clientWidth - 92, Math.abs(p.x - q.x)), cabe(el.clientHeight - 120, Math.abs(p.y - q.y))))));
+    const y = (p.y + q.y) / 2 + 14 / (256 * 2 ** zoom);
+    return { zoom, center: { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI, lng: (a.lng + b.lng) / 2 } };
+  }
   window.fxMapaRealEm = async function(container, { geo = null, endereco = "", zoom = 15, moto = false, destino = null } = {}) {
     if (!container) return false;
     try {
@@ -4616,7 +4627,8 @@ ${xref}
       };
       const criar = () => {
         if (camada.fxMapa) return;
-        camada.fxMapa = new gm.Map(camada, { center: camada.fxPos, zoom, disableDefaultUI: true, zoomControl: false, gestureHandling: "cooperative", clickableIcons: false, ...camada.fxDest ? { maxZoom: 16 } : {} });
+        const ini = camada.fxDest ? fxMapaEnquadre(camada, camada.fxPos, camada.fxDest) : { center: camada.fxPos, zoom };
+        camada.fxMapa = new gm.Map(camada, { ...ini, disableDefaultUI: true, zoomControl: false, gestureHandling: "cooperative", clickableIcons: false, ...camada.fxDest ? { maxZoom: 16 } : {} });
         if (camada.fxDest) new gm.Marker({ map: camada.fxMapa, position: camada.fxDest, icon: fxAdmIcone(gm, "casa", "", FX_ADM_PINO.cliente) });
         enquadrar();
         camada.fxPino = new gm.Marker({ map: camada.fxMapa, position: camada.fxPos, ...moto ? { icon: fxIconeMotoViva(gm), optimized: false } : {} });
@@ -5888,6 +5900,373 @@ ${xref}
   function fxMcExtras(c) {
     return Object.entries(c?.enderecosExtras || {}).map(([id, e]) => ({ id, ...e || {} }));
   }
+  var fxFid = { dados: null, em: 0, uid: "", erro: false };
+  async function fxFidCarregar(forcar) {
+    const uid = auth.currentUser?.uid || "";
+    if (!forcar && fxFid.dados && fxFid.uid === uid && Date.now() - fxFid.em < 12e4) return fxFid.dados;
+    try {
+      const d = await chamarPaymentsProxy("/fidelidade", { acao: "listar" });
+      Object.assign(fxFid, { dados: d, em: Date.now(), uid, erro: false });
+    } catch (err) {
+      console.warn("Falha ao carregar fidelidade:", err);
+      fxFid.dados = null;
+      fxFid.erro = true;
+    }
+    return fxFid.dados;
+  }
+  function fxFidHtml(barra) {
+    const ic = FX.ic;
+    const d = fxFid.dados;
+    if (!d) return `<div class="scr">${barra}<div class="body no-tab"><div class="card center muted" style="padding:28px 16px">${fxFid.erro ? 'N\xE3o foi poss\xEDvel carregar agora.<button type="button" class="btn btn-md btn-line mt12" onclick="fxFidAbrir()">Tentar de novo</button>' : "Carregando..."}</div></div></div>`;
+    const linhas = !d.ativo ? "" : d.clientes.map((c) => {
+      const passos = `<div class="prog mt8" aria-hidden="true"><i class="on" style="flex:${c.compras || 1e-3}"></i><i style="flex:${d.compras - c.compras}"></i></div>`;
+      return `<div class="card mt8"><div class="flex" style="gap:12px;align-items:center">${FX.av(fxIniciais(c.nome), fxHue(c.nome), 42)}<div class="grow" style="min-width:0"><b>${fxEsc(c.nome)}</b><small class="tiny muted" style="display:block">${c.premios ? `${c.premios} frete${c.premios > 1 ? "s" : ""} gr\xE1tis para usar` : `${c.compras} de ${d.compras} compras`}</small>${c.premios ? "" : passos}</div>${c.premios ? `<button type="button" class="btn btn-md btn-primary" style="width:auto;flex:none;padding:0 18px" onclick="fxFidUsar('${fxEsc(fxAspas(c.whatsapp))}')">Usar</button>` : ""}</div></div>`;
+    }).join("");
+    return `<div class="scr">${barra}<div class="body no-tab">
+      <div class="fx-grupo"><div class="flex between" style="gap:12px"><span><b>Oferecer frete gr\xE1tis</b><small class="tiny muted" style="display:block">Sua loja paga esse frete</small></span><button type="button" class="fx-fid-tg" id="fx-fid-tg" role="switch" aria-checked="${d.ativo}" aria-label="Oferecer frete gr\xE1tis por fidelidade" onclick="fxFidLigar(this)">${FX.toggle(d.ativo)}</button></div>
+        <label class="fld mt16"><span class="fld-l">A cada quantas compras</span><span class="inp"><input id="fx-fid-n" type="number" min="2" max="50" step="1" inputmode="numeric" value="${Number(d.compras)}"></span><span class="fld-h">De 2 a 50. Conta cada entrega conclu\xEDda para o cliente.</span></label>
+        <p class="tiny" id="fx-brd-aviso" role="alert" style="color:var(--danger);margin:0 2px 8px"></p>
+        <button type="button" class="btn btn-primary" onclick="fxFidSalvar(this)">Salvar</button></div>
+      ${d.ativo ? `<div class="sec"><h2>Clientes</h2><span class="tiny muted">${d.clientes.length || ""}</span></div>${linhas || '<div class="card center muted" style="padding:24px 16px">As compras aparecem aqui depois da primeira entrega.</div>'}` : ""}</div></div>`;
+  }
+  async function fxFidAbrir() {
+    fxBrdIr("fidelidade");
+    await fxFidCarregar(true);
+    if (fxBrd.aberto && fxBrd.tela === "fidelidade") fxBrdRender();
+  }
+  function fxFidLigar(btn) {
+    const on = btn.getAttribute("aria-checked") !== "true";
+    btn.setAttribute("aria-checked", String(on));
+    btn.innerHTML = FX.toggle(on);
+  }
+  async function fxFidSalvar(btn) {
+    const compras = Number(document.getElementById("fx-fid-n").value);
+    const ativo = document.getElementById("fx-fid-tg").getAttribute("aria-checked") === "true";
+    if (!Number.isInteger(compras) || compras < 2 || compras > 50) {
+      document.getElementById("fx-brd-aviso").textContent = "Escolha de 2 a 50 compras.";
+      return;
+    }
+    if (fxFid.dados.ativo && compras !== fxFid.dados.compras && fxFid.dados.clientes.length && !await fxConfirmar(`A nova meta vale tamb\xE9m para as compras j\xE1 contadas dos seus clientes.`, { titulo: `Mudar para ${compras} compras?`, botaoOk: "Mudar", icone: "truck" })) return;
+    if (!await fxBrdEnviar("/fidelidade", { acao: "configurar", ativo, compras }, {}, btn)) return;
+    notificarSucesso(ativo ? "Fidelidade ligada." : "Fidelidade desligada.");
+    fxFidAbrir();
+  }
+  async function fxFidUsar(whatsapp) {
+    const c = (fxFid.dados?.clientes || []).find((x) => x.whatsapp === whatsapp);
+    if (!c || !await fxConfirmar(`Confirme que voc\xEA n\xE3o vai cobrar o frete deste pedido de ${c.nome}.`, { titulo: "Usar frete gr\xE1tis?", botaoOk: "Usar", icone: "truck" })) return false;
+    if (!await fxBrdEnviar("/fidelidade", { acao: "usar", whatsapp, trocadas: c.trocadas }, { ja_usado: "Este frete gr\xE1tis j\xE1 foi usado.", sem_premio: "Este cliente ainda n\xE3o completou as compras.", desligada: "A fidelidade est\xE1 desligada." })) return false;
+    notificarSucesso(`Frete gr\xE1tis de ${c.nome} usado.`);
+    fxFid.em = 0;
+    if (fxBrd.aberto && fxBrd.tela === "fidelidade") fxFidAbrir();
+    return true;
+  }
+  async function fxFidAvisoPedido(cliente) {
+    const el = document.getElementById("fx-fid-pedido");
+    if (!el) return;
+    el.innerHTML = "";
+    const fone = normalizarWhatsapp(cliente?.whatsapp || "");
+    if (!fone) return;
+    const d = await fxFidCarregar();
+    const c = d?.ativo && d.clientes.find((x) => x.whatsapp === fone);
+    if (!c?.premios || clienteSelecionadoId !== cliente.id) return;
+    el.innerHTML = `<div class="note ok mt12" style="align-items:center"><span>${FX.ic("truck", 18)}</span><span class="grow">Completou ${d.compras} compras: <b>frete gr\xE1tis</b> neste pedido.</span><button type="button" class="btn btn-sm btn-primary" style="width:auto;flex:none" onclick="fxFidUsar('${fxEsc(fxAspas(fone))}').then((ok)=>{if(ok)this.closest('.note').remove()})">Usar</button></div>`;
+  }
+  Object.assign(window, { fxFidAbrir, fxFidLigar, fxFidSalvar, fxFidUsar });
+  var fxBrd = { aberto: false, tela: "lista", id: "", dados: null, erro: false, ocupado: false };
+  var FX_BRD_TIPOS = ["Brinde", "Cupom", "Ingresso", "Frete"];
+  function fxBrdTipo(t) {
+    const frete = t === "Frete";
+    document.querySelectorAll("#fx-brd-tipo .chip").forEach((c) => {
+      c.classList.toggle("on", c.dataset.v === t);
+      c.setAttribute("aria-pressed", String(c.dataset.v === t));
+    });
+    const nome = document.getElementById("fx-brd-nome");
+    nome.placeholder = frete ? "Frete gr\xE1tis no pr\xF3ximo pedido" : "Caneca personalizada";
+    if (frete && !nome.value) nome.value = "Frete gr\xE1tis no pr\xF3ximo pedido";
+    else if (!frete && nome.value === "Frete gr\xE1tis no pr\xF3ximo pedido") nome.value = "";
+    document.getElementById("fx-brd-detalhe").placeholder = frete ? "Vale para entregas em Fortaleza" : "Retire na loja, de segunda a s\xE1bado";
+    document.getElementById("fx-brd-custo-aviso").textContent = frete ? "Sua loja paga o frete e n\xE3o cobra do cliente. A Flech analisa antes de mostrar aos clientes." : "O custo do brinde \xE9 da loja. A Flech analisa antes de mostrar aos clientes.";
+  }
+  window.fxBrdTipo = fxBrdTipo;
+  function fxBrdLojaAbrir() {
+    let w = document.getElementById("fx-brd-loja");
+    if (!w) {
+      w = document.createElement("div");
+      w.id = "fx-brd-loja";
+      w.className = "fxs fx-mc-wrap";
+      document.body.appendChild(w);
+    }
+    Object.assign(fxBrd, { aberto: true, tela: "lista", id: "" });
+    w.style.display = "block";
+    fxBrdRender();
+    fxBrdCarregar();
+    fxFidCarregar(true).then(fxBrdListaRe);
+  }
+  function fxBrdFechar() {
+    fxBrd.aberto = false;
+    const w = document.getElementById("fx-brd-loja");
+    if (w) w.style.display = "none";
+  }
+  async function fxBrdCarregar() {
+    try {
+      fxBrd.dados = await chamarPaymentsProxy("/recompensas-loja", { acao: "listar" });
+      fxBrd.erro = false;
+    } catch (err) {
+      console.warn("Falha ao carregar recompensas:", err);
+      fxBrd.erro = true;
+    }
+    if (fxBrd.aberto && fxBrd.tela === "lista") fxBrdRender();
+  }
+  function fxBrdIr(tela, id = "") {
+    fxBrd.tela = tela;
+    fxBrd.id = id;
+    fxBrdRender();
+    document.getElementById("fx-brd-loja")?.scrollTo(0, 0);
+  }
+  function fxBrdSelo(x) {
+    if (x.situacao === "analise") return FX.badge("Em an\xE1lise", "amber");
+    if (x.situacao === "recusada") return FX.badge("Recusada", "danger");
+    if (x.bloqueada) return FX.badge("Pausada pela Flech", "danger");
+    if (!x.ativo) return FX.badge("Pausada", "mute");
+    return x.estoque > 0 ? FX.badge("No ar", "ok") : FX.badge("Esgotada", "danger");
+  }
+  function fxBrdTile(tipo, tam = 42) {
+    const [icone, cor] = FX_MOE_TIPOS[tipo] || FX_MOE_TIPOS.Brinde;
+    return `<span class="tile" style="width:${tam}px;height:${tam}px;border-radius:${Math.round(tam * 0.3)}px;background:linear-gradient(150deg,${cor});color:#fff">${FX.ic(icone, Math.round(tam * 0.48))}</span>`;
+  }
+  function fxBrdListaRe() {
+    if (fxBrd.aberto && fxBrd.tela === "lista") fxBrdRender();
+  }
+  window.fxFidCarregar = fxFidCarregar;
+  window.fxBrdListaRe = fxBrdListaRe;
+  function fxBrdRender() {
+    const w = document.getElementById("fx-brd-loja");
+    if (!w) return;
+    const ic = FX.ic;
+    const n = (v) => Number(v || 0).toLocaleString("pt-BR");
+    const plural = (v, um, varios) => `${n(v)} ${Number(v) === 1 ? um : varios}`;
+    const barra = (titulo, sub, voltar, dir = "") => `<div class="ab"><button type="button" class="ab-btn" onclick="${voltar}" aria-label="Voltar">${ic("chevL", 22)}</button><div class="ab-t"><h1>${titulo}</h1>${sub ? `<small>${sub}</small>` : ""}</div><div class="ab-r">${dir}</div></div>`;
+    const d = fxBrd.dados;
+    if (fxBrd.tela === "fidelidade") {
+      w.innerHTML = fxFidHtml(barra("Fidelidade", "Compras que viram frete gr\xE1tis", "fxBrdIr('lista');fxFidCarregar().then(fxBrdListaRe)"));
+      return;
+    }
+    if (fxBrd.tela === "nova") {
+      const campo = (id, rot, extra, dica = "") => `<label class="fld"><span class="fld-l">${rot}</span><span class="inp"><input id="${id}" ${extra}></span>${dica ? `<span class="fld-h">${dica}</span>` : ""}</label>`;
+      w.innerHTML = `<div class="scr">${barra("Nova recompensa", "", "fxBrdIr('lista')")}<div class="body no-tab">
+          <div class="fx-grupo"><div class="fx-grupo-t">O que voc\xEA oferece</div>
+            <span class="fld-l">Tipo</span><div class="flex mt8" id="fx-brd-tipo" style="gap:8px;margin-bottom:14px;flex-wrap:wrap">${FX_BRD_TIPOS.map((t, i) => `<button type="button" class="chip${i ? "" : " on"}" data-v="${t}" aria-pressed="${!i}" onclick="fxBrdTipo('${t}')">${t === "Frete" ? "Frete gr\xE1tis" : t}</button>`).join("")}</div>
+            ${campo("fx-brd-nome", "Nome", 'maxlength="40" placeholder="Caneca personalizada"')}
+            ${campo("fx-brd-detalhe", "Como o cliente recebe", 'maxlength="140" placeholder="Retire na loja, de segunda a s\xE1bado"')}</div>
+          <div class="fx-grupo mt12"><div class="fx-grupo-t">Moedas e quantidade</div>
+            <div class="fld-2">${campo("fx-brd-custo", "Custo em moedas", 'type="number" min="1" step="1" inputmode="numeric" placeholder="500"')}${campo("fx-brd-estoque", "Quantidade", 'type="number" min="1" step="1" inputmode="numeric" placeholder="10"')}</div></div>
+          <div class="note mt12"><span>${ic("info", 18)}</span><span id="fx-brd-custo-aviso">O custo do brinde \xE9 da loja. A Flech analisa antes de mostrar aos clientes.</span></div>
+          <p class="tiny" id="fx-brd-aviso" role="alert" style="color:var(--danger);margin:12px 2px 0;min-height:18px"></p>
+          <button type="button" class="btn btn-primary mt8" onclick="fxBrdCriar(this)">Enviar para an\xE1lise</button></div></div>`;
+      return;
+    }
+    const x = fxBrd.tela === "item" ? (d?.itens || []).find((i) => i.id === fxBrd.id) : null;
+    if (x) {
+      const id = fxEsc(fxAspas(x.id));
+      const kv = (a, v) => `<div class="kv"><span>${a}</span><b>${v}</b></div>`;
+      w.innerHTML = `<div class="scr">${barra("Recompensa", "", "fxBrdIr('lista')")}<div class="body no-tab">
+          <div class="fx-perfil-topo">${fxBrdTile(x.tipo, 60)}<div style="min-width:0;flex:1"><b>${fxEsc(x.nome)}</b><small>${x.tipo === "Frete" ? "Frete gr\xE1tis" : fxEsc(x.tipo)}</small></div>${fxBrdSelo(x)}</div>
+          ${x.situacao === "recusada" && x.motivo ? `<div class="note red mt12"><span>${ic("info", 18)}</span><span>${fxEsc(x.motivo)}</span></div>` : ""}
+          <div class="card mt12">${kv("Custo", `<span class="flex" style="gap:5px">${FX.coin(16)}${n(x.custo)}</span>`)}${kv("Trocas", n(x.trocas))}${x.detalhe ? kv("Como recebe", fxEsc(x.detalhe)) : ""}</div>
+          ${x.situacao === "recusada" ? "" : `<div class="fx-grupo mt12"><div class="fx-grupo-t">Quantidade dispon\xEDvel</div><div class="flex" style="gap:10px;align-items:center"><span class="inp" style="flex:1"><input id="fx-brd-est" type="number" min="0" step="1" inputmode="numeric" aria-label="Quantidade dispon\xEDvel" value="${Number(x.estoque)}"></span><button type="button" class="btn btn-md btn-primary" style="width:auto;flex:none;padding:0 20px" onclick="fxBrdMudar('${id}',{estoque:Number(document.getElementById('fx-brd-est').value)},this)">Salvar</button></div></div>`}
+          ${x.situacao === "aprovada" && !x.bloqueada ? `<button type="button" class="btn btn-line mt16" onclick="fxBrdMudar('${id}',{ativo:${!x.ativo}},this)">${x.ativo ? "Pausar recompensa" : "Colocar no ar"}</button>` : ""}
+          <button type="button" class="btn btn-danger mt12" onclick="fxBrdExcluir('${id}')">${ic("trash", 17)} Excluir</button></div></div>`;
+      return;
+    }
+    fxBrd.tela = "lista";
+    const pend = (d?.pendentes || []).map((t) => {
+      const id = fxEsc(fxAspas(t.id));
+      return `<div class="card mt8"><div class="flex" style="gap:12px;align-items:center">${FX.av(fxIniciais(t.clienteNome), fxHue(t.clienteNome), 42)}<div class="grow" style="min-width:0"><b>${fxEsc(t.nome)}</b><small class="tiny muted" style="display:block">${fxEsc(t.clienteNome)} \xB7 ${fxDataHoraBr(t.em)}</small></div>${t.whatsapp ? `<button type="button" class="ab-btn" onclick="fxMenuContato('${fxEsc(fxAspas(t.whatsapp))}','${fxEsc(fxAspas(t.clienteNome))}')" aria-label="Falar com ${fxEsc(t.clienteNome)}">${ic("phone", 18)}</button>` : ""}</div>
+          <div class="flex mt12" style="gap:8px"><button type="button" class="btn btn-md btn-line" onclick="fxBrdRecusar('${id}')">Recusar</button><button type="button" class="btn btn-md btn-primary" onclick="fxBrdEntregar('${id}')">Entregar</button></div></div>`;
+    }).join("");
+    const itens = (d?.itens || []).map((i) => `<button type="button" class="row fx-mc-row" onclick="fxBrdIr('item','${fxEsc(fxAspas(i.id))}')">${fxBrdTile(i.tipo)}<div class="row-m"><b>${fxEsc(i.nome)}</b><small>${plural(i.custo, "moeda", "moedas")} \xB7 ${plural(i.estoque, "dispon\xEDvel", "dispon\xEDveis")}</small></div>${fxBrdSelo(i)}</button>`).join("");
+    const hist = (d?.resolvidas || []).map((t) => FX.row(FX.tile("gift", t.status === "aprovada" ? "ok" : "danger"), fxEsc(t.nome), `${fxEsc(t.clienteNome)} \xB7 ${fxDataHoraBr(t.resolvidoEm || t.em)}`, FX.badge(t.status === "aprovada" ? "Entregue" : "Recusada", t.status === "aprovada" ? "ok" : "danger"))).join("");
+    const corpo = !d ? `<div class="card center muted" style="padding:28px 16px">${fxBrd.erro ? `N\xE3o foi poss\xEDvel carregar agora.<button type="button" class="btn btn-md btn-line mt12" onclick="fxBrdCarregar()">Tentar de novo</button>` : "Carregando recompensas..."}</div>` : `${pend ? `<div class="sec" style="margin-top:4px"><h2>Para entregar</h2><span class="tiny muted">${d.pendentes.length}</span></div>${pend}` : ""}
+          ${itens ? `<div class="sec"><h2>Suas recompensas</h2></div><div class="list">${itens}</div>` : `<div class="card center" style="padding:28px 18px"><div class="flex" style="justify-content:center">${FX.tile("gift", "amber")}</div><b style="display:block;margin-top:12px">Ofere\xE7a um brinde aos clientes</b><small class="muted">Eles trocam as moedas que ganham no app e retiram com voc\xEA.</small></div>`}
+          <button type="button" class="fx-mc-add mt12" onclick="fxBrdIr('nova')">${ic("plus", 18)} Nova recompensa</button>
+          <div class="sec"><h2>Fidelidade</h2></div><div class="list"><button type="button" class="row fx-mc-row" onclick="fxFidAbrir()">${FX.tile("truck", "brand")}<div class="row-m"><b>Frete gr\xE1tis por compras</b><small>${fxFid.dados?.ativo ? `A cada ${fxFid.dados.compras} compras` : "Voc\xEA escolhe a quantidade"}</small></div>${fxFid.dados ? FX.badge(fxFid.dados.ativo ? "Ligada" : "Desligada", fxFid.dados.ativo ? "ok" : "mute") : ic("chevR", 18)}</button></div>
+          ${hist ? `<div class="sec"><h2>Hist\xF3rico</h2></div><div class="list">${hist}</div>` : ""}`;
+    w.innerHTML = `<div class="scr">${barra("Recompensas", "Brindes para trocar por moedas", "fxBrdFechar()")}<div class="body no-tab">${corpo}</div></div>`;
+  }
+  async function fxBrdEnviar(caminho, dados, erros, btn) {
+    if (fxBrd.ocupado) return false;
+    fxBrd.ocupado = true;
+    if (btn) btn.disabled = true;
+    try {
+      await chamarPaymentsProxy(caminho, dados);
+      return true;
+    } catch (err) {
+      console.warn("Falha em recompensas:", err);
+      const m = erros[err?.motivo] || "N\xE3o foi poss\xEDvel salvar agora. Tente de novo.";
+      const el = document.getElementById("fx-brd-aviso");
+      if (el) el.textContent = m;
+      else alert(m);
+      return false;
+    } finally {
+      fxBrd.ocupado = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+  async function fxBrdCriar(btn) {
+    const v = (id) => String(document.getElementById(id)?.value || "").trim();
+    const aviso = (t) => {
+      document.getElementById("fx-brd-aviso").textContent = t;
+    };
+    const custo = Number(v("fx-brd-custo"));
+    const estoque = Number(v("fx-brd-estoque"));
+    if (v("fx-brd-nome").length < 3) {
+      aviso("Escreva o nome da recompensa.");
+      return;
+    }
+    if (!Number.isInteger(custo) || custo < 1 || custo > 1e6) {
+      aviso("O custo precisa ser um n\xFAmero inteiro de moedas.");
+      return;
+    }
+    if (!Number.isInteger(estoque) || estoque < 1 || estoque > 1e4) {
+      aviso("A quantidade deve ficar entre 1 e 10.000.");
+      return;
+    }
+    aviso("");
+    if (!await fxBrdEnviar("/recompensas-loja", { acao: "criar", nome: v("fx-brd-nome"), detalhe: v("fx-brd-detalhe"), tipo: document.querySelector("#fx-brd-tipo .chip.on").dataset.v, custo, estoque }, { limite: "Voc\xEA j\xE1 tem 20 recompensas. Exclua uma para criar outra." }, btn)) return;
+    notificarSucesso("Enviada para an\xE1lise da Flech.");
+    fxBrdIr("lista");
+    fxBrdCarregar();
+  }
+  async function fxBrdMudar(id, mudanca, btn) {
+    if ("estoque" in mudanca && (!Number.isInteger(mudanca.estoque) || mudanca.estoque < 0 || mudanca.estoque > 1e4)) {
+      alert("A quantidade deve ficar entre 0 e 10.000.");
+      return;
+    }
+    if (!await fxBrdEnviar("/recompensas-loja", { acao: "atualizar", id, ...mudanca }, { nao_liberada: "A Flech ainda n\xE3o liberou esta recompensa.", nao_encontrada: "Esta recompensa n\xE3o existe mais." }, btn)) return;
+    notificarSucesso("Recompensa atualizada.");
+    fxBrdIr("lista");
+    fxBrdCarregar();
+  }
+  async function fxBrdExcluir(id) {
+    if (!await fxConfirmar("Ela sai da lista dos clientes. As trocas j\xE1 pedidas continuam para entregar.", { titulo: "Excluir recompensa?", botaoOk: "Excluir", tom: "danger", icone: "trash" })) return;
+    if (!await fxBrdEnviar("/recompensas-loja", { acao: "excluir", id }, {})) return;
+    fxBrdIr("lista");
+    fxBrdCarregar();
+  }
+  async function fxBrdEntregar(id) {
+    const t = (fxBrd.dados?.pendentes || []).find((x) => x.id === id);
+    if (!t) return;
+    const codigo = await fxPerguntar("C\xF3digo do cliente", { texto: `Pe\xE7a a ${t.clienteNome} o c\xF3digo da troca. Ele come\xE7a com RG e fica no extrato de moedas do app.`, botaoOk: "Confirmar", icone: "gift", max: 12 });
+    if (!codigo) return;
+    if (!await fxBrdEnviar("/trocar-moedas", { acao: "resolver", trocaId: id, aprovar: true, codigo }, { codigo: "C\xF3digo n\xE3o confere. Pe\xE7a ao cliente para mostrar de novo.", ja_resolvida: "Essa troca j\xE1 foi resolvida." })) return;
+    notificarSucesso("Entrega confirmada.");
+    fxBrdCarregar();
+  }
+  async function fxBrdRecusar(id) {
+    const t = (fxBrd.dados?.pendentes || []).find((x) => x.id === id);
+    if (!t || !await fxConfirmar(`As moedas voltam para ${t.clienteNome}.`, { titulo: "Recusar troca?", botaoOk: "Recusar", tom: "danger", icone: "gift" })) return;
+    if (!await fxBrdEnviar("/trocar-moedas", { acao: "resolver", trocaId: id, aprovar: false }, { ja_resolvida: "Essa troca j\xE1 foi resolvida." })) return;
+    notificarSucesso("Troca recusada. Moedas devolvidas.");
+    fxBrdCarregar();
+  }
+  Object.assign(window, { fxBrdLojaAbrir, fxBrdFechar, fxBrdCarregar, fxBrdIr, fxBrdCriar, fxBrdMudar, fxBrdExcluir, fxBrdEntregar, fxBrdRecusar });
+  var fxAds = { aberto: false, id: "", lista: null, erro: false, enviando: false };
+  function fxAdsLojaAbrir() {
+    let w = document.getElementById("fx-ads-loja");
+    if (!w) {
+      w = document.createElement("div");
+      w.id = "fx-ads-loja";
+      w.className = "fxs fx-mc-wrap";
+      document.body.appendChild(w);
+    }
+    Object.assign(fxAds, { aberto: true, id: "" });
+    w.style.display = "block";
+    fxAdsRender();
+    fxAdsCarregar();
+  }
+  function fxAdsFechar() {
+    fxAds.aberto = false;
+    const w = document.getElementById("fx-ads-loja");
+    if (w) {
+      w.style.display = "none";
+      w.innerHTML = "";
+    }
+  }
+  async function fxAdsCarregar() {
+    try {
+      fxAds.lista = (await chamarPaymentsProxy("/anuncios-loja", { acao: "listar" })).anuncios || [];
+      fxAds.erro = false;
+    } catch (err) {
+      console.warn("Falha ao carregar an\xFAncios:", err);
+      fxAds.erro = true;
+    }
+    if (fxAds.aberto && !fxAds.id) fxAdsRender();
+  }
+  function fxAdsIr(id = "") {
+    fxAds.id = id;
+    fxAdsRender();
+    document.getElementById("fx-ads-loja")?.scrollTo(0, 0);
+  }
+  function fxAdsSelo(x) {
+    if (x.fim && Date.now() > x.fim) return FX.badge("Encerrado", "mute");
+    if (x.aguardandoQuiz) return FX.badge("Falta o quiz", "amber");
+    if (!x.ativo) return FX.badge("Pausado", "danger");
+    return x.inicio > Date.now() ? FX.badge("Agendado", "blue") : FX.badge("No ar", "ok");
+  }
+  function fxAdsRender() {
+    const w = document.getElementById("fx-ads-loja");
+    if (!w) return;
+    const ic = FX.ic;
+    const barra = (titulo, sub, voltar) => `<div class="ab"><button type="button" class="ab-btn" onclick="${voltar}" aria-label="Voltar">${ic("chevL", 22)}</button><div class="ab-t"><h1>${titulo}</h1>${sub ? `<small>${sub}</small>` : ""}</div><div class="ab-r"></div></div>`;
+    const num = (icone, n, nome) => `<span class="flex" style="gap:5px" aria-label="${n} ${nome}">${ic(icone, 14)}${fxNumCurto(n)}</span>`;
+    const x = fxAds.id ? (fxAds.lista || []).find((a) => a.id === fxAds.id) : null;
+    if (x) {
+      const kpi = (icone, cor, n, nome) => `<div class="card center" style="padding:14px 8px"><span style="color:var(--${cor})">${ic(icone, 20)}</span><b style="display:block;font-size:20px;margin-top:4px">${fxNumCurto(n)}</b><small class="tiny muted">${nome}</small></div>`;
+      const quiz = x.aguardandoQuiz ? `<div class="sec"><h2>Quiz do an\xFAncio</h2></div>
+            <div class="note"><span>${ic("info", 18)}</span><span>O cliente ganha ${x.moedas} moedas se acertar tudo. Pergunte algo que est\xE1 no an\xFAncio.</span></div>
+            <div class="card mt12 fx-ads-quiz">${fxQuizPergsHtml(false)}</div>
+            <p class="tiny" id="fx-ads-aviso" role="alert" style="color:var(--danger);margin:12px 2px 0;min-height:18px"></p>
+            <button type="button" class="btn btn-primary mt8" onclick="fxAdsEnviarQuiz(this)">Enviar quiz e publicar</button>` : x.perguntas.length ? `<div class="sec"><h2>Quiz do an\xFAncio</h2></div>${x.perguntas.map((p, i) => `<div class="card mt8"><b>${i + 1}. ${fxEsc(p.p)}</b>${p.o.map((o, k) => `<div class="flex mt8" style="gap:8px;font-size:14px;${k === x.gabarito[i] ? "color:var(--ok);font-weight:600" : "color:var(--muted)"}">${ic(k === x.gabarito[i] ? "check" : "x", 15)}<span>${fxEsc(o)}</span></div>`).join("")}</div>`).join("")}` : "";
+      w.innerHTML = `<div class="scr">${barra("An\xFAncio", "", "fxAdsIr()")}<div class="body no-tab">
+          <div class="flex" style="gap:14px;align-items:center"><img src="${fxEsc(x.imagemUrl)}" alt="" class="fx-ads-img g"><div class="grow" style="min-width:0"><b style="font-size:17px;display:block;margin-bottom:8px">${fxEsc(x.titulo || "An\xFAncio")}</b>${fxAdsSelo(x)}</div></div>
+          <div class="fx-ads-kpis mt16">${kpi("heart", "danger", x.curtidas, x.curtidas === 1 ? "curtida" : "curtidas")}${kpi("bookmark", "brand", x.salvos, x.salvos === 1 ? "salvo" : "salvos")}${kpi("help", "amber", x.ganharam, x.ganharam === 1 ? "acertou o quiz" : "acertaram o quiz")}</div>
+          ${quiz}</div></div>`;
+      if (x.aguardandoQuiz) fxQuizMais();
+      return;
+    }
+    fxAds.id = "";
+    const l = fxAds.lista;
+    const linhas = (l || []).map((a) => `<button type="button" class="row fx-mc-row" onclick="fxAdsIr('${fxEsc(fxAspas(a.id))}')"><img src="${fxEsc(a.imagemUrl)}" alt="" class="fx-ads-img"><div class="row-m"><b>${fxEsc(a.titulo || "An\xFAncio")}</b><small class="flex" style="gap:12px">${num("heart", a.curtidas, "curtidas")}${num("bookmark", a.salvos, "salvos")}${num("help", a.ganharam, "acertos no quiz")}</small></div>${fxAdsSelo(a)}</button>`).join("");
+    const falta = (l || []).filter((a) => a.aguardandoQuiz).length;
+    w.innerHTML = `<div class="scr">${barra("Publicidade", "Seus an\xFAncios na Flech", "fxAdsFechar()")}<div class="body no-tab">${!l ? `<div class="card center muted" style="padding:28px 16px">${fxAds.erro ? 'N\xE3o foi poss\xEDvel carregar agora.<button type="button" class="btn btn-md btn-line mt12" onclick="fxAdsCarregar()">Tentar de novo</button>' : "Carregando an\xFAncios..."}</div>` : linhas ? `${falta ? `<div class="note amber" style="margin-bottom:12px"><span>${ic("help", 18)}</span><span>${falta === 1 ? "1 an\xFAncio espera" : `${falta} an\xFAncios esperam`} o seu quiz para entrar no ar.</span></div>` : ""}<div class="list">${linhas}</div>` : `<div class="card center" style="padding:28px 18px"><div class="flex" style="justify-content:center">${FX.tile("megaphone", "brand")}</div><b style="display:block;margin-top:12px">Nenhum an\xFAncio ainda</b><small class="muted">Quando a Flech publicar um an\xFAncio da sua loja, ele aparece aqui.</small></div>`}</div></div>`;
+  }
+  async function fxAdsEnviarQuiz(btn) {
+    if (fxAds.enviando) return;
+    const aviso = (t) => {
+      const el = document.getElementById("fx-ads-aviso");
+      if (el) el.textContent = t;
+    };
+    const q = fxQuizLerPerguntas();
+    aviso(q.erro || "");
+    if (q.erro) return;
+    if (!await fxConfirmar("Confira as respostas certas. Depois de enviado, o quiz n\xE3o muda.", { titulo: "Enviar quiz?", botaoOk: "Enviar", icone: "help" })) return;
+    fxAds.enviando = true;
+    btn.disabled = true;
+    try {
+      await chamarPaymentsProxy("/anuncios-loja", { acao: "quiz", anuncioId: fxAds.id, perguntas: q.perguntas.map((p, i) => ({ ...p, certa: q.gabarito[i] })) });
+      const inicio = Number(fxAds.lista.find((a) => a.id === fxAds.id)?.inicio || 0);
+      notificarSucesso(inicio > Date.now() ? "Quiz enviado. O an\xFAncio entra no ar na data marcada." : "Quiz enviado. Seu an\xFAncio est\xE1 no ar.");
+      fxAdsIr();
+      await fxAdsCarregar();
+    } catch (err) {
+      console.warn("Falha ao enviar quiz:", err);
+      aviso({ ja_enviado: "O quiz deste an\xFAncio j\xE1 foi enviado.", indisponivel: "Este an\xFAncio n\xE3o existe mais.", invalido: "Confira as perguntas e as op\xE7\xF5es." }[err?.motivo] || "N\xE3o foi poss\xEDvel enviar agora. Tente de novo.");
+    } finally {
+      fxAds.enviando = false;
+      btn.disabled = false;
+    }
+  }
+  Object.assign(window, { fxAdsLojaAbrir, fxAdsFechar, fxAdsCarregar, fxAdsIr, fxAdsEnviarQuiz });
   window.fxAbrirMeusClientes = async function() {
     if (!clientes.length) {
       try {
@@ -7432,6 +7811,8 @@ ${xref}
     const categoria = (n) => {
       const t = `${n.tipo || ""} ${n.titulo || ""} ${n.mensagem || ""}`.toLowerCase();
       if (n.tipo === "avaliacao") return ["outro", "star", "amber"];
+      if (n.tipo === "recompensa") return ["outro", "gift", "amber"];
+      if (n.tipo === "anuncio") return ["outro", "megaphone", "brand"];
       if (n.tipo === "financeiro") return ["pag", /^saiu/i.test(n.titulo || "") ? "wallet" : "zap", /^saiu/i.test(n.titulo || "") ? "amber" : "ok"];
       if (/pix|pag|saldo|saque|cobran|reembolso|dívida|divida|carteira/.test(t)) return ["pag", "zap", "ok"];
       if (/avalia/.test(t)) return ["outro", "star", "amber"];
@@ -7510,6 +7891,16 @@ ${xref}
     const notif = notificacoesCache.find((n) => String(n.id) === String(notifId));
     if (!notif) return;
     marcarNotificacaoLida(notifId);
+    if (notif.tipo === "anuncio") {
+      fecharPainelNotificacoes();
+      fxAdsLojaAbrir();
+      return;
+    }
+    if (notif.tipo === "recompensa") {
+      fecharPainelNotificacoes();
+      fxBrdLojaAbrir();
+      return;
+    }
     if (notif.tipo === "financeiro" || notif.tipo === "divida") {
       fecharPainelNotificacoes();
       window.fxAbrirFinanceiro?.("extrato");
@@ -13410,6 +13801,7 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
     const lista = adminChartsState.rankingGanhosLojistas || [];
     el.innerHTML = lista.length ? lista.map((l, i) => `<li><span>${i + 1}. ${escaparHtmlMarketplace(l.nome)}</span><b>${precoParaMoeda(l.ganhos)}</b></li>`).join("") : '<li class="admin-rank-empty">Sem rotas conclu\xEDdas ainda.</li>';
   }
+  var fxMoeAnalise = { n: 0, em: 0 };
   function renderAlertasAdmin() {
     const container = document.getElementById("adm-alertas-lista");
     if (!container || !adminChartsState) return;
@@ -13430,6 +13822,18 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
         acao: r.lojistaUid ? `fxAdmPedVerRota('${fxAspas(r.lojistaUid)}', '${fxAspas(r.id)}')` : "switchAdminTab('routes')"
       });
     });
+    if (fxMoeAnalise.n) alertas.unshift({ cor: "#7c5cff", titulo: `${fxMoeAnalise.n} ${fxMoeAnalise.n === 1 ? "recompensa de loja" : "recompensas de lojas"} para aprovar`, sub: "O cliente s\xF3 v\xEA depois da sua aprova\xE7\xE3o.", acao: "switchAdminTab('moedas')" });
+    if (Date.now() - fxMoeAnalise.em > 6e4) {
+      fxMoeAnalise.em = Date.now();
+      db.ref("recompensas").once("value").then((s) => {
+        const qtd = Object.values(s.val() || {}).filter((x) => x?.situacao === "analise").length;
+        if (qtd !== fxMoeAnalise.n) {
+          fxMoeAnalise.n = qtd;
+          renderAlertasAdmin();
+        }
+      }).catch(() => {
+      });
+    }
     if (!alertas.length) {
       container.innerHTML = '<div class="pagamento-extrato-empty">Nenhum alerta no momento.</div>';
       return;
@@ -16792,6 +17196,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
   async function fxCliCarregarMoedas() {
     const uid = obterClienteAuth().currentUser?.uid || "";
     if (uid !== fxCliMoe.uid) Object.assign(fxCliMoe, { uid, hoje: 0, saldo: null, extrato: [], quiz: {} });
+    await fxCliCarregarReacoes(uid);
     if (!uid) return;
     try {
       const c = (await obterClienteDb().ref(`moedas/${uid}`).once("value")).val() || {};
@@ -16815,6 +17220,74 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     if (clienteAppTabAtual === "moedas") conteudo.innerHTML = fxCliCarteiraHtml();
     else if (clienteAppTabAtual === "publicidades") conteudo.innerHTML = fxCliDescobrirHtml();
   }
+  var fxCliReac = { uid: "", curtidas: {}, salvos: {}, indo: {} };
+  async function fxCliCarregarReacoes(uid) {
+    if (uid !== fxCliReac.uid) Object.assign(fxCliReac, { uid, curtidas: {}, salvos: {} });
+    if (!uid) return;
+    try {
+      const v = (await obterClienteDb().ref(`anunciosReacoes/${uid}`).once("value")).val() || {};
+      if (fxCliReac.uid === uid) Object.assign(fxCliReac, { curtidas: v.curtidas || {}, salvos: v.salvos || {} });
+    } catch (err) {
+    }
+  }
+  function fxNumCurto(v) {
+    return Number(v || 0).toLocaleString("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+  }
+  function fxCliReacBotao(tipo) {
+    const b = fxCliAn.b;
+    const on = Boolean(fxCliReac[tipo][b.id]);
+    const n = Number(b.curtidas || 0);
+    const [icone, rotulo, nome] = tipo === "curtidas" ? ["heart", n ? fxNumCurto(n) : "Curtir", `${on ? "Descurtir" : "Curtir"}${n ? `, ${n} ${n === 1 ? "curtida" : "curtidas"}` : ""}`] : ["bookmark", on ? "Salvo" : "Salvar", on ? "Tirar dos salvos" : "Salvar an\xFAncio"];
+    return `<button type="button" class="fx-an-r fx-an-r-${tipo}${on ? " on" : ""}" aria-pressed="${on}" aria-label="${nome}" onclick="fxCliReagir('${tipo}')"><span>${FX.ic(icone, 21)}</span>${rotulo}</button>`;
+  }
+  function fxCliReacPintar(tipo, b, anima) {
+    if (fxCliAn?.b !== b) return;
+    const el = document.querySelector(`#fx-cli-an .fx-an-r-${tipo}`);
+    if (!el) return;
+    const foco = document.activeElement === el;
+    el.outerHTML = fxCliReacBotao(tipo);
+    const novo = document.querySelector(`#fx-cli-an .fx-an-r-${tipo}`);
+    if (anima) novo.classList.add("fx-an-pop");
+    if (foco) novo.focus();
+  }
+  async function fxCliReagir(tipo) {
+    const b = fxCliAn?.b;
+    const conta = obterClienteAuth().currentUser;
+    if (!b) return;
+    if (!conta) {
+      alert("Entre na sua conta para curtir e salvar an\xFAncios.");
+      return;
+    }
+    const chave = tipo + b.id;
+    if (fxCliReac.indo[chave]) return;
+    fxCliReac.indo[chave] = true;
+    const antes = Number(b[tipo] || 0);
+    const ligado = !fxCliReac[tipo][b.id];
+    const marcar = (v, total) => {
+      if (v) fxCliReac[tipo][b.id] = Date.now();
+      else delete fxCliReac[tipo][b.id];
+      b[tipo] = Math.max(0, total);
+    };
+    marcar(ligado, antes + (ligado ? 1 : -1));
+    fxCliReacPintar(tipo, b, ligado);
+    try {
+      const r = await chamarPaymentsProxy("/reagir-anuncio", { anuncioId: b.id, tipo, ligado }, conta);
+      const total = Number(r.total || 0);
+      if (total !== b[tipo]) {
+        marcar(ligado, total);
+        fxCliReacPintar(tipo, b);
+      }
+      if (tipo === "salvos") notificarSucesso(ligado ? "Salvo. Veja em Salvos, no Descobrir." : "Tirado dos salvos.");
+    } catch (err) {
+      console.warn("Falha ao reagir ao an\xFAncio:", err);
+      marcar(!ligado, antes);
+      fxCliReacPintar(tipo, b);
+      alert(err?.motivo === "so_cliente" ? "S\xF3 contas de cliente podem curtir e salvar." : "N\xE3o foi poss\xEDvel salvar agora. Tente de novo.");
+    } finally {
+      delete fxCliReac.indo[chave];
+    }
+  }
+  window.fxCliReagir = fxCliReagir;
   function fxCliQuizDe(b) {
     const perguntas = Object.values(b?.quiz?.perguntas || {}).filter((p) => p?.p && Object.values(p.o || {}).length > 1);
     return perguntas.length && !b.quiz.esgotado ? { moedas: Number(b.quiz.moedas || 0), perguntas: perguntas.map((p) => ({ p: String(p.p), o: Object.values(p.o).map(String) })) } : null;
@@ -16828,20 +17301,104 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     const b = (fxCliDescobrirCache || []).find((x) => x.id === id);
     if (!b) return;
     fxCliAnuncioFechar();
-    fxCliAn = { b, quiz: fxCliQuizDe(b), resp: [], enviando: false };
-    fxCliAn.ordem = (fxCliAn.quiz?.perguntas || []).map((p) => p.o.map((_, i) => i).sort(() => Math.random() - 0.5));
+    fxCliAnLista = fxCliVisiveis();
+    if (!fxCliAnLista.includes(b)) fxCliAnLista = [b];
     const el = document.createElement("div");
     el.id = "fx-cli-an";
     el.className = "fxs";
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-modal", "true");
     document.body.appendChild(el);
+    fxCliAnGestos(el);
+    document.addEventListener("keydown", fxCliAnTecla);
+    fxCliAnMostrar(b);
+  }
+  var fxCliAnLista = [];
+  function fxCliAnMostrar(b, dir = 0) {
+    fxCliAn = { b, quiz: fxCliQuizDe(b), resp: [], enviando: false };
+    fxCliAn.ordem = (fxCliAn.quiz?.perguntas || []).map((p) => p.o.map((_, i) => i).sort(() => Math.random() - 0.5));
     fxCliAnuncioRender();
+    if (dir) document.querySelector("#fx-cli-an .fx-an-tela")?.classList.add(dir > 0 ? "fx-an-sobe" : "fx-an-desce");
+    const prox = fxCliAnLista[fxCliAnLista.indexOf(b) + 1];
+    if (prox) new Image().src = prox.imagemUrl;
+  }
+  function fxCliAnIr(dir) {
+    if (!fxCliAn || fxCliAn.enviando || document.querySelector("#fx-cli-an .fx-an-sheet, #fx-cli-tela, #fx-cli-folha")) return;
+    const b = fxCliAnLista[fxCliAnLista.indexOf(fxCliAn.b) + dir];
+    if (b) fxCliAnMostrar(b, dir);
+  }
+  function fxCliAnPausar(sim) {
+    document.getElementById("fx-cli-an")?.classList.toggle("fx-an-pausa", sim);
+  }
+  function fxCliAnTecla(e) {
+    if (!fxCliAn || document.querySelector("#fx-cli-tela, #fx-cli-folha")) return;
+    const folha = document.querySelector("#fx-cli-an .fx-an-sheet");
+    if (e.key === "Escape") {
+      if (folha) fxCliQuizFechar();
+      else fxCliAnuncioFechar();
+      return;
+    }
+    if (folha) return;
+    const dir = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (dir) {
+      e.preventDefault();
+      fxCliAnIr(dir);
+    } else if (e.key === " " && !e.target.closest?.("button")) {
+      e.preventDefault();
+      fxCliAnPausar(!document.getElementById("fx-cli-an").classList.contains("fx-an-pausa"));
+    }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (fxCliAn) fxCliAnPausar(document.hidden);
+  });
+  function fxCliAnGestos(el) {
+    let ini = null;
+    let roda = 0;
+    el.addEventListener("pointerdown", (e) => {
+      if (!e.isPrimary || e.button || e.target.closest("button, a, .fx-an-sheet, .fx-an-scrim")) return;
+      ini = { x: e.clientX, y: e.clientY, t: Date.now() };
+      fxCliAnPausar(true);
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!ini || !e.isPrimary) return;
+      const tela = el.querySelector(".fx-an-tela");
+      const dy = e.clientY - ini.y;
+      if (Math.abs(dy) > 8) tela.style.transform = `translateY(${dy * 0.35}px)`;
+    });
+    const soltar = (e, valeu) => {
+      if (!ini || !e.isPrimary) return;
+      const { x, y, t } = ini;
+      ini = null;
+      const tela = el.querySelector(".fx-an-tela");
+      tela.style.transform = "";
+      fxCliAnPausar(false);
+      if (!valeu) return;
+      const dx = e.clientX - x;
+      const dy = e.clientY - y;
+      if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx)) {
+        fxCliAnIr(dy < 0 ? 1 : -1);
+        return;
+      }
+      const r = tela.getBoundingClientRect();
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && Date.now() - t < 300 && x >= r.left && x <= r.right) fxCliAnIr(x < r.left + r.width * 0.3 ? -1 : 1);
+    };
+    el.addEventListener("dragstart", (e) => e.preventDefault());
+    el.addEventListener("pointerup", (e) => soltar(e, true));
+    el.addEventListener("pointercancel", (e) => soltar(e, false));
+    el.addEventListener("wheel", (e) => {
+      if (e.target.closest(".fx-an-sheet") || Math.abs(e.deltaY) < 15 || Date.now() - roda < 700) return;
+      roda = Date.now();
+      fxCliAnIr(e.deltaY > 0 ? 1 : -1);
+    }, { passive: true });
+    el.addEventListener("animationend", (e) => {
+      if (e.animationName === "fx-an-tempo") fxCliAnIr(1);
+    });
   }
   function fxCliAnuncioFechar() {
     const el = document.getElementById("fx-cli-an");
     if (!el) return;
     el.remove();
+    document.removeEventListener("keydown", fxCliAnTecla);
     fxCliAn = null;
     const conteudo = document.getElementById("rastreio-pub-conteudo");
     if (conteudo && !tokenRastreioAtual && clienteAppTabAtual === "publicidades") conteudo.innerHTML = fxCliDescobrirHtml();
@@ -16855,21 +17412,31 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     const sit = fxCliQuizSituacao(b.id);
     const link = /^https?:\/\//i.test(String(b.linkUrl || "").trim());
     const faixa = !quiz && !sit ? "" : `<div class="earn">${FX.coin(34)}<div class="grow"><b style="font-size:14px">${sit === "ganhou" ? "Voc\xEA j\xE1 ganhou as moedas deste an\xFAncio" : sit === "acabou" ? "Suas tentativas acabaram neste an\xFAncio" : `Acerte o quiz e ganhe ${quiz.moedas} moedas`}</b><div class="tiny" style="opacity:.75">${sit ? "Veja outros an\xFAncios no Descobrir" : `${quiz.perguntas.length} ${quiz.perguntas.length === 1 ? "pergunta" : "perguntas"} sobre este an\xFAncio`}</div></div><span class="bd bd-glass">Saldo <span class="fx-cli-saldo">${fxCliSaldoTxt()}</span></span></div>`;
-    el.innerHTML = `<div class="fx-an-tela"><img class="fx-an-img" src="${fxEsc(b.imagemUrl)}" alt="${fxEsc(b.titulo || "Publicidade")}"><div class="fx-an-som"></div><div class="reel-prog fx-an-prog"><i class="on"></i></div>
+    const pos = fxCliAnLista.indexOf(b);
+    const total = fxCliAnLista.length;
+    const grupo = Math.floor(pos / 20) * 20;
+    const barra = fxCliAnLista.slice(grupo, grupo + 20).map((_, i) => `<i class="${grupo + i < pos ? "on" : grupo + i === pos ? "fx-an-agora" : ""}"></i>`).join("");
+    el.setAttribute("aria-label", `An\xFAncio ${pos + 1} de ${total}`);
+    el.innerHTML = `<div class="fx-an-tela${quiz && !sit ? " fx-an-longo" : ""} fx-an-carrega"><img class="fx-an-img" draggable="false" onload="this.parentElement.classList.remove('fx-an-carrega')" onerror="this.parentElement.classList.remove('fx-an-carrega')" src="${fxEsc(b.imagemUrl)}" alt="${fxEsc(b.titulo || "Publicidade")}"><div class="fx-an-som"></div><div class="reel-prog fx-an-prog">${barra}</div>
       <div class="fx-an-topo">${b.lojaFoto ? `<img src="${fxEsc(b.lojaFoto)}" alt="" class="fx-an-av">` : FX.av(fxIniciais(loja), fxHue(loja), 36)}<div class="grow"><b>${fxEsc(loja)}</b><small>Patrocinado</small></div><button type="button" class="fx-an-x" onclick="fxCliAnuncioFechar()" aria-label="Fechar">${ic("x", 20)}</button></div>
-      <div class="fx-an-lado"><button type="button" onclick="fxEmBreve('Curtir an\xFAncio')"><span>${ic("heart", 21)}</span>Curtir</button><button type="button" onclick="fxEmBreve('Salvar an\xFAncio')"><span>${ic("bookmark", 21)}</span>Salvar</button><button type="button" onclick="fxCliAnuncioEnviar()"><span>${ic("share", 21)}</span>Enviar</button></div>
+      <div class="fx-an-lado">${fxCliReacBotao("curtidas")}${fxCliReacBotao("salvos")}<button type="button" class="fx-an-r" onclick="fxCliAnuncioEnviar(this)"><span>${ic("share", 21)}</span>Enviar</button></div>
       <div class="fx-an-pe">${b.titulo ? `<h2>${fxEsc(b.titulo)}</h2>` : ""}${faixa}
         ${quiz && !sit ? `<button type="button" class="btn btn-primary" onclick="fxCliQuizAbrir()">Responder e ganhar ${quiz.moedas}</button>` : ""}
         ${link ? `<button type="button" class="btn btn-white" onclick="fxCliDestinoAbrir()">Ver na loja ${ic("arrowR", 18)}</button>` : ""}</div>
-      <div id="fx-an-folha"></div></div>`;
+      <div id="fx-an-folha"></div></div>${total > 1 ? `<div class="fx-an-setas"><button type="button" onclick="fxCliAnIr(-1)" aria-label="An\xFAncio anterior" ${pos ? "" : "disabled"}>${ic("chevR", 24)}</button><button type="button" onclick="fxCliAnIr(1)" aria-label="Pr\xF3ximo an\xFAncio" ${pos < total - 1 ? "" : "disabled"}>${ic("chevR", 24)}</button></div>` : ""}`;
   }
   function fxCliAnuncioLoja() {
     const u = String(fxCliAn?.b.linkUrl || "").trim();
     if (/^https?:\/\//i.test(u)) window.open(u, "_blank", "noopener");
   }
-  async function fxCliAnuncioEnviar() {
+  async function fxCliAnuncioEnviar(btn) {
     const b = fxCliAn?.b;
     if (!b) return;
+    if (btn?.classList.contains("fx-an-r")) {
+      btn.classList.remove("fx-an-pop");
+      void btn.offsetWidth;
+      btn.classList.add("fx-an-pop");
+    }
     const dados = { title: b.titulo || "Oferta na Flech", url: /^https?:\/\//i.test(b.linkUrl || "") ? b.linkUrl : location.origin };
     try {
       if (navigator.share) await navigator.share(dados);
@@ -16953,7 +17520,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       }
     }
   }
-  Object.assign(window, { fxCliAnuncioAbrir, fxCliAnuncioFechar, fxCliAnuncioLoja, fxCliAnuncioEnviar, fxCliQuizAbrir, fxCliQuizFechar, fxCliQuizMarcar, fxCliQuizEnviar });
+  Object.assign(window, { fxCliAnIr, fxCliAnuncioAbrir, fxCliAnuncioFechar, fxCliAnuncioLoja, fxCliAnuncioEnviar, fxCliQuizAbrir, fxCliQuizFechar, fxCliQuizMarcar, fxCliQuizEnviar });
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
     window.__fxTesteDescobrir = (lista) => {
       fxCliDescobrirCache = lista;
@@ -16973,16 +17540,19 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
   }
   var fxCliDescobrirCache = null;
   var fxCliDescobrirCarregando = false;
+  function fxCliVisiveis() {
+    return (fxCliDescobrirCache || []).filter((b) => fxCliCat === "Para voc\xEA" || fxCliCat === "Salvos" && fxCliReac.salvos[b.id] || (fxCliCat === "V\xEDdeos" ? b.midia === "video" : b.categoria === fxCliCat));
+  }
   function fxCliDescobrirHtml() {
     const ic = FX.ic;
     const cab = `<div class="flex between" style="margin:2px 0 14px"><div><h1 class="h-lg">Descobrir</h1><p class="tiny muted" style="margin:2px 0 0">Veja ofertas e ganhe moedas</p></div><button type="button" class="coin-pill" onclick="abrirAbaCliente('moedas')">${FX.coin(22)}<span class="fx-cli-saldo">${fxCliSaldoTxt()}</span></button></div>
-        <div class="chips" role="group" aria-label="Filtrar ofertas">${["Para voc\xEA", "V\xEDdeos", ...FX_PUB_CATEGORIAS].map((c) => `<button type="button" class="chip${c === fxCliCat ? " on" : ""}" aria-pressed="${c === fxCliCat}" onclick="fxCliCategoria('${c}')">${c === "V\xEDdeos" ? ic("play", 13) + " " : ""}${c}</button>`).join("")}</div>
+        <div class="chips" role="group" aria-label="Filtrar ofertas">${["Para voc\xEA", "Salvos", "V\xEDdeos", ...FX_PUB_CATEGORIAS].map((c) => `<button type="button" class="chip${c === fxCliCat ? " on" : ""}" aria-pressed="${c === fxCliCat}" onclick="fxCliCategoria('${c}')">${c === "V\xEDdeos" ? ic("play", 13) + " " : c === "Salvos" ? ic("bookmark", 13) + " " : ""}${c}</button>`).join("")}</div>
         <div class="card-flat flex mt12" role="button" tabindex="0" style="background:var(--amber-soft);padding:12px 14px;gap:12px;align-items:center;cursor:pointer" onclick="abrirAbaCliente('moedas')">${FX.coin(30)}<div class="grow"><b style="font-size:14px">Miss\xE3o do dia: acerte 1 quiz</b><div class="prog mt8" style="max-width:150px"><i class="${fxCliMoe.hoje > 0 ? "on" : ""}" style="${fxCliMoe.hoje > 0 ? "background:var(--amber)" : ""}"></i></div></div>${fxCliMoe.hoje > 0 ? `<b style="color:#8a5300;font-size:14px">+${fxCliMoe.hoje}</b>` : ""}</div>`;
-    const visiveis = (fxCliDescobrirCache || []).filter((b) => fxCliCat === "Para voc\xEA" || (fxCliCat === "V\xEDdeos" ? b.midia === "video" : b.categoria === fxCliCat));
+    const visiveis = fxCliVisiveis();
     let corpo;
     if (fxCliDescobrirCache === null) corpo = '<div class="card center muted mt16">Carregando ofertas...</div>';
     else if (!fxCliDescobrirCache.length) corpo = `<div class="card center mt16" style="padding:28px 18px">${FX.tile("megaphone", "brand")}<b style="display:block;margin-top:12px">Nenhuma oferta por aqui ainda</b><small class="muted">Quando as lojas anunciarem, elas aparecem nesta tela.</small></div>`;
-    else if (!visiveis.length) corpo = `<div class="card center mt16" style="padding:24px 18px"><b style="display:block">Nenhuma oferta em ${fxCliCat} agora</b><button type="button" class="btn btn-md btn-ghost mt12" onclick="fxCliCategoria('Para voc\xEA')">Ver todas</button></div>`;
+    else if (!visiveis.length) corpo = `<div class="card center mt16" style="padding:24px 18px"><b style="display:block">${fxCliCat === "Salvos" ? "Voc\xEA ainda n\xE3o salvou an\xFAncios" : `Nenhuma oferta em ${fxCliCat} agora`}</b><button type="button" class="btn btn-md btn-ghost mt12" onclick="fxCliCategoria('Para voc\xEA')">Ver todas</button></div>`;
     else corpo = `<div class="masonry mt16">${visiveis.map((b) => {
       const quiz = fxCliQuizDe(b);
       const sitQuiz = b.quiz ? fxCliQuizSituacao(b.id) : "";
@@ -16994,12 +17564,13 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
             <div class="pin-media" style="aspect-ratio:${formato};background:var(--surface-2)"><img src="${fxEsc(b.imagemUrl)}" alt="${fxEsc(titulo || "Publicidade")}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
                 ${sitQuiz === "ganhou" ? `<span class="pin-coin">${FX.coin(18)}\u2713 ganho</span>` : quiz && !sitQuiz ? `<span class="pin-coin">${FX.coin(18)}+${quiz.moedas}</span>` : ""}
                 <span class="pin-type">${ic("image", 12)}</span>
-                ${titulo ? `<div class="cr-ttl"><b>${fxEsc(titulo)}</b></div>` : ""}</div>
+                ${titulo ? `<div class="cr-ttl"><b>${fxEsc(titulo)}</b></div>` : ""}${Number(b.curtidas) > 0 ? `<span class="fx-pin-curt${fxCliReac.curtidas[b.id] ? " on" : ""}" aria-label="${Number(b.curtidas)} curtidas">${ic("heart", 13)}${fxNumCurto(b.curtidas)}</span>` : ""}</div>
             <div class="pin-meta">${b.lojaFoto ? `<img src="${fxEsc(b.lojaFoto)}" alt="" style="width:22px;height:22px;border-radius:7px;object-fit:cover;flex:none">` + fxEsc(loja || "Loja") : loja ? FX.av(fxIniciais(loja), fxHue(loja), 22) + fxEsc(loja) : FX.ic("store", 16) + "Oferta"}<small>Patrocinado</small></div></div>`;
     }).join("")}</div>`;
     return `<div class="fxs fx-cli-pedidos" style="padding:4px 2px 24px">${cab}${corpo}</div>`;
   }
   function fxCliCarteiraHtml() {
+    fxCliFidCarregar();
     const ic = FX.ic;
     const coin = FX.coin;
     const missao = (icone, cor, titulo, sub, premio) => `<div class="mission">${FX.tile(icone, cor)}<div class="grow"><b style="font-size:14.5px">${titulo}</b><div class="tiny muted">${sub}</div></div><span class="tiny muted">${premio}</span></div>`;
@@ -17021,16 +17592,38 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
             ${missao("play", "brand", "Assista 3 v\xEDdeos", '<div class="prog mt8"><i></i><i></i><i></i></div>', "Em breve")}
             ${missao("box", "blue", "Receba um pedido Flech", "Ganha ao confirmar o c\xF3digo", "Em breve")}
         </div>
+        <div id="fx-cli-fid">${fxCliFidHtml()}</div>
         <div class="sec"><h2>Extrato</h2>${fxCliMoe.extrato.length > 4 ? `<a role="button" tabindex="0" onclick="fxCliExtratoTudo()">Ver tudo</a>` : ""}</div>
         ${fxCliMoe.extrato.length ? `<div class="list">${fxCliMoe.extrato.slice(0, 4).map(fxCliExtratoLinha).join("")}</div>` : `<div class="card center" style="padding:24px 18px"><b style="display:block">Nenhuma moeda ainda</b><small class="muted">O que voc\xEA ganhar e trocar aparece aqui.</small></div>`}
         <p class="tiny muted mt12 flex" style="justify-content:center;align-items:center;gap:6px">${ic("clock", 13)} Suas moedas n\xE3o t\xEAm data para vencer</p>
     </div>`;
   }
+  var fxCliFid = { uid: "", em: 0, lojas: [] };
+  async function fxCliFidCarregar() {
+    const conta = obterClienteAuth().currentUser;
+    if (!conta || fxCliFid.uid === conta.uid && Date.now() - fxCliFid.em < 6e4) return;
+    if (fxCliFid.uid !== conta.uid) fxCliFid.lojas = [];
+    Object.assign(fxCliFid, { uid: conta.uid, em: Date.now() });
+    try {
+      fxCliFid.lojas = (await chamarPaymentsProxy("/fidelidade", { acao: "meu" }, conta)).lojas || [];
+    } catch (err) {
+      return;
+    }
+    const el = document.getElementById("fx-cli-fid");
+    if (el && fxCliFid.uid === conta.uid) el.innerHTML = fxCliFidHtml();
+  }
+  function fxCliFidHtml() {
+    if (!fxCliFid.lojas.length || fxCliFid.uid !== (obterClienteAuth().currentUser?.uid || "")) return "";
+    return `<div class="sec"><h2>Frete gr\xE1tis por compras</h2></div><div class="card" style="padding:4px 16px">${fxCliFid.lojas.map((l) => {
+      const falta = l.meta - l.compras;
+      return `<div class="mission">${FX.tile("truck", l.premios ? "ok" : "brand")}<div class="grow"><b style="font-size:14.5px">${fxEsc(l.loja)}</b>${l.premios ? '<small class="tiny" style="display:block;color:var(--ok)">Avise a loja na pr\xF3xima compra</small>' : `<div class="prog mt8" aria-hidden="true"><i class="on" style="flex:${l.compras || 1e-3}"></i><i style="flex:${falta}"></i></div><small class="tiny muted">${falta === 1 ? "Falta 1 compra" : `Faltam ${falta} compras`}</small>`}</div>${l.premios ? FX.badge("Frete gr\xE1tis", "ok") : `<b class="num" style="font-size:14px">${l.compras}/${l.meta}</b>`}</div>`;
+    }).join("")}</div>`;
+  }
   function fxCliExtratoLinha(m) {
     const quando = new Date(Number(m.em || 0)).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     const v = Number(m.valor || 0);
     const num = `<span class="row-r num" style="${v > 0 ? "color:var(--ok)" : ""}">${v > 0 ? "+" : "\u2212"} ${Math.abs(v).toLocaleString("pt-BR")}</span>`;
-    if (m.tipo === "troca") return FX.row(FX.tile("gift", "danger"), fxEsc(`Troca \xB7 ${m.titulo || "Recompensa"}`), `${quando} \xB7 ${{ aprovada: "conclu\xEDda", recusada: "recusada, moedas devolvidas" }[m.status] || "em an\xE1lise"}`, num);
+    if (m.tipo === "troca") return FX.row(FX.tile("gift", "danger"), fxEsc(`Troca \xB7 ${m.titulo || "Recompensa"}`), `${quando} \xB7 ${{ aprovada: "conclu\xEDda", recusada: "recusada, moedas devolvidas" }[m.status] || (m.loja ? `c\xF3digo <b class="mono">${fxEsc(m.protocolo || "")}</b>` : "em an\xE1lise")}`, num);
     if (m.tipo === "estorno") return FX.row(FX.tile("gift", "ok"), fxEsc(`Devolu\xE7\xE3o \xB7 ${m.titulo || "Recompensa"}`), quando, num);
     return FX.row(FX.tile("help", "amber"), fxEsc(`Quiz \xB7 ${m.titulo || "An\xFAncio"}`), quando, num);
   }
@@ -17042,7 +17635,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     fxCliFolha("Como funcionam as moedas", `<div class="list">
       ${li("help", "amber", "Ganhe", "Acerte o quiz dos an\xFAncios com moeda no Descobrir. Voc\xEA tem 2 tentativas em cada um.")}
       ${li("clock", "blue", "Limite do dia", `At\xE9 ${Number(fxCliMoe.limiteDiario || 100).toLocaleString("pt-BR")} moedas por dia.`)}
-      ${li("gift", "brand", "Troque", "Escolha uma recompensa. A Flech confere o pedido antes de entregar. Se for recusado, as moedas voltam.")}</div>`);
+      ${li("gift", "brand", "Troque", "Escolha uma recompensa. A Flech ou a loja que oferece faz a entrega. Se for recusada, as moedas voltam.")}</div>`);
   }
   function fxCliTela(html) {
     fxCliTelaFechar();
@@ -17085,7 +17678,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     }
   }
   var fxCliRec = { itens: null, erro: false, tipo: "Tudo", atual: null, pedido: "", enviando: false };
-  var FX_CLI_REC_CHIPS = [["Tudo", "Tudo"], ["Pix", "Pix"], ["Frete", "Frete gr\xE1tis"], ["Ingresso", "Ingressos"], ["Brinde", "Brindes"]];
+  var FX_CLI_REC_CHIPS = [["Tudo", "Tudo"], ["Pix", "Pix"], ["Frete", "Frete gr\xE1tis"], ["Ingresso", "Ingressos"], ["Brinde", "Brindes"], ["Cupom", "Cupons"]];
   async function fxCliRecAbrir() {
     fxCliRecRender();
     try {
@@ -17109,7 +17702,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       const falta = Number(x.custo) - saldo, pode = falta <= 0 && !acabou(x), [icone, cor] = visual(x);
       return `<div class="rw${pode ? "" : " lock"}" role="button" tabindex="0" aria-disabled="${!pode}" ${pode ? `onclick="fxCliRecPedir('${fxEsc(fxAspas(x.id))}')"` : ""} style="${pode ? "" : "cursor:default"}">
           <div class="rw-img" style="background:linear-gradient(150deg,${cor})"><span class="bd bd-glass lbl">${fxEsc(x.tipo || "Brinde")}</span><span class="shape" style="width:120px;height:120px;border-radius:50%;right:-30px;top:-30px;background:#ffffff26"></span>${ic(icone, 52)}</div>
-          <div class="rw-b"><b>${fxEsc(x.nome)}</b>${acabou(x) ? '<small class="tiny muted">esgotado</small>' : pode ? "" : `<div class="prog"><i class="on" style="flex:${Math.max(saldo, 1)}"></i><i style="flex:${falta}"></i></div><small class="tiny muted">faltam ${n(falta)}</small>`}<span class="rw-cost">${FX.coin(17)}${n(x.custo)}</span></div></div>`;
+          <div class="rw-b"><b>${fxEsc(x.nome)}</b>${x.loja ? `<small class="tiny muted">${fxEsc(x.loja)}</small>` : ""}${acabou(x) ? '<small class="tiny muted">esgotado</small>' : pode ? "" : `<div class="prog"><i class="on" style="flex:${Math.max(saldo, 1)}"></i><i style="flex:${falta}"></i></div><small class="tiny muted">faltam ${n(falta)}</small>`}<span class="rw-cost">${FX.coin(17)}${n(x.custo)}</span></div></div>`;
     };
     fxCliTela(`<div class="ab fx-rec"><button type="button" class="ab-btn" onclick="fxCliTelaFechar()" aria-label="Voltar">${ic("chevL", 22)}</button><div class="ab-t"><h1>Recompensas</h1></div><span class="coin-pill">${FX.coin(20)}<span class="fx-cli-saldo">${fxCliSaldoTxt()}</span></span></div>
       <div class="body no-tab">
@@ -17137,7 +17730,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     const kv = (a, v, cls = "") => `<div class="kv ${cls}"><span>${a}</span><b class="flex" style="gap:5px;align-items:center">${v}</b></div>`;
     fxCliFolha("Confirmar troca", `<div class="flex" style="gap:14px;align-items:center"><span class="tile" style="width:64px;height:64px;border-radius:20px;background:linear-gradient(150deg,${cor});color:#fff">${FX.ic(icone, 30)}</span><div><b style="font-size:20px;letter-spacing:-.02em">${fxEsc(x.nome)}</b><div class="flex tiny muted" style="gap:5px;margin-top:4px">${FX.coin(15)} ${n(x.custo)} moedas</div></div></div>
       <div class="card mt16">${kv("Seu saldo", FX.coin(15) + n(saldo))}${kv("Custo", "\u2212 " + FX.coin(15) + n(x.custo))}${kv("Fica com", FX.coin(17) + n(saldo - Number(x.custo)), "total")}</div>
-      ${x.tipo === "Pix" ? `<label class="fld mt12"><span class="fld-l">Sua chave Pix</span><span class="inp">${FX.ic("key", 18)}<input id="fx-cli-rec-pix" maxlength="77" autocomplete="off" placeholder="CPF, telefone, e-mail ou aleat\xF3ria"></span><span class="fld-h">Use uma chave no seu nome. A Flech confere antes de enviar.</span></label>` : '<div class="note mt12"><span>' + FX.ic("info", 18) + "</span><span>A Flech confere o pedido e fala com voc\xEA pelo WhatsApp da sua conta.</span></div>"}
+      ${x.tipo === "Pix" ? `<label class="fld mt12"><span class="fld-l">Sua chave Pix</span><span class="inp">${FX.ic("key", 18)}<input id="fx-cli-rec-pix" maxlength="77" autocomplete="off" placeholder="CPF, telefone, e-mail ou aleat\xF3ria"></span><span class="fld-h">Use uma chave no seu nome. A Flech confere antes de enviar.</span></label>` : '<div class="note mt12"><span>' + FX.ic("info", 18) + "</span><span>" + (x.lojistaUid ? `${x.tipo === "Frete" ? `${fxEsc(x.loja || "A loja")} n\xE3o cobra o frete do seu pr\xF3ximo pedido. Mostre o c\xF3digo ao comprar.` : `${fxEsc(x.loja || "A loja")} entrega esta recompensa e pode falar com voc\xEA pelo WhatsApp da sua conta.`}${x.detalhe ? ` ${fxEsc(x.detalhe)}` : ""}` : "A Flech confere o pedido e fala com voc\xEA pelo WhatsApp da sua conta.") + "</span></div>"}
       <p class="tiny" id="fx-cli-rec-aviso" role="alert" style="color:var(--danger);margin:10px 0 0"></p>
       <button type="button" class="btn btn-primary mt12" id="fx-cli-rec-ok" onclick="fxCliRecConfirmar()">Trocar ${n(x.custo)} moedas</button>`);
   }
@@ -17175,8 +17768,8 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
   }
   function fxCliRecPronto(x, t) {
     const kv = (a, v) => `<div class="kv"><span>${a}</span><b>${v}</b></div>`;
-    fxCliTela(`<div class="body pad-top no-tab fx-rec-ok"><div class="center"><div class="fx-moeda-pop">${FX.coin(120)}</div><h1 class="h-lg mt20">Troca feita!</h1><p class="lead">${x.tipo === "Pix" ? "Seu" : "Sua recompensa:"} <b style="color:var(--ink)">${fxEsc(x.nome)}</b> ${x.tipo === "Pix" ? "vai para a chave informada depois da confer\xEAncia." : "est\xE1 em confer\xEAncia."}</p></div>
-      <div class="card mt24">${kv("Recompensa", fxEsc(x.nome))}${kv("Moedas usadas", Number(t.custo || x.custo).toLocaleString("pt-BR"))}${t.chave ? kv("Chave Pix", fxEsc(t.chave)) : ""}${kv("Situa\xE7\xE3o", "Em an\xE1lise")}${kv("Comprovante", `<span class="mono">${fxEsc(t.protocolo || "")}</span>`)}</div>
+    fxCliTela(`<div class="body pad-top no-tab fx-rec-ok"><div class="center"><div class="fx-moeda-pop">${FX.coin(120)}</div><h1 class="h-lg mt20">Troca feita!</h1><p class="lead">${x.tipo === "Pix" ? "Seu" : "Sua recompensa:"} <b style="color:var(--ink)">${fxEsc(x.nome)}</b> ${x.tipo === "Pix" ? "vai para a chave informada depois da confer\xEAncia." : x.lojistaUid ? `est\xE1 com ${fxEsc(x.loja || "a loja")}. ${x.tipo === "Frete" ? "Mostre o c\xF3digo na pr\xF3xima compra." : "Mostre o c\xF3digo ao receber."}` : "est\xE1 em confer\xEAncia."}</p></div>
+      <div class="card mt24">${kv("Recompensa", fxEsc(x.nome))}${kv("Moedas usadas", Number(t.custo || x.custo).toLocaleString("pt-BR"))}${t.chave ? kv("Chave Pix", fxEsc(t.chave)) : ""}${kv("Situa\xE7\xE3o", x.lojistaUid ? "Aguardando entrega" : "Em an\xE1lise")}${kv(x.lojistaUid ? "C\xF3digo" : "Comprovante", `<span class="mono">${fxEsc(t.protocolo || "")}</span>`)}</div>
       <div class="note ok mt12"><span>${FX.ic("check", 18)}</span><span>Voc\xEA ainda tem <b>${Number(t.saldo || 0).toLocaleString("pt-BR")} moedas</b>. Acompanhe a troca no extrato.</span></div>
       <div class="fx-rec-acoes"><button type="button" class="btn btn-primary" onclick="fxCliTelaFechar();abrirAbaCliente('publicidades')">${FX.ic("sparkle", 18)} Ganhar mais moedas</button><button type="button" class="btn btn-ghost" onclick="fxCliTelaFechar();abrirAbaCliente('moedas')">Ver minha carteira</button></div></div>`);
   }
@@ -18697,7 +19290,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
   }
   var fxMoe = { trocas: [], contas: {}, itens: [], cfg: {}, carregado: false, erro: false, filtro: "Tudo" };
   window.fxMoeEstado = fxMoe;
-  var FX_MOE_TIPOS = { Pix: ["zap", "#34d399,#0f9c63"], Frete: ["truck", "#a98bff,#6a3df0"], Ingresso: ["star", "#ff8ab3,#db2777"], Brinde: ["gift", "#ffd27a,#f59e0b"] };
+  var FX_MOE_TIPOS = { Pix: ["zap", "#34d399,#0f9c63"], Frete: ["truck", "#a98bff,#6a3df0"], Ingresso: ["star", "#ff8ab3,#db2777"], Brinde: ["gift", "#ffd27a,#f59e0b"], Cupom: ["ticket", "#7dd3fc,#2563eb"] };
   var FX_MOE_PADRAO = { valorCentavos: 1, limiteDiario: 100 };
   function fxMoeNum(v) {
     return Number(v || 0).toLocaleString("pt-BR");
@@ -18734,15 +19327,20 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     const saldo = contas.reduce((t, c) => t + Number(c?.saldo || 0), 0);
     const comMoeda = contas.filter((c) => Number(c?.saldo || 0) > 0).length;
     const n = (v) => fxMoe.carregado ? fxMoeNum(v) : "\u2014";
-    const pend = fxMoe.trocas.filter((t) => t.status === "pendente");
+    const pendTodas = fxMoe.trocas.filter((t) => t.status === "pendente");
+    const pend = pendTodas.filter((t) => !t.lojistaUid);
+    const analise = fxMoe.itens.filter((x) => x.situacao === "analise");
     const mes = /* @__PURE__ */ new Date();
     mes.setDate(1);
     mes.setHours(0, 0, 0, 0);
     const trocadasMes = fxMoe.trocas.filter((t) => t.status !== "recusada" && Number(t.em) >= mes.getTime()).reduce((s, t) => s + Number(t.custo || 0), 0);
-    const fila = pend.map((t) => {
+    const linhaTroca = (t) => {
       const id = fxEsc(fxAspas(t.id));
-      return `<div class="fx-moe-troca"><div class="grow"><b>${fxEsc(t.nome)}</b><small>${fxEsc(t.clienteNome || "Cliente")} \xB7 ${fxDataHoraBr(t.em)} \xB7 <span class="mono">${fxEsc(t.protocolo)}</span></small>${t.chavePix ? `<small>Chave Pix: <b class="mono">${fxEsc(t.chavePix)}</b></small>` : t.whatsapp ? `<small>WhatsApp: ${fxEsc(fxAdmFone(t.whatsapp))}</small>` : ""}</div><button type="button" class="btn btn-sm btn-line" onclick="fxMoeResolver('${id}', false)">Recusar</button><button type="button" class="btn btn-sm btn-primary" onclick="fxMoeResolver('${id}', true)">Concluir</button></div>`;
-    }).join("");
+      return `<div class="fx-moe-troca"><div class="grow"><b>${fxEsc(t.nome)}</b><small>${t.loja ? fxEsc(t.loja) + " entrega \xB7 " : ""}${fxEsc(t.clienteNome || "Cliente")} \xB7 ${fxDataHoraBr(t.em)} \xB7 <span class="mono">${fxEsc(t.protocolo)}</span></small>${t.chavePix ? `<small>Chave Pix: <b class="mono">${fxEsc(t.chavePix)}</b></small>` : t.whatsapp ? `<small>WhatsApp: ${fxEsc(fxAdmFone(t.whatsapp))}</small>` : ""}</div><button type="button" class="btn btn-sm btn-line" onclick="fxMoeResolver('${id}', false)">Recusar</button>${t.lojistaUid ? "" : `<button type="button" class="btn btn-sm btn-primary" onclick="fxMoeResolver('${id}', true)">Concluir</button>`}</div>`;
+    };
+    const fila = pend.map(linhaTroca).join("");
+    const filaLojas = pendTodas.filter((t) => t.lojistaUid).map(linhaTroca).join("");
+    const filaAnalise = analise.map((x) => `<div class="fx-moe-troca"><div class="grow"><b>${fxEsc(x.nome)}</b><small>${fxEsc(x.loja || "Loja")} \xB7 ${fxEsc(x.tipo)} \xB7 ${fxMoeNum(x.custo)} moedas \xB7 ${fxMoeNum(x.estoque)} un.</small>${x.detalhe ? `<small>${fxEsc(x.detalhe)}</small>` : ""}</div><button type="button" class="btn btn-sm btn-line" onclick="fxMoeAnalisar('${fxEsc(fxAspas(x.id))}', false)">Recusar</button><button type="button" class="btn btn-sm btn-primary" onclick="fxMoeAnalisar('${fxEsc(fxAspas(x.id))}', true)">Aprovar</button></div>`).join("");
     const kpi = (nome, val, det) => `<div class="kpi"><small>${nome}</small><div class="flex"><b>${val}</b></div><span class="delta neutro">${det}</span></div>`;
     const dias = Array.from({ length: 14 }, (_, i) => {
       const d = /* @__PURE__ */ new Date();
@@ -18757,12 +19355,12 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       if (i >= 0) emit[i] += Number(m.valor);
     }));
     const dd = (ts) => new Date(ts).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-    const vis = fxMoe.itens.filter((x) => fxMoe.filtro === "Tudo" || x.tipo === fxMoe.filtro);
+    const vis = fxMoe.itens.filter((x) => !["analise", "recusada"].includes(x.situacao)).filter((x) => fxMoe.filtro === "Tudo" || x.tipo === fxMoe.filtro);
     const linhas = vis.map((x) => {
       const [icone, cor] = FX_MOE_TIPOS[x.tipo] || FX_MOE_TIPOS.Brinde;
       const id = fxEsc(fxAspas(x.id));
       const semLimite = x.estoque === void 0 || x.estoque === null;
-      return `<tr><td><div class="who"><span class="tile" style="width:36px;height:36px;border-radius:11px;background:linear-gradient(150deg,${cor});color:#fff">${ic(icone, 18)}</span><div><b>${fxEsc(x.nome)}</b><small>${fxEsc(x.tipo)}</small></div></div></td>
+      return `<tr><td><div class="who"><span class="tile" style="width:36px;height:36px;border-radius:11px;background:linear-gradient(150deg,${cor});color:#fff">${ic(icone, 18)}</span><div><b>${fxEsc(x.nome)}</b><small>${fxEsc(x.tipo)} \xB7 ${fxEsc(x.loja || "Flech")}</small></div></div></td>
           <td class="num r"><span class="flex" style="justify-content:flex-end;gap:4px">${FX.coin(15)}${fxMoeNum(x.custo)}</span></td>
           <td class="r muted">${semLimite ? "ilimitado" : Number(x.estoque) > 0 ? fxMoeNum(x.estoque) : FX.badge("Esgotado", "danger")}</td><td class="num r">${fxMoeNum(x.trocas)}</td>
           <td><span class="flex" style="gap:8px"><button type="button" class="fx-moe-tg" role="switch" aria-checked="${Boolean(x.ativo)}" aria-label="Ativar ${fxEsc(x.nome)}" onclick="fxMoeAtivar('${id}', ${!x.ativo})">${FX.toggle(Boolean(x.ativo))}</button><button type="button" class="ab-btn fx-moe-x" onclick="fxMoeExcluir('${id}')" title="Excluir" aria-label="Excluir ${fxEsc(x.nome)}">${ic("trash", 15)}</button></span></td></tr>`;
@@ -18777,8 +19375,10 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       <div class="adm-grid fx-moe-grade">
         <div class="card"><div class="card-h"><h3>Cat\xE1logo de recompensas</h3><div class="tabs fx-moe-filtro">${["Tudo", ...Object.keys(FX_MOE_TIPOS)].map((t) => `<button type="button" class="${t === fxMoe.filtro ? "on" : ""}" onclick="fxMoeFiltrar('${t}')">${t}</button>`).join("")}</div></div>
           ${linhas ? `<div class="fx-met-rola"><table class="tbl tbl-tight"><thead><tr><th>Recompensa</th><th class="r">Custo</th><th class="r">Estoque</th><th class="r">Trocas</th><th>Ativo</th></tr></thead><tbody>${linhas}</tbody></table></div>` : `<div class="fx-adm-vazio">${fxMoe.erro ? "N\xE3o foi poss\xEDvel carregar o cat\xE1logo." : !fxMoe.carregado ? "Carregando..." : 'Nenhuma recompensa aqui. Use "Nova recompensa" para montar o cat\xE1logo.'}</div>`}</div>
-        <div class="card"><div class="card-h"><h3>Trocas para aprovar</h3></div>
+        <div class="card">${filaAnalise ? `<div class="card-h"><h3>Recompensas das lojas para aprovar</h3></div>${filaAnalise}` : ""}
+          <div class="card-h${filaAnalise ? " mt16" : ""}"><h3>Trocas para aprovar</h3></div>
           ${fila || '<div class="fx-adm-vazio">Nenhuma troca esperando.</div>'}
+          ${filaLojas ? `<div class="card-h mt16"><h3>Com as lojas para entregar</h3></div>${filaLojas}` : ""}
           <div class="card-h mt16"><h3>Moedas emitidas</h3><small>14 dias</small></div>
           ${emit.some((v) => v > 0) ? FX.area([emit], { h: 110, w: 500, colors: ["#f08a00"], labels: [dd(dias[0]), dd(dias[4]), dd(dias[9]), dd(dias[13])] }) : '<div class="fx-adm-vazio">Nenhuma moeda emitida neste per\xEDodo.</div>'}</div>
       </div>`;
@@ -18797,13 +19397,34 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     renderMoedasAdmin();
   }
   window.fxMoeResolver = fxMoeResolver;
+  async function fxMoeAnalisar(id, aprovar) {
+    const x = fxMoe.itens.find((i) => i.id === id);
+    if (!x) return;
+    let motivo = "";
+    if (aprovar) {
+      if (!await fxConfirmar(`${x.nome}, de ${x.loja || "uma loja"}, passa a aparecer para os clientes por ${fxMoeNum(x.custo)} moedas.`, { titulo: "Aprovar recompensa?", botaoOk: "Aprovar", icone: "gift" })) return;
+    } else {
+      motivo = await fxPerguntar("Motivo da recusa", { texto: "A loja vai ler este texto.", botaoOk: "Recusar", icone: "gift", max: 140 });
+      if (!motivo) return;
+    }
+    try {
+      await chamarPaymentsProxy("/recompensas-loja", { acao: "analisar", id, aprovar, motivo });
+      notificarSucesso(aprovar ? "Recompensa aprovada." : "Recompensa recusada.");
+      fxMoeAnalise.em = 0;
+    } catch (err) {
+      alert(err?.motivo === "ja_analisada" ? "Essa recompensa j\xE1 foi analisada ou exclu\xEDda." : "N\xE3o foi poss\xEDvel salvar agora. Tente de novo.");
+    }
+    renderMoedasAdmin();
+  }
+  window.fxMoeAnalisar = fxMoeAnalisar;
   function fxMoeFiltrar(t) {
     fxMoe.filtro = t;
     fxMoeRender();
   }
   async function fxMoeAtivar(id, ativo) {
+    const daLoja = fxMoe.itens.find((i) => i.id === id)?.lojistaUid;
     try {
-      await db.ref(`recompensas/${id}/ativo`).set(Boolean(ativo));
+      await db.ref(`recompensas/${id}`).update({ ativo: Boolean(ativo), ...daLoja ? { bloqueada: ativo ? null : true } : {} });
       renderMoedasAdmin();
     } catch (err) {
       alert("N\xE3o foi poss\xEDvel atualizar a recompensa.");
@@ -18903,21 +19524,25 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     }
   }
   function fxQuizBloco() {
-    return `<div class="fx-quiz" id="fx-quiz"><div class="flex between"><span class="flex" style="gap:10px">${FX.coin(26)}<span><b>Quiz com moedas</b><small>O cliente responde e ganha se acertar</small></span></span><button type="button" class="fx-moe-tg" id="fx-quiz-tg" role="switch" aria-checked="false" aria-label="Quiz com moedas" onclick="fxQuizLigar()">${FX.toggle(false)}</button></div>
-      <div id="fx-quiz-corpo" hidden><div id="fx-quiz-pergs"></div>
-        <button type="button" class="btn btn-sm btn-line" id="fx-quiz-mais" onclick="fxQuizMais()">${FX.ic("plus", 15)} Outra pergunta</button>
+    return `<div class="fx-quiz" id="fx-quiz"><div class="flex between"><span class="flex" style="gap:10px">${FX.coin(26)}<span><b>Quiz com moedas</b><small>Obrigat\xF3rio. O cliente s\xF3 ganha se acertar</small></span></span></div>
+      <span class="fld-l mt12" style="display:block">Quem escreve as perguntas</span><div class="flex mt8 fx-pub-chips" id="fx-quiz-quem">${[["loja", "A loja"], ["flech", "Eu escrevo"]].map(([k, n], i) => `<button type="button" class="chip${i ? "" : " on"}" data-v="${k}" aria-pressed="${!i}" onclick="fxQuizQuem('${k}')">${n}</button>`).join("")}</div>
+      <p class="tiny muted" id="fx-quiz-aviso" style="margin:0">A loja recebe um aviso, escreve o quiz e o an\xFAncio entra no ar.</p>
+      <div>${fxQuizPergsHtml(true)}
         <div class="fld-2 mt12">${fxMoeCampo("fx-quiz-moedas", "Moedas por acerto", 'type="number" min="1" max="500" step="1" value="10" oninput="fxQuizCusto()"')}${fxMoeCampo("fx-quiz-limite", "Quantos clientes ganham", 'type="number" min="1" step="1" value="100" oninput="fxQuizCusto()"')}</div>
         <p class="tiny muted" id="fx-quiz-custo" style="margin:0"></p></div></div>`;
   }
   var fxQuizSeq = 0;
-  function fxQuizLigado() {
-    return document.getElementById("fx-quiz-tg")?.getAttribute("aria-checked") === "true";
+  function fxQuizPergsHtml(oculto) {
+    return `<div id="fx-quiz-corpo"${oculto ? " hidden" : ""}><div id="fx-quiz-pergs"></div>
+        <button type="button" class="btn btn-sm btn-line" id="fx-quiz-mais" onclick="fxQuizMais()">${FX.ic("plus", 15)} Outra pergunta</button></div>`;
   }
-  function fxQuizLigar() {
-    const tg = document.getElementById("fx-quiz-tg");
-    const on = !fxQuizLigado();
-    tg.setAttribute("aria-checked", String(on));
-    tg.innerHTML = FX.toggle(on);
+  function fxQuizQuem(quem) {
+    const on = quem === "flech";
+    document.querySelectorAll("#fx-quiz-quem .chip").forEach((c) => {
+      c.classList.toggle("on", c.dataset.v === quem);
+      c.setAttribute("aria-pressed", String(c.dataset.v === quem));
+    });
+    document.getElementById("fx-quiz-aviso").hidden = on;
     document.getElementById("fx-quiz-corpo").hidden = !on;
     if (on && !document.querySelector("#fx-quiz-pergs .fx-quiz-p")) fxQuizMais();
     fxQuizCusto();
@@ -18950,8 +19575,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     const total = Number(fxPubVal("fx-quiz-moedas")) * Number(fxPubVal("fx-quiz-limite"));
     if (el) el.textContent = total > 0 ? `Distribui no m\xE1ximo ${fxMoeNum(total)} moedas (\u2248 ${fxMoeReais(total)}). Depois disso o an\xFAncio continua, sem moedas.` : "";
   }
-  function fxQuizLer() {
-    if (!fxQuizLigado()) return null;
+  function fxQuizLerPerguntas() {
     const perguntas = [];
     const gabarito = [];
     for (const [i, p] of [...document.querySelectorAll("#fx-quiz-pergs .fx-quiz-p")].entries()) {
@@ -18967,29 +19591,37 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       perguntas.push({ p: texto.slice(0, 120), o: cheias.map((o) => o.t.slice(0, 60)) });
       gabarito.push(certa);
     }
+    return { perguntas, gabarito };
+  }
+  function fxQuizLer() {
+    const daLoja = !document.querySelector('#fx-quiz-quem .chip.on[data-v="flech"]');
+    const q = daLoja ? {} : fxQuizLerPerguntas();
+    if (q.erro) return q;
     const moedas = Number(fxPubVal("fx-quiz-moedas"));
     const limite = Number(fxPubVal("fx-quiz-limite"));
     const maxDia = Number(fxMoe.cfg.limiteDiario || FX_MOE_PADRAO.limiteDiario);
     if (!Number.isInteger(moedas) || moedas < 1 || moedas > maxDia) return { erro: `As moedas por acerto devem ficar entre 1 e ${fxMoeNum(maxDia)}, que \xE9 o m\xE1ximo por dia.` };
     if (!Number.isInteger(limite) || limite < 1 || limite > 1e6) return { erro: "Informe quantos clientes podem ganhar." };
-    return { publico: { moedas, perguntas }, secreto: { moedas, limite, pagos: 0, gabarito } };
+    return daLoja ? { daLoja, publico: { moedas }, secreto: { moedas, limite, pagos: 0 } } : { publico: { moedas, perguntas: q.perguntas }, secreto: { moedas, limite, pagos: 0, gabarito: q.gabarito } };
   }
-  Object.assign(window, { renderMoedasAdmin, fxMoeRender, fxMoeFiltrar, fxMoeAtivar, fxMoeExcluir, fxMoeFechar, fxMoeNova, fxMoeSalvarNova, fxMoeRegras, fxMoeSalvarRegras, fxQuizLigar, fxQuizMais, fxQuizTirar, fxQuizCusto });
+  Object.assign(window, { renderMoedasAdmin, fxMoeRender, fxMoeFiltrar, fxMoeAtivar, fxMoeExcluir, fxMoeFechar, fxMoeNova, fxMoeSalvarNova, fxMoeRegras, fxMoeSalvarRegras, fxQuizQuem, fxQuizMais, fxQuizTirar, fxQuizCusto });
   var fxPub = { aba: "ar", tipo: "todos", novo: "banners", metPublico: "todos", metTermo: "", lista: [], usuarios: {}, carregado: false, erro: false, arquivo: null, url: "", cor: 0, enviando: false };
   window.fxPubEstado = fxPub;
   var FX_PUB_CORES = [["#b4232a", "#ff6b70"], ["#6a3df0", "#a98bff"], ["#0f9c63", "#34d399"], ["#2f7cf6", "#7cc0ff"], ["#ffb020", "#ff8a00"]];
-  var FX_PUB_STATUS = { ativo: ["Ativo", "ok"], agendado: ["Agendado", "amber"], rascunho: ["Rascunho", "brand"], pausado: ["Pausado", "danger"], encerrado: ["Encerrado", "ink"] };
+  var FX_PUB_STATUS = { ativo: ["Ativo", "ok"], agendado: ["Agendado", "amber"], rascunho: ["Rascunho", "brand"], pausado: ["Pausado", "danger"], encerrado: ["Encerrado", "ink"], quiz: ["Aguardando quiz", "amber"] };
   function fxPubTipo(b) {
     if (b.publico === "pubflex" || b.publico === "descobrir") return "pubflex";
     return b.publico === "lojista" || b.publico === "entregador" ? "banners" : "";
   }
   function fxPubStatus(b) {
     if (b.fim && Date.now() > Number(b.fim)) return "encerrado";
+    if (b.aguardandoQuiz) return "quiz";
     if (!b.ativo) return b.rascunho ? "rascunho" : "pausado";
     return fxPubNoAr(b) ? "ativo" : "agendado";
   }
   var FX_PUB_ABAS = [
     ["ar", "No ar", "Nenhum an\xFAncio no ar agora."],
+    ["quiz", "Aguardando quiz", "Nenhum an\xFAncio esperando o quiz da loja."],
     ["analise", "Em an\xE1lise", "Os pedidos de publicidade dos lojistas v\xE3o aparecer aqui para voc\xEA aprovar ou negar."],
     ["pagamento", "Aguardando pagamento", "Os an\xFAncios aprovados que ainda n\xE3o foram pagos v\xE3o aparecer aqui."],
     ["fora", "Fora do ar", "Nenhum an\xFAncio agendado, pausado ou em rascunho."],
@@ -18998,7 +19630,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
   ];
   function fxPubAbaDe(b) {
     const st = fxPubStatus(b);
-    return st === "ativo" ? "ar" : st === "encerrado" ? "encerrados" : "fora";
+    return st === "ativo" ? "ar" : st === "quiz" ? "quiz" : st === "encerrado" ? "encerrados" : "fora";
   }
   function fxPubDaAba(aba) {
     return fxPub.lista.filter((b) => {
@@ -19108,11 +19740,13 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       anunciante = `<div class="flex mt12 fx-pub-quem">${fxPubLojistaAvatar(l, 34)}<span class="grow"><b>${fxEsc(b.titulo || "Sem t\xEDtulo")}</b><small>${fxEsc(l.nome)}</small><small>${fxEsc(det || "\u2014")}</small></span>${b.quiz?.moedas ? `<span class="coin-pill" title="${b.quiz.esgotado ? "As moedas deste quiz acabaram" : "Quiz com moedas"}">${FX.coin(18)}${b.quiz.esgotado ? "acabou" : "+" + Number(b.quiz.moedas)}</span>` : ""}</div>`;
     }
     const link = /^https?:\/\//i.test(b.linkUrl || "") ? `<a class="ab-btn" href="${fxEsc(b.linkUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir o link: ${fxEsc(b.linkUrl)}" aria-label="Abrir o link">${FX.ic("link", 15)}</a>` : "";
-    const acao = st === "encerrado" ? `<button type="button" class="btn btn-sm btn-line" onclick="fxPubReativar('${id}')">Reativar</button>` : `<button type="button" class="btn btn-sm btn-line" onclick="alternarAtivoBannerAdmin('${id}', ${!b.ativo})">${b.ativo ? "Pausar" : st === "rascunho" ? "Publicar" : "Ativar"}</button>`;
+    const acao = st === "quiz" ? `<button type="button" class="btn btn-sm btn-line" onclick="fxPubLembrarQuiz('${id}')">Lembrar loja</button>` : st === "encerrado" ? `<button type="button" class="btn btn-sm btn-line" onclick="fxPubReativar('${id}')">Reativar</button>` : `<button type="button" class="btn btn-sm btn-line" onclick="alternarAtivoBannerAdmin('${id}', ${!b.ativo})">${b.ativo ? "Pausar" : st === "rascunho" ? "Publicar" : "Ativar"}</button>`;
+    const temQuiz = Object.keys(b.quiz?.perguntas || {}).length > 0;
     return `<div class="card fx-pub-c${b.ativo && st !== "encerrado" ? "" : " off"}">
         <div class="fx-pub-img${pe ? " pe" : ""}"><img src="${fxEsc(b.imagemUrl || "")}" alt="${fxEsc(b.titulo || "Banner")}" loading="lazy"></div>${anunciante}
         <div class="flex between mt12">${FX.badge(...FX_PUB_STATUS[st])}<span class="tiny muted">${onde}</span></div>
-        <div class="flex between mt8" style="font-size:13px" title="O app ainda n\xE3o conta visualiza\xE7\xF5es e cliques"><span class="muted">${FX.ic("eye", 14)}</span><b class="num grow" style="margin-left:6px">\u2014</b><span class="muted">CTR</span><b class="num" style="margin-left:6px">\u2014</b></div>
+        <div class="flex between mt8" style="font-size:13px" title="O app ainda n\xE3o conta visualiza\xE7\xF5es e cliques"><span class="muted">${FX.ic("eye", 14)}</span><b class="num grow" style="margin-left:6px">\u2014</b>${pe ? `<span class="flex num" style="gap:5px;margin-right:14px" title="Curtidas">${FX.ic("heart", 14)}${fxNumCurto(b.curtidas)}</span>` : ""}<span class="muted">CTR</span><b class="num" style="margin-left:6px">\u2014</b></div>
+        ${pe ? `<div class="flex between mt8" style="font-size:13px"><span class="muted">Quiz</span>${temQuiz ? `<button type="button" class="btn btn-sm btn-line" onclick="fxPubVerQuiz('${id}')">Ver perguntas</button>` : `<b>${st === "quiz" ? "esperando a loja" : "sem quiz"}</b>`}</div>` : ""}
         <div class="flex between fx-pub-acoes"><span class="tiny muted">${periodo}</span><span class="flex" style="gap:6px">${link}${acao}<button type="button" class="ab-btn fx-pub-x" onclick="excluirBannerAdmin('${id}')" title="Excluir" aria-label="Excluir">${FX.ic("trash", 15)}</button></span></div>
     </div>`;
   }
@@ -19333,6 +19967,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     let link = fxPubVal("fx-pub-link");
     if (link && !/^[a-z][a-z0-9+.-]*:/i.test(link)) link = "https://" + link;
     const quiz = pe ? fxQuizLer() : null;
+    const esperaLoja = Boolean(quiz?.daLoja) && !rascunho;
     if (quiz?.erro) {
       fxPubAviso(quiz.erro);
       return;
@@ -19366,7 +20001,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
         linkUrl: link,
         titulo,
         publico,
-        ativo: !rascunho,
+        ativo: !rascunho && !esperaLoja,
         ordem: Object.values(todos).filter((b) => b.publico === publico).length,
         criadoEm: Date.now()
       };
@@ -19378,12 +20013,14 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       if (pe && fxPubEscolha("categoria")) dados.categoria = fxPubEscolha("categoria");
       if (pe && fxPubVal("fx-pub-cupom")) dados.cupom = { codigo: fxPubVal("fx-pub-cupom").toUpperCase().slice(0, 20), texto: fxPubVal("fx-pub-cupom-txt").slice(0, 60) };
       if (quiz) dados.quiz = quiz.publico;
+      if (esperaLoja) dados.aguardandoQuiz = true;
       await db.ref("banners/" + id).set(dados);
+      if (esperaLoja) fxPubAvisarQuiz(dados);
       fxPub.enviando = false;
       fxPubFechar(true);
       fxPub.aba = fxPubAbaDe(dados);
       if (fxPub.tipo !== "todos") fxPub.tipo = pe ? "pubflex" : "banners";
-      notificarSucesso(rascunho ? "Rascunho salvo." : inicioTs > Date.now() ? "Publicidade agendada." : "Publicidade no ar.");
+      notificarSucesso(rascunho ? "Rascunho salvo." : esperaLoja ? "A loja recebeu o pedido do quiz." : inicioTs > Date.now() ? "Publicidade agendada." : "Publicidade no ar.");
       renderBannersAdmin();
     } catch (err) {
       console.warn("Falha ao salvar publicidade:", err);
@@ -19395,7 +20032,43 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       });
     }
   }
+  function fxPubAvisarQuiz(b) {
+    return criarNotificacao(b.lojistaUid, { tipo: "anuncio", titulo: "Escreva o quiz do an\xFAncio", mensagem: `${b.titulo || "Seu an\xFAncio"} entra no ar depois do quiz.` });
+  }
+  async function fxPubLembrarQuiz(id) {
+    const b = fxPub.lista.find((x) => x.id === id);
+    if (!b) return;
+    await fxPubAvisarQuiz(b);
+    notificarSucesso("Lembrete enviado para a loja.");
+  }
+  function fxPubVerQuiz(id) {
+    const b = fxPub.lista.find((x) => x.id === id);
+    const texto = Object.values(b?.quiz?.perguntas || {}).map((p, i) => `${i + 1}. ${p.p}
+${Object.values(p.o || {}).map((o) => "\u2022 " + o).join("\n")}`).join("\n\n");
+    if (texto) fxDialogo({ icone: "help", tom: "brand", titulo: "Quiz do an\xFAncio", texto, botaoCancelar: "Fechar", botaoOk: "Entendi" });
+  }
+  async function fxPubExigirQuiz(id) {
+    const b = (await db.ref("banners/" + id).once("value")).val();
+    if (!b || b.publico !== "pubflex" || Object.keys(b.quiz?.perguntas || {}).length) return true;
+    if (!b.lojistaUid) {
+      alert("Este an\xFAncio n\xE3o tem loja nem quiz. Crie outro escolhendo o lojista.");
+      return false;
+    }
+    const cfg = (await db.ref("bannersQuiz/" + id).once("value")).val() || {};
+    const moedas = Number(cfg.moedas) || 10;
+    const limite = Number(cfg.limite) || 100;
+    if (!await fxConfirmar(`Todo an\xFAncio precisa de quiz. A loja recebe um aviso para escrever e ele entra no ar depois.
+
+${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o quiz \xE0 loja?", botaoOk: "Pedir quiz", icone: "help" })) return false;
+    await db.ref("bannersQuiz/" + id).update({ moedas, limite, pagos: Number(cfg.pagos || 0) });
+    await db.ref("banners/" + id).update({ ativo: false, rascunho: null, aguardandoQuiz: true, quiz: { moedas }, ...b.fim && Number(b.fim) < Date.now() ? { fim: null } : {} });
+    await fxPubAvisarQuiz(b);
+    renderBannersAdmin();
+    return false;
+  }
+  Object.assign(window, { fxPubLembrarQuiz, fxPubVerQuiz });
   async function fxPubReativar(id) {
+    if (!await fxPubExigirQuiz(id)) return;
     if (!await fxConfirmar("Reativar este an\xFAncio? Ele volta ao ar agora, sem data de fim.", { titulo: "Reativar an\xFAncio?", botaoOk: "Reativar" })) return;
     try {
       await db.ref("banners/" + id).update({ ativo: true, fim: null, rascunho: null });
@@ -19490,6 +20163,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
   };
   async function alternarAtivoBannerAdmin(id, ativo) {
     try {
+      if (ativo && !await fxPubExigirQuiz(id)) return;
       await db.ref("banners/" + id).update({ ativo: Boolean(ativo), rascunho: null });
       renderBannersAdmin();
     } catch (err) {
@@ -20957,28 +21631,90 @@ No primeiro acesso voc\xEA confirma seus dados e cria sua pr\xF3pria senha.`;
       container.innerHTML = '<div class="selector-empty">Nenhum cliente encontrado.</div>';
     }
   }
+  function fxCliPreencherGlobal(dados) {
+    const set = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = v || "";
+    };
+    fxCliAchado.usado = normalizarWhatsapp(dados.whatsapp);
+    if (dados.nome) set("new-cli-nome", dados.nome);
+    set("new-cli-tel", dados.whatsapp);
+    document.getElementById("new-cli-tel")?.dispatchEvent(new Event("input", { bubbles: true }));
+    if (!dados.rua && !dados.cep) return;
+    set("new-cli-cep", formatarCep(dados.cep));
+    set("new-cli-rua", dados.rua);
+    set("new-cli-num", dados.num);
+    set("new-cli-bairro", dados.bairro);
+    set("new-cli-cidade", dados.cidade);
+    set("new-cli-estado", dados.uf);
+    set("new-cli-comp", dados.comp);
+    liberarCidadeEstadoManual(!dados.cidade || !dados.uf);
+    window.fxCepClienteSincronizar?.();
+    window.fxBadgeCepCliente?.(null);
+    window.fxCardCepCliente?.(null);
+  }
+  var fxCliAchado = { fone: "", usado: "", timer: 0, dados: null };
+  function fxCliAchadoLimpar() {
+    clearTimeout(fxCliAchado.timer);
+    Object.assign(fxCliAchado, { fone: "", usado: "", dados: null });
+    const el = document.getElementById("fx-cli-achado");
+    if (el) el.innerHTML = "";
+  }
+  function fxCliAchadoCartao(titulo, nome, endereco, acao, botao) {
+    const el = document.getElementById("fx-cli-achado");
+    if (el) el.innerHTML = `<div class="note ok" role="status" style="align-items:center;margin:-4px 0 14px"><span>${FX.ic("user", 18)}</span><span class="grow" style="min-width:0"><small class="tiny" style="display:block">${titulo}</small><b style="display:block;overflow-wrap:anywhere">${fxEsc(nome || "Contato sem nome salvo")}</b>${endereco ? `<small class="tiny" style="display:block">${fxEsc(endereco)}</small>` : ""}</span><button type="button" class="btn btn-sm btn-primary" style="width:auto;flex:none" onclick="${acao}">${botao}</button></div>`;
+  }
+  function fxCliAchadoDigitado(valor) {
+    const fone = normalizarWhatsapp(valor);
+    if (fone === fxCliAchado.fone) return;
+    clearTimeout(fxCliAchado.timer);
+    fxCliAchado.fone = fone;
+    fxCliAchado.dados = null;
+    const el = document.getElementById("fx-cli-achado");
+    if (el) el.innerHTML = "";
+    const completo = fone.length === 11 || fone.length === 10 && fone[2] !== "9";
+    if (clienteEmEdicaoId || !completo || fone === fxCliAchado.usado) return;
+    const meu = clientes.find((c) => normalizarWhatsapp(c.whatsapp) === fone);
+    if (meu) {
+      fxCliAchado.dados = { id: meu.id };
+      fxCliAchadoCartao("J\xE1 \xE9 cliente da sua loja", meu.nome, meu.endereco, "fxCliAchadoAbrir()", fxMcEstado.aberto ? "Abrir" : "Usar");
+      return;
+    }
+    fxCliAchado.timer = setTimeout(async () => {
+      try {
+        const [b, p] = await Promise.all([db.ref("clientesGlobais/" + fone).once("value"), db.ref("clientesGlobaisPerfil/" + fone).once("value")]);
+        const basico = b.val();
+        const perfil = p.val() || {};
+        if (!basico || fxCliAchado.fone !== fone || clienteEmEdicaoId) return;
+        fxCliAchado.dados = { nome: basico.nome || perfil.nome || "", whatsapp: fone, cep: perfil.cep, rua: perfil.rua, num: perfil.num, bairro: perfil.bairro, cidade: perfil.cidade, uf: perfil.uf, comp: perfil.comp };
+        fxCliAchadoCartao("J\xE1 tem cadastro no Flech", fxCliAchado.dados.nome, perfil.rua ? `${perfil.rua}, ${perfil.num || "s/n"}${perfil.bairro ? " - " + perfil.bairro : ""}` : "", "fxCliAchadoUsar()", "Usar");
+      } catch (err) {
+      }
+    }, 350);
+  }
+  function fxCliAchadoUsar() {
+    const dados = fxCliAchado.dados;
+    if (!dados?.whatsapp) return;
+    fxCliPreencherGlobal(dados);
+    const el = document.getElementById("fx-cli-achado");
+    if (el) el.innerHTML = `<div class="note" role="status" style="margin:-4px 0 14px"><span>${FX.ic("pin", 18)}</span><span>${dados.rua ? "Confirme o endere\xE7o com o cliente antes de salvar." : "Este cadastro ainda n\xE3o tem endere\xE7o. Preencha abaixo."}</span></div>`;
+  }
+  function fxCliAchadoAbrir() {
+    const c = getClienteById(fxCliAchado.dados?.id);
+    if (!c) return;
+    const naLista = fxMcEstado.aberto;
+    fecharModalNovoCliente();
+    resetClienteForm();
+    if (naLista) window.fxMcAbrir(c.id);
+    else irParaPasso2(c.id, c.nome, c.endereco, c.whatsapp);
+  }
+  Object.assign(window, { fxCliAchadoUsar, fxCliAchadoAbrir });
   function usarClienteGlobalEncontrado() {
     const dados = clienteGlobalEncontradoCache;
     if (!dados) return;
     const preencherCampos = () => {
       abrirNovoCliente();
-      const campos = {
-        "new-cli-nome": dados.nome,
-        "new-cli-tel": dados.whatsapp,
-        "new-cli-cep": dados.cep,
-        "new-cli-rua": dados.rua,
-        "new-cli-num": dados.num,
-        "new-cli-bairro": dados.bairro,
-        "new-cli-cidade": dados.cidade,
-        "new-cli-estado": dados.uf,
-        "new-cli-comp": dados.comp
-      };
-      Object.keys(campos).forEach((id) => {
-        const el = document.getElementById(id);
-        if (!el || !campos[id]) return;
-        el.value = campos[id];
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-      });
+      fxCliPreencherGlobal(dados);
     };
     if (document.body.classList.contains("lojista-desktop-mode")) {
       preencherCampos();

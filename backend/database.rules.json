@@ -356,8 +356,16 @@
     // Banners de publicidade da tela de rastreio público — gerenciados pelo
     // master no painel admin, lidos sem login (mesma tela pública acima).
     "banners": {
+      ".indexOn": ["lojistaUid"],
       ".read": true,
       ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
+    },
+
+    // O que cada cliente curtiu e salvou: só ele lê, só o servidor grava (/reagir-anuncio).
+    "anunciosReacoes": {
+      "$uid": {
+        ".read": "auth != null && $uid === auth.uid"
+      }
     },
 
     // ===== [MOEDAS FLECH E QUIZ DOS ANÚNCIOS] (2026-12-19) =====
@@ -432,12 +440,15 @@
       ".read": "auth != null",
       ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
     },
+    // As recompensas das lojas entram pelo servidor (/recompensas-loja); aqui só o master grava.
     "recompensas": {
+      ".indexOn": ["lojistaUid"],
       ".read": "auth != null",
       ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
     },
     // Pedidos de troca de moedas: só o servidor grava; só o master lê (tem chave Pix do cliente).
     "trocas": {
+      ".indexOn": ["lojistaUid"],
       ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
     },
 

@@ -270,6 +270,7 @@ screen({
       <div id="modal-envio-step-1">
         <div class="sec" style="margin-top:6px"><h2>Cliente</h2><a onclick="fecharModalEnvioDetalhes();abrirModalNovoCliente()">+ Novo cliente</a></div>
         <div class="opt active" style="cursor:pointer" onclick="fecharModalEnvioDetalhes();abrirSeletorCliente()" title="Trocar cliente"><span id="fx-card-av">${tile('user', 'brand')}</span><div class="row-m"><b id="card-nome">---</b><small><span id="card-whatsapp">---</span> · <span id="card-endereco">---</span></small></div><span style="color:var(--muted)">${ic('chevD', 18)}</span></div>
+        <div id="fx-fid-pedido"></div>
         <span id="destino-personalizado-badge" class="bd bd-amber hidden mt8">Endereço alterado pra este envio</span>
         <a class="link" style="display:inline-block;margin:10px 2px 0" onclick="abrirEdicaoDestinoEnvio()">Entregar em outro endereço</a>
         <div id="edicao-destino-envio" class="card hidden mt12">
@@ -402,6 +403,7 @@ screen({
     <div class="sheet-h"><h2 class="h-md" id="novo-cliente-title">Novo cliente</h2><button type="button" class="ab-btn" onclick="fecharModalNovoCliente()" aria-label="Fechar">${ic('x', 18)}</button></div>
     ${afld('Nome completo', { id: 'new-cli-nome', icon: 'user', ph: 'Rafael Alves' })}
     ${afld('WhatsApp', { id: 'new-cli-tel', type: 'tel', prefix: '+55', ph: '(11) 97654-1122', extra: 'maxlength="15" inputmode="tel"' })}
+    <div id="fx-cli-achado"></div>
     <div class="fx-busca-end hidden" id="fx-cli-busca-g">${afld('Buscar endereço', { id: 'new-cli-busca', icon: 'search', ph: 'Digite rua e número', extra: 'autocomplete="off" oninput="fxBuscaEnderecoDigitado(this.value)"' })}<div class="fx-sug hidden" id="fx-cli-sug"></div><div class="tiny muted fx-busca-ou">ou preencha pelo CEP</div></div>
     ${afld('CEP', { id: 'new-cli-cep', icon: 'pin', ph: '05402-600', extra: 'maxlength="9" inputmode="numeric" oninput="fxCepClienteDigitado(this.value)" onchange="fxCepClienteDigitado(this.value)" onblur="fxCepClienteDigitado(this.value)"', suffix: '<span id="fx-cli-cep-badge" class="bd bd-ok hidden">OK</span>' })}
     <div class="card hidden" id="fx-cli-cep-card" style="margin:-4px 0 14px;padding:12px 14px;background:var(--surface-2);box-shadow:none;border:0"><b id="fx-cli-cep-rua" style="display:block;font-size:14px">Endereço</b><div class="tiny muted" id="fx-cli-cep-local" style="margin-top:2px"></div></div>
@@ -665,6 +667,8 @@ screen({
         <button type="button" class="btn btn-md btn-primary" onclick="salvarEnderecoDesktop()">Salvar endereço</button>
       </div>
       <div class="row fx-acc" onclick="fxAbrirMeusClientes()">${tile('users', 'blue')}<div class="row-m"><b>Meus clientes</b><small id="fx-perfil-clientes">Ver e editar</small></div>${ic('chevR', 18)}</div>
+      <div class="row fx-acc" onclick="fxAdsLojaAbrir()">${tile('megaphone', 'brand')}<div class="row-m"><b>Publicidade</b><small>Curtidas e quiz dos seus anúncios</small></div>${ic('chevR', 18)}</div>
+      <div class="row fx-acc" onclick="fxBrdLojaAbrir()">${tile('gift', 'amber')}<div class="row-m"><b>Recompensas</b><small>Brindes para trocar por moedas</small></div>${ic('chevR', 18)}</div>
       <div class="row fx-acc" onclick="abrirPagamento()">${tile('receipt', 'ok')}<div class="row-m"><b>Financeiro</b><small>Saldo, extrato e Pix</small></div>${ic('chevR', 18)}</div>
     </div>
     <div class="list mt12">

@@ -1668,11 +1668,17 @@ async function trocarMoedas(req, res, requester) {
   const tipo = await ler(`usuarios/${uid}/tipo`);
 
   if (body.acao === 'resolver') {
-    if (tipo !== 'master') return falha(403, 'so_admin', 'Só administradores');
-    if (requester.mfa !== true && (await ler(`adminMfa/${uid}/ativo`)) === true) return falha(403, 'precisa_codigo', 'Falta o código');
+    if (tipo !== 'master' && tipo !== 'loja') return falha(403, 'so_admin', 'Só administradores');
+    if (tipo === 'master' && requester.mfa !== true && (await ler(`adminMfa/${uid}/ativo`)) === true) return falha(403, 'precisa_codigo', 'Falta o código');
     if (typeof body.trocaId !== 'string' || !ID.test(body.trocaId) || typeof body.aprovar !== 'boolean') return falha(400, 'invalido', 'Missing/invalid fields');
     const troca = await ler(`trocas/${body.trocaId}`);
-    if (!troca) return falha(404, 'invalido', 'Troca não encontrada');
+    // A loja só mexe nas trocas dela; as dos outros respondem como se não existissem.
+    if (!troca || (tipo === 'loja' && troca.lojistaUid !== uid)) return falha(404, 'invalido', 'Troca não encontrada');
+    // Para entregar, a loja digita o código que está com o cliente (ela não o recebe na lista).
+    if (tipo === 'loja' && body.aprovar) {
+      const codigo = String(body.codigo || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^RG/, '');
+      if (`RG-${codigo}` !== troca.protocolo) return falha(400, 'codigo', 'Código não confere');
+    }
     const novo = body.aprovar ? 'aprovada' : 'recusada';
     const t = await db.ref(`trocas/${body.trocaId}/status`).transaction((a) => (a === null ? a : a === 'pendente' ? novo : undefined));
     // Repetir a mesma recusa refaz a devolução que tenha falhado no meio; o extrato impede devolver duas vezes.
@@ -1693,7 +1699,7 @@ async function trocarMoedas(req, res, requester) {
     if (devolveu) { await estoque(troca.recompensaId, 1); await contar(troca.recompensaId, -1); }
     await db.ref(`trocas/${body.trocaId}`).update({ resolvidoEm: agora, resolvidoPor: uid });
     const notif = db.ref(`usuarios/${troca.uid}/notificacoes`).push();
-    await notif.set({ id: notif.key, tipo: 'moedas', titulo: body.aprovar ? 'Troca concluída' : 'Troca recusada', mensagem: body.aprovar ? `${troca.nome} foi concluída.` : `${troca.nome} não foi aprovada. Suas moedas voltaram.`, lida: false, criadoEm: agora }).catch(() => {});
+    await notif.set({ id: notif.key, tipo: 'moedas', titulo: body.aprovar ? 'Troca concluída' : 'Troca recusada', mensagem: body.aprovar ? `${troca.nome} foi concluída.` : `${troca.nome} não pôde ser entregue. Suas moedas voltaram.`, lida: false, criadoEm: agora }).catch(() => {});
     return res.status(200).json({ ok: true });
   }
 
@@ -1703,7 +1709,7 @@ async function trocarMoedas(req, res, requester) {
   }
   const trocaId = `${uid}-${body.pedido}`;
   const mascara = (c) => (c ? `${c.slice(0, 3)}***${c.slice(-2)}` : '');
-  const responder = async (t) => res.status(200).json({ protocolo: t.protocolo, custo: t.custo, chave: mascara(t.chavePix), saldo: Number(await ler(`moedas/${uid}/saldo`) || 0) });
+  const responder = async (t) => res.status(200).json({ protocolo: t.protocolo, custo: t.custo, chave: mascara(t.chavePix), loja: t.loja || '', saldo: Number(await ler(`moedas/${uid}/saldo`) || 0) });
   const existente = await ler(`trocas/${trocaId}`);
   if (existente) return responder(existente);
 
@@ -1718,6 +1724,11 @@ async function trocarMoedas(req, res, requester) {
   if (item?.tipo === 'Pix' && (chavePix.length < 8 || chavePix.length > 77 || /[<>\s]/.test(chavePix))) return falha(400, 'chave', 'Chave Pix inválida');
 
   const nome = String(jaDebitado?.titulo || item?.nome || 'Recompensa').slice(0, 40);
+  const protocolo = `RG-${body.pedido.slice(0, 6).toUpperCase()}`;
+  // Recompensa oferecida por uma loja: a troca fica ligada a ela, que entrega e dá baixa.
+  const lojistaUid = String(jaDebitado ? jaDebitado.lojistaUid || '' : item?.lojistaUid || '');
+  const loja = String(jaDebitado ? jaDebitado.loja || '' : item?.loja || '').slice(0, 40);
+  const daLoja = lojistaUid ? { lojistaUid, loja } : {};
   let debitou = false;
   if (!jaDebitado) {
     const reserva = await estoque(body.recompensaId, -1);
@@ -1731,7 +1742,7 @@ async function trocarMoedas(req, res, requester) {
         if (c.extrato?.[trocaId]) motivo = 'ja_feita';
         else if (Number(c.saldo || 0) < custo) motivo = 'saldo';
         if (motivo) return undefined;
-        return { ...c, saldo: Number(c.saldo) - custo, extrato: { ...(c.extrato || {}), [trocaId]: { tipo: 'troca', valor: -custo, titulo: nome, status: 'pendente', em: agora } } };
+        return { ...c, saldo: Number(c.saldo) - custo, extrato: { ...(c.extrato || {}), [trocaId]: { tipo: 'troca', valor: -custo, titulo: nome, status: 'pendente', protocolo, ...daLoja, em: agora } } };
       });
     } catch (err) { await estoque(body.recompensaId, 1); throw err; }
     debitou = debito.committed && debito.snapshot.exists();
@@ -1740,11 +1751,254 @@ async function trocarMoedas(req, res, requester) {
   }
 
   const [clienteNome, whatsapp] = await Promise.all([ler(`usuarios/${uid}/nome`), ler(`usuarios/${uid}/whatsapp`)]);
-  const troca = { uid, recompensaId: body.recompensaId, nome, tipo: item?.tipo || 'Brinde', custo, status: 'pendente', protocolo: `RG-${body.pedido.slice(0, 6).toUpperCase()}`, clienteNome: String(clienteNome || 'Cliente').slice(0, 80), whatsapp: String(whatsapp || ''), em: agora };
+  const troca = { uid, recompensaId: body.recompensaId, nome, tipo: item?.tipo || 'Brinde', custo, status: 'pendente', protocolo, ...daLoja, clienteNome: String(clienteNome || 'Cliente').slice(0, 80), whatsapp: String(whatsapp || ''), em: agora };
   if (item?.tipo === 'Pix') troca.chavePix = chavePix;
-  await db.ref(`trocas/${trocaId}`).transaction((a) => (a === null ? troca : undefined));
+  const gravou = await db.ref(`trocas/${trocaId}`).transaction((a) => (a === null ? troca : undefined));
+  if (gravou.committed && lojistaUid) await avisarRecompensa(lojistaUid, 'Troca para entregar', `${troca.clienteNome} trocou moedas por ${nome}.`);
   if (debitou) await contar(body.recompensaId, 1).catch(() => {});
   return responder(troca);
+}
+
+// ===== [RECOMPENSAS DA LOJA] (2026-12-26) =====
+// A loja oferece brinde, cupom ou ingresso; o master aprova; só então o cliente vê. Frete grátis da loja
+// é pago por ela: não cobra o frete do cliente e dá baixa com o código. Pix é só da Flech (master). A loja nunca grava em recompensas/ nem lê trocas/ direto: passa por aqui.
+const TIPOS_RECOMPENSA_LOJA = ['Brinde', 'Cupom', 'Ingresso', 'Frete'];
+const MAX_RECOMPENSAS_LOJA = 20;
+async function avisarRecompensa(uid, titulo, mensagem) {
+  const n = db.ref(`usuarios/${uid}/notificacoes`).push();
+  await n.set({ id: n.key, tipo: 'recompensa', titulo, mensagem, lida: false, criadoEm: Date.now() }).catch(() => {});
+}
+async function recompensasLoja(req, res, requester) {
+  const body = req.body || {};
+  const uid = requester.uid;
+  const ler = async (caminho) => (await db.ref(caminho).once('value')).val();
+  const falha = (codigo, motivo, error) => res.status(codigo).json({ error, motivo });
+  const tipo = await ler(`usuarios/${uid}/tipo`);
+  const inteiro = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+  const limpo = (v, max) => String(v || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const idOk = typeof body.id === 'string' && /^[\w-]{5,80}$/.test(body.id);
+
+  if (body.acao === 'analisar') {
+    if (tipo !== 'master') return falha(403, 'so_admin', 'Só administradores');
+    if (requester.mfa !== true && (await ler(`adminMfa/${uid}/ativo`)) === true) return falha(403, 'precisa_codigo', 'Falta o código');
+    if (!idOk || typeof body.aprovar !== 'boolean') return falha(400, 'invalido', 'Missing/invalid fields');
+    const motivo = limpo(body.motivo, 140);
+    if (!body.aprovar && !motivo) return falha(400, 'motivo', 'Escreva o motivo');
+    const t = await db.ref(`recompensas/${body.id}`).transaction((x) => {
+      if (x === null) return x;
+      if (!x.lojistaUid || x.situacao !== 'analise') return undefined;
+      return { ...x, situacao: body.aprovar ? 'aprovada' : 'recusada', ativo: body.aprovar, motivo: body.aprovar ? null : motivo, analisadaEm: Date.now(), analisadaPor: uid };
+    });
+    const x = t.snapshot.val();
+    if (!t.committed || !x) return falha(409, 'ja_analisada', 'Recompensa já analisada ou excluída');
+    await avisarRecompensa(x.lojistaUid, body.aprovar ? 'Recompensa aprovada' : 'Recompensa recusada', body.aprovar ? `${x.nome} já aparece para os clientes.` : `${x.nome}: ${motivo}`);
+    return res.status(200).json({ ok: true });
+  }
+
+  if (tipo !== 'loja') return falha(403, 'so_loja', 'Só lojas');
+  const minhas = async (no) => (await db.ref(no).orderByChild('lojistaUid').equalTo(uid).once('value')).val() || {};
+
+  if (body.acao === 'listar') {
+    const [itens, trocas] = await Promise.all([minhas('recompensas'), minhas('trocas')]);
+    const ordem = (l) => l.sort((a, b) => b.em - a.em);
+    const lista = Object.entries(trocas).map(([id, t]) => ({ id, nome: t.nome, custo: t.custo, status: t.status, em: Number(t.em || 0), resolvidoEm: Number(t.resolvidoEm || 0), clienteNome: t.clienteNome || 'Cliente', whatsapp: t.status === 'pendente' ? t.whatsapp || '' : '' }));
+    return res.status(200).json({
+      itens: ordem(Object.entries(itens).map(([id, x]) => ({ id, nome: x.nome, tipo: x.tipo, detalhe: x.detalhe || '', custo: x.custo, estoque: Number(x.estoque || 0), trocas: Number(x.trocas || 0), ativo: x.ativo === true, situacao: x.situacao, motivo: x.motivo || '', bloqueada: x.bloqueada === true, em: Number(x.criadoEm || 0) }))),
+      pendentes: ordem(lista.filter((t) => t.status === 'pendente')).reverse(),
+      resolvidas: ordem(lista.filter((t) => t.status !== 'pendente')).slice(0, 30)
+    });
+  }
+
+  if (body.acao === 'criar') {
+    const nome = limpo(body.nome, 40);
+    if (nome.length < 3 || !TIPOS_RECOMPENSA_LOJA.includes(body.tipo) || !inteiro(body.custo, 1, 1000000) || !inteiro(body.estoque, 1, 10000)) return falha(400, 'invalido', 'Missing/invalid fields');
+    const atuais = Object.values(await minhas('recompensas'));
+    if (atuais.filter((x) => x.situacao !== 'recusada').length >= MAX_RECOMPENSAS_LOJA) return falha(409, 'limite', 'Limite de recompensas');
+    const [loja, nomeConta] = await Promise.all([ler(`usuarios/${uid}/loja`), ler(`usuarios/${uid}/nome`)]);
+    const novo = db.ref('recompensas').push();
+    await novo.set({ nome, tipo: body.tipo, detalhe: limpo(body.detalhe, 140) || null, custo: body.custo, estoque: body.estoque, ativo: false, situacao: 'analise', lojistaUid: uid, loja: limpo(loja || nomeConta || 'Loja', 40), criadoEm: Date.now() });
+    return res.status(200).json({ ok: true, id: novo.key });
+  }
+
+  if (!idOk) return falha(400, 'invalido', 'Missing/invalid fields');
+  if (body.acao === 'atualizar') {
+    if ((body.ativo !== undefined && typeof body.ativo !== 'boolean') || (body.estoque !== undefined && !inteiro(body.estoque, 0, 10000))) return falha(400, 'invalido', 'Missing/invalid fields');
+    let motivo = '';
+    const t = await db.ref(`recompensas/${body.id}`).transaction((x) => {
+      motivo = '';
+      if (x === null) return x;
+      if (x.lojistaUid !== uid) motivo = 'nao_encontrada';
+      else if (body.ativo === true && (x.situacao !== 'aprovada' || x.bloqueada === true)) motivo = 'nao_liberada';
+      if (motivo) return undefined;
+      return { ...x, ...(body.ativo === undefined ? {} : { ativo: body.ativo }), ...(body.estoque === undefined ? {} : { estoque: body.estoque }) };
+    });
+    if (!t.committed || !t.snapshot.exists()) return motivo === 'nao_liberada' ? falha(409, motivo, 'Recompensa não liberada') : falha(404, 'nao_encontrada', 'Recompensa não encontrada');
+    return res.status(200).json({ ok: true });
+  }
+  if (body.acao === 'excluir') {
+    const t = await db.ref(`recompensas/${body.id}`).transaction((x) => (x === null ? x : x.lojistaUid === uid ? null : undefined));
+    if (!t.committed) return falha(404, 'nao_encontrada', 'Recompensa não encontrada');
+    return res.status(200).json({ ok: true });
+  }
+  return falha(400, 'invalido', 'Missing/invalid fields');
+}
+
+// ===== [FIDELIDADE DA LOJA] (2026-12-26) =====
+// "A cada N compras, 1 frete grátis": a loja decide se oferece e o N, e paga esse frete.
+// fidelidadeLojas/{loja} = { ativo, compras, desde }; fidelidadeUsos/{loja}/{whatsapp} = compras já
+// trocadas por frete. Só o servidor lê e grava. Conta entrega concluída desde que a loja ligou.
+const FIDELIDADE_MAX_COMPRAS = 50;
+async function comprasFidelidade(lojaUid, desde) {
+  const pacotes = (await db.ref(`usuarios/${lojaUid}/pacotes`).once('value')).val() || {};
+  const mapa = {};
+  Object.values(pacotes).forEach((p) => {
+    const status = String(p?.statusRaw || p?.status || '').toUpperCase();
+    const fone = normalizarWhatsappServer(p?.whatsapp);
+    const em = Number(p?.entregueEm || p?.atualizadoEm || p?.criadoEm || 0);
+    if (!fone || p.tipoFluxo === 'coleta_reversa' || !['ENTREGUE', 'CONCLUIDO', 'CONCLUIDA'].includes(status) || em < desde) return;
+    const c = mapa[fone] || (mapa[fone] = { total: 0, em: 0, nome: '' });
+    c.total += 1;
+    if (em >= c.em) { c.em = em; c.nome = String(p.destinatario || '').slice(0, 60); }
+  });
+  return mapa;
+}
+function progressoFidelidade(total, trocadas, n) {
+  const saldo = Math.max(0, total - trocadas);
+  return { premios: Math.floor(saldo / n), compras: saldo % n };
+}
+async function fidelidade(req, res, requester) {
+  const body = req.body || {};
+  const uid = requester.uid;
+  const falha = (codigo, motivo) => res.status(codigo).json({ error: motivo, motivo });
+  const ler = async (caminho) => (await db.ref(caminho).once('value')).val();
+  const tipo = await ler(`usuarios/${uid}/tipo`);
+
+  if (body.acao === 'meu') {
+    if (tipo !== 'cliente') return falha(403, 'so_cliente');
+    const fone = normalizarWhatsappServer(await ler(`usuarios/${uid}/whatsapp`));
+    // O telefone precisa ser mesmo desta conta.
+    if (!fone || (await ler(`clientesGlobais/${fone}/uid`)) !== uid) return res.status(200).json({ lojas: [] });
+    const uids = [...new Set(Object.values((await ler(`pedidosPorCliente/${fone}`)) || {}).map((x) => String(x?.lojistaUid || '')))].filter((x) => /^[\w-]{1,128}$/.test(x)).slice(0, 50);
+    const lojas = (await Promise.all(uids.map(async (loja) => {
+      const cfg = await ler(`fidelidadeLojas/${loja}`);
+      if (cfg?.ativo !== true) return null;
+      const [compras, trocadas, nomeLoja, nome] = await Promise.all([comprasFidelidade(loja, Number(cfg.desde || 0)), ler(`fidelidadeUsos/${loja}/${fone}`), ler(`usuarios/${loja}/loja`), ler(`usuarios/${loja}/nome`)]);
+      return { loja: String(nomeLoja || nome || 'Loja').slice(0, 60), meta: cfg.compras, ...progressoFidelidade(compras[fone]?.total || 0, Number(trocadas || 0), cfg.compras) };
+    }))).filter(Boolean);
+    return res.status(200).json({ lojas: lojas.sort((a, b) => b.premios - a.premios || b.compras / b.meta - a.compras / a.meta) });
+  }
+
+  if (tipo !== 'loja') return falha(403, 'so_loja');
+  if (body.acao === 'configurar') {
+    if (typeof body.ativo !== 'boolean' || !Number.isInteger(body.compras) || body.compras < 2 || body.compras > FIDELIDADE_MAX_COMPRAS) return falha(400, 'invalido');
+    // Pausar e voltar não zera a contagem: "desde" é sempre a primeira vez que a loja ligou.
+    await db.ref(`fidelidadeLojas/${uid}`).transaction((x) => ({ ativo: body.ativo, compras: body.compras, desde: Number(x?.desde) || (body.ativo ? Date.now() : null) }));
+    return res.status(200).json({ ok: true });
+  }
+  const cfg = await ler(`fidelidadeLojas/${uid}`);
+  if (body.acao === 'listar') {
+    if (!cfg?.desde) return res.status(200).json({ ativo: false, compras: Number(cfg?.compras || 10), clientes: [] });
+    const [mapa, usos] = await Promise.all([comprasFidelidade(uid, Number(cfg.desde)), ler(`fidelidadeUsos/${uid}`)]);
+    const clientes = Object.entries(mapa).map(([whatsapp, c]) => ({ whatsapp, nome: c.nome || 'Cliente', em: c.em, trocadas: Number(usos?.[whatsapp] || 0), ...progressoFidelidade(c.total, Number(usos?.[whatsapp] || 0), cfg.compras) }));
+    return res.status(200).json({ ativo: cfg.ativo === true, compras: cfg.compras, clientes: clientes.sort((a, b) => b.premios - a.premios || b.compras - a.compras || b.em - a.em).slice(0, 200) });
+  }
+  if (body.acao === 'usar') {
+    const fone = normalizarWhatsappServer(body.whatsapp);
+    if (!fone || !Number.isInteger(body.trocadas)) return falha(400, 'invalido');
+    if (cfg?.ativo !== true) return falha(409, 'desligada');
+    const total = (await comprasFidelidade(uid, Number(cfg.desde || 0)))[fone]?.total || 0;
+    let motivo = '';
+    // "trocadas" é o que a tela mostrava: dois toques seguidos não gastam dois prêmios.
+    const t = await db.ref(`fidelidadeUsos/${uid}/${fone}`).transaction((x) => {
+      motivo = '';
+      const atual = Number(x || 0);
+      if (atual !== body.trocadas) motivo = 'ja_usado';
+      else if (total - atual < cfg.compras) motivo = 'sem_premio';
+      return motivo ? undefined : atual + cfg.compras;
+    });
+    if (!t.committed) return falha(409, motivo || 'ja_usado');
+    return res.status(200).json({ ok: true });
+  }
+  return falha(400, 'invalido');
+}
+
+// ===== [CURTIR E SALVAR ANÚNCIO] (2026-12-26) =====
+// anunciosReacoes/{uid} guarda o que cada cliente curtiu e salvou; o total fica no próprio anúncio
+// (curtidas, salvos). Só o servidor grava, então cada conta conta uma vez.
+async function reagirAnuncio(req, res, requester) {
+  const { anuncioId, tipo, ligado } = req.body || {};
+  const uid = requester.uid;
+  const falha = (codigo, motivo) => res.status(codigo).json({ error: motivo, motivo });
+  if (typeof anuncioId !== 'string' || !/^[\w-]{5,60}$/.test(anuncioId) || !['curtidas', 'salvos'].includes(tipo) || typeof ligado !== 'boolean') return falha(400, 'invalido');
+  const ler = async (caminho) => (await db.ref(caminho).once('value')).val();
+  const [conta, publico] = await Promise.all([ler(`usuarios/${uid}/tipo`), ler(`banners/${anuncioId}/publico`)]);
+  if (conta !== 'cliente') return falha(403, 'so_cliente');
+  if (publico !== 'pubflex' && publico !== 'descobrir') return falha(404, 'indisponivel');
+  const refMinha = db.ref(`anunciosReacoes/${uid}/${tipo}/${anuncioId}`);
+  let mudou = false;
+  await refMinha.transaction((x) => {
+    mudou = Boolean(x) !== ligado;
+    return mudou ? (ligado ? Date.now() : null) : x;
+  });
+  let total;
+  if (mudou) {
+    const t = await db.ref(`banners/${anuncioId}`).transaction((b) => (b === null ? b : { ...b, [tipo]: Math.max(0, Number(b[tipo] || 0) + (ligado ? 1 : -1)) }));
+    total = Number(t.snapshot.val()?.[tipo] || 0);
+  } else total = Number(await ler(`banners/${anuncioId}/${tipo}`) || 0);
+  return res.status(200).json({ ligado, total });
+}
+
+// ===== [ANÚNCIOS DA LOJA E QUIZ] (2026-12-26) =====
+// O master cadastra o anúncio com as moedas e o limite; a loja escreve as perguntas e o anúncio
+// entra no ar sozinho. Depois de enviado o quiz não muda (quem já respondeu não pode ser prejudicado).
+async function anunciosLoja(req, res, requester) {
+  const body = req.body || {};
+  const uid = requester.uid;
+  const falha = (codigo, motivo) => res.status(codigo).json({ error: motivo, motivo });
+  const ler = async (caminho) => (await db.ref(caminho).once('value')).val();
+  if ((await ler(`usuarios/${uid}/tipo`)) !== 'loja') return falha(403, 'so_loja');
+
+  if (body.acao === 'listar') {
+    const meus = Object.entries((await db.ref('banners').orderByChild('lojistaUid').equalTo(uid).once('value')).val() || {})
+      .filter(([, b]) => b.publico === 'pubflex' && !b.rascunho);
+    const anuncios = await Promise.all(meus.map(async ([id, b]) => {
+      const q = (await ler(`bannersQuiz/${id}`)) || {};
+      return {
+        id, titulo: b.titulo || '', imagemUrl: b.imagemUrl || '', formato: b.formato || '4/5', ativo: b.ativo === true, aguardandoQuiz: b.aguardandoQuiz === true,
+        inicio: Number(b.inicio || 0), fim: Number(b.fim || 0), criadoEm: Number(b.criadoEm || 0), curtidas: Number(b.curtidas || 0), salvos: Number(b.salvos || 0),
+        moedas: Number(q.moedas || b.quiz?.moedas || 0), limite: Number(q.limite || 0), ganharam: Number(q.pagos || 0),
+        perguntas: Object.values(b.quiz?.perguntas || {}).map((p) => ({ p: String(p.p || ''), o: Object.values(p.o || {}).map(String) })), gabarito: Object.values(q.gabarito || {}).map(Number)
+      };
+    }));
+    return res.status(200).json({ anuncios: anuncios.sort((a, b) => b.criadoEm - a.criadoEm) });
+  }
+
+  if (body.acao === 'quiz') {
+    if (typeof body.anuncioId !== 'string' || !/^[\w-]{5,60}$/.test(body.anuncioId)) return falha(400, 'invalido');
+    const limpo = (v, max) => String(typeof v === 'string' ? v : '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+    const recebidas = Array.isArray(body.perguntas) ? body.perguntas : [];
+    if (!recebidas.length || recebidas.length > 3) return falha(400, 'invalido');
+    const perguntas = [];
+    const gabarito = [];
+    for (const x of recebidas) {
+      const p = limpo(x?.p, 120);
+      const o = Array.isArray(x?.o) ? x.o.map((v) => limpo(v, 60)) : [];
+      if (p.length < 3 || o.length < 2 || o.length > 3 || o.some((v) => !v) || new Set(o.map((v) => v.toLowerCase())).size !== o.length) return falha(400, 'invalido');
+      if (!Number.isInteger(x.certa) || x.certa < 0 || x.certa >= o.length) return falha(400, 'invalido');
+      perguntas.push({ p, o });
+      gabarito.push(x.certa);
+    }
+    const anuncio = await ler(`banners/${body.anuncioId}`);
+    if (!anuncio || anuncio.lojistaUid !== uid || anuncio.publico !== 'pubflex') return falha(404, 'indisponivel');
+    const cfg = (await ler(`bannersQuiz/${body.anuncioId}`)) || {};
+    if (anuncio.aguardandoQuiz !== true || !(Number(cfg.moedas) > 0) || !(Number(cfg.limite) > 0)) return falha(409, 'ja_enviado');
+    // O gabarito entra só uma vez, mesmo com dois toques ao mesmo tempo.
+    const g = await db.ref(`bannersQuiz/${body.anuncioId}/gabarito`).transaction((x) => (x === null ? gabarito : undefined));
+    if (!g.committed) return falha(409, 'ja_enviado');
+    await db.ref(`banners/${body.anuncioId}`).update({ quiz: { moedas: Number(cfg.moedas), perguntas }, aguardandoQuiz: null, ativo: true });
+    return res.status(200).json({ ok: true });
+  }
+  return falha(400, 'invalido');
 }
 
 // ===== [AVALIAÇÃO DO ENTREGADOR] (2026-12-26) =====
@@ -1848,7 +2102,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
   }
 
   const path = (req.path || '/').replace(/\/+$/, '') || '/';
-  const rotasValidas = ['/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas'];
+  const rotasValidas = ['/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas'];
   if (!rotasValidas.includes(path)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -1924,6 +2178,18 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
     }
     if (path === '/trocar-moedas') {
       return await trocarMoedas(req, res, requester);
+    }
+    if (path === '/fidelidade') {
+      return await fidelidade(req, res, requester);
+    }
+    if (path === '/reagir-anuncio') {
+      return await reagirAnuncio(req, res, requester);
+    }
+    if (path === '/anuncios-loja') {
+      return await anunciosLoja(req, res, requester);
+    }
+    if (path === '/recompensas-loja') {
+      return await recompensasLoja(req, res, requester);
     }
     if (path === '/responder-quiz-anuncio') {
       return await responderQuizAnuncio(req, res, requester);

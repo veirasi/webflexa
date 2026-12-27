@@ -7,6 +7,7 @@
       <div id="modal-envio-step-1">
         <div class="sec" style="margin-top:6px"><h2>Cliente</h2><a onclick="fecharModalEnvioDetalhes();abrirModalNovoCliente()">+ Novo cliente</a></div>
         <div class="opt active" style="cursor:pointer" onclick="fecharModalEnvioDetalhes();abrirSeletorCliente()" title="Trocar cliente"><span id="fx-card-av"><span class="tile tile-brand"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span></span><div class="row-m"><b id="card-nome">---</b><small><span id="card-whatsapp">---</span> · <span id="card-endereco">---</span></small></div><span style="color:var(--muted)"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div>
+        <div id="fx-fid-pedido"></div>
         <span id="destino-personalizado-badge" class="bd bd-amber hidden mt8">Endereço alterado pra este envio</span>
         <a class="link" style="display:inline-block;margin:10px 2px 0" onclick="abrirEdicaoDestinoEnvio()">Entregar em outro endereço</a>
         <div id="edicao-destino-envio" class="card hidden mt12">
