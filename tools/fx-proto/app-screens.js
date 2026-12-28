@@ -95,26 +95,24 @@ screen({
       <!-- Depois do login quando a conta foi criada por CONVITE do lojista (link do WhatsApp, senha
            temporária) — o cliente confirma os dados e cria a senha dele (completarCadastroClienteRastreio). -->
       <form id="form-cliente-completar" class="hidden" onsubmit="return false">
-        <div class="fx-cla-topo"><button type="button" class="fx-cla-volta" onclick="fecharModalClienteAuth()" aria-label="Voltar">${ic('chevL', 22)}</button></div>
-        <h1 class="h-lg">Complete seu cadastro</h1>
-        <p class="lead">A loja já adiantou seus dados. Confira, ajuste se precisar e crie sua senha.</p>
-
-        <div class="sec"><h2>Seus dados</h2></div>
-        ${afld('Nome completo', { id: 'cliente-auth-completar-nome', icon: 'user', ph: 'Como você se chama', extra: 'autocomplete="name"' })}
-
-        <div class="sec"><h2>Endereço de entrega</h2><span class="tiny muted hidden" id="cliente-auth-completar-veio">A loja preencheu. Confira.</span></div>
-        ${afld('CEP', { id: 'cliente-auth-completar-cep', icon: 'pin', ph: '00000-000', extra: 'inputmode="numeric" maxlength="9" autocomplete="postal-code"' })}
-        ${afld('Rua', { id: 'cliente-auth-completar-rua', ph: 'Ex.: Av. Paulista', extra: 'autocomplete="address-line1"' })}
-        <div class="g2" style="gap:10px">${afld('Número', { id: 'cliente-auth-completar-num', ph: '123 ou S/N' })}${afld('Complemento', { id: 'cliente-auth-completar-comp', ph: 'Apto, bloco…' })}</div>
-        ${afld('Bairro', { id: 'cliente-auth-completar-bairro', ph: 'Bairro' })}
-        <div style="display:grid;grid-template-columns:1fr 84px;gap:10px">${afld('Cidade', { id: 'cliente-auth-completar-cidade', ph: 'Cidade', extra: 'autocomplete="address-level2"' })}${afld('UF', { id: 'cliente-auth-completar-estado', ph: 'CE', extra: 'maxlength="2" autocomplete="address-level1"' })}</div>
-
-        <div class="sec"><h2>Acesso</h2></div>
-        ${afld('Nova senha', { id: 'cliente-auth-completar-senha', type: 'password', icon: 'lock', ph: 'Letras e números, mín. 6', suffix: eye('cliente-auth-completar-senha'), extra: 'autocomplete="new-password"' })}
-        ${afld('E-mail', { id: 'cliente-auth-completar-email', type: 'email', icon: 'inbox', ph: 'voce@email.com', extra: 'autocomplete="email"' })}
-        <div class="note mt8" style="background:var(--surface-2)"><span>${ic('shield', 18)}</span><span>Sua senha é só sua, nem a loja vê. O e-mail serve para recuperar a senha.</span></div>
-        <label class="fx-cla-aceite"><input type="checkbox" id="cliente-auth-completar-ok"><span>Li e aceito os <a onclick="event.preventDefault();fxEmBreve('Termos de uso')">Termos de uso</a> e a <a onclick="event.preventDefault();abrirPrivacidadeLgpd()">Política de privacidade</a></span></label>
-        <button type="button" class="btn btn-primary mt16" id="cliente-auth-completar-ir" onclick="completarCadastroClienteRastreio()">Confirmar e ativar conta</button>
+        <header class="fx-cad-topo"><button type="button" class="fx-cla-volta" onclick="fecharModalClienteAuth()" aria-label="Voltar">${ic('chevL', 22)}</button><h1>Complete seu cadastro</h1></header>
+        <div class="fx-cad-corpo">
+          <section><h2>Seus dados</h2>
+            ${afld('Nome completo', { id: 'cliente-auth-completar-nome', ph: 'Como você se chama', extra: 'autocomplete="name"' })}
+          </section>
+          <section><h2>Onde você recebe</h2>
+            <div class="fx-cad-l fx-cad-cep">${afld('CEP', { id: 'cliente-auth-completar-cep', ph: '00000-000', extra: 'inputmode="numeric" maxlength="9" autocomplete="postal-code" oninput="fxCadCep(this)"' })}${afld('Número', { id: 'cliente-auth-completar-num', ph: '123 ou S/N' })}</div>
+            ${afld('Rua', { id: 'cliente-auth-completar-rua', ph: 'Nome da rua', extra: 'autocomplete="address-line1"' })}
+            <div class="fx-cad-l">${afld('Bairro', { id: 'cliente-auth-completar-bairro', ph: 'Bairro' })}${afld('Complemento', { id: 'cliente-auth-completar-comp', ph: 'Apto, bloco' })}</div>
+            <div class="fx-cad-l fx-cad-uf">${afld('Cidade', { id: 'cliente-auth-completar-cidade', ph: 'Cidade', extra: 'autocomplete="address-level2"' })}${afld('UF', { id: 'cliente-auth-completar-estado', ph: 'CE', extra: 'maxlength="2" autocapitalize="characters" autocomplete="address-level1"' })}</div>
+          </section>
+          <section><h2>Seu acesso</h2>
+            ${afld('E-mail', { id: 'cliente-auth-completar-email', type: 'email', ph: 'voce@email.com', extra: 'inputmode="email" autocomplete="email"' })}
+            ${afld('Crie uma senha', { id: 'cliente-auth-completar-senha', type: 'password', ph: '6 ou mais, letras e números', suffix: `<button type="button" class="fx-cla-olho" onclick="fxClaOlho('cliente-auth-completar-senha', this)" aria-label="Mostrar senha">${ic('eye', 20)}</button>`, extra: 'autocomplete="new-password"' })}
+          </section>
+          <label class="fx-cla-aceite"><input type="checkbox" id="cliente-auth-completar-ok"><span>Aceito os <a onclick="event.preventDefault();fxEmBreve('Termos de uso')">Termos de uso</a> e a <a onclick="event.preventDefault();abrirPrivacidadeLgpd()">Política de privacidade</a></span></label>
+        </div>
+        <footer class="fx-cad-pe"><p id="fx-cad-erro" role="alert"></p><button type="button" class="fx-cla-ir" id="cliente-auth-completar-ir" onclick="completarCadastroClienteRastreio()">Criar conta</button></footer>
       </form>
     </div>
   </div>`,
@@ -394,12 +392,12 @@ screen({
 screen({
   id: 'app-seletor-cliente', group: 'app', title: 'App · escolher cliente (sheet)',
   html: () => `<div class="scrim" onclick="fecharSeletorCliente()"></div>
-  <div class="sheet" onclick="event.stopPropagation()" style="max-height:88%">
+  <div class="sheet" onclick="event.stopPropagation()" style="max-height:88%;padding-bottom:0">
     <div class="sheet-h"><h2 class="h-md">Novo pedido</h2><button type="button" class="ab-btn" onclick="fecharSeletorCliente()" aria-label="Fechar">${ic('x', 18)}</button></div>
     <label class="search" style="box-shadow:none">${ic('search', 18)}<input type="text" id="buscar-cliente" placeholder="Buscar cliente por nome ou WhatsApp" oninput="renderClientesSelector(this.value)" style="flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:15px;color:var(--ink)"></label>
     <div class="sec"><h2>Seus clientes</h2><span class="tiny muted">deslize para editar</span></div>
     <div class="list" id="clientes-sheet-list"></div>
-    <button type="button" class="btn btn-primary mt16" onclick="abrirNovoClientePeloSeletor()">${ic('plus', 18)} Novo cliente</button>
+    <div class="fx-sheet-foot"><button type="button" class="btn btn-primary" onclick="abrirNovoClientePeloSeletor()">${ic('plus', 18)} Novo cliente</button></div>
   </div>`,
 });
 
@@ -515,6 +513,8 @@ screen({
       <div class="map-wrap mt12" style="height:160px;background:var(--surface-2)"><iframe id="envio-detalhe-map" title="Mapa do envio" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="about:blank" style="width:100%;height:100%;border:0;display:block"></iframe></div>
       <div class="sec"><h2>Cliente</h2></div>
       <div class="card flex"><span id="fx-detalhe-cli-av">${tile('user', 'brand')}</span><div class="grow" style="min-width:0"><b id="envio-detalhe-cliente" style="display:block">--</b><div class="tiny muted" id="fx-detalhe-cli-end" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">--</div><span id="envio-detalhe-whatsapp" style="display:none">--</span></div><button type="button" class="ab-btn" onclick="fxWhatsDetalhe()" aria-label="WhatsApp do cliente">${ic('whats', 19)}</button><button type="button" class="ab-btn" onclick="fxLigarDetalhe()" aria-label="Ligar para o cliente">${ic('phone', 18)}</button></div>
+      <!-- Fotos que o entregador anexou (fxFotosLoja). -->
+      <div id="fx-detalhe-fotos" style="display:none"><div class="sec"><h2>Fotos do entregador</h2></div><div id="fx-detalhe-fotos-in" class="fx-fotos-ent"></div></div>
       <!-- Avaliação do entregador pela loja: só em pedido entregue (fxAtualizarDetalheEnvio); conteúdo em fxAvalLoja. -->
       <div id="fx-detalhe-avaliar" style="display:none">
         <div class="sec"><h2>Avalie a entrega</h2></div>

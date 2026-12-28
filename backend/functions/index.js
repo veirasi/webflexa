@@ -133,7 +133,9 @@ function esperaContadaMs(espera, agora) {
   return Math.max(0, fim - inicio - pausado);
 }
 function esperaMinutosTaxa(espera, agora) {
-  return Math.max(0, Math.round(esperaContadaMs(espera, agora) / 60000) - TAXA_ESPERA_GRACE_MIN);
+  // Cada minuto depois do tempo grátis conta quando começa: não existe intervalo sem taxa.
+  const extra = esperaContadaMs(espera, agora) - TAXA_ESPERA_GRACE_MIN * 60000;
+  return extra < 0 ? 0 : Math.floor(extra / 60000) + 1;
 }
 const TAXA_SUBIR_FIXA = 6;
 
@@ -2305,15 +2307,21 @@ async function chatEntrega(req, res, requester) {
   }
   const { dados: pacote } = await resolverEnvioLojista(lojistaUid, pacoteId);
   const situacao = (x) => String(x?.statusRaw || x?.status || '').toUpperCase();
-  const aberto = !!pacote && !CHAT_FIM_ROTA.includes(situacao(rota)) && !CHAT_FIM_PACOTE.includes(situacao(pacote));
+  const vivo = !!pacote && !pacote.devolucaoStatus && !CHAT_FIM_ROTA.includes(situacao(rota)) && !CHAT_FIM_PACOTE.includes(situacao(pacote));
+  // Só conversa e liga enquanto o entregador vai até este cliente (dono, 28/12).
+  const reversa = pacote?.tipoFluxo === 'coleta_reversa';
+  const naVez = vivo && (Number(pacote.esperaEntrega?.chegouEm) > 0 || (!reversa && Number(pacote.corridaIniciadaEm) > 0)
+    || Number(await ler(`rastreioPublico/${rotaId}/pacotes/${pacoteId}/aCaminhoEm`)) > 0);
+  const aberto = vivo && naVez;
+  const fora = !vivo ? 'encerrado' : naVez ? '' : 'fora_da_vez';
 
   // Se a rota trocou de entregador, a conversa do anterior não aparece para o novo.
   const base = `chatEntrega/${token}`;
   const antes = await ler(`${base}/meta/entregadorUid`);
   if (antes !== entregadorUid) await db.ref(base).set({ meta: { entregadorUid } });
 
-  if (body.acao === 'abrir') return res.status(200).json({ token, aberto });
-  if (!aberto) return falha(409, 'encerrado');
+  if (body.acao === 'abrir') return res.status(200).json({ token, aberto, ...(fora ? { motivo: fora } : {}) });
+  if (!aberto) return falha(409, fora);
 
   if (body.acao === 'telefone' && !requester) {
     const telefone = String((await ler(`usuarios/${entregadorUid}/whatsapp`)) || '').replace(/\D/g, '');
@@ -2500,6 +2508,7 @@ async function presencaEntrega(req, res, requester) {
   // A chegada é marcada com a hora do servidor: relógio errado no celular não muda a taxa.
   if (requester && body.acao === 'chegou') {
     if (pacote.devolucaoStatus) return falha(409, 'encerrado');
+    if (pacote.tipoFluxo !== 'coleta_reversa' && rota.coletaConfirmada !== true) return falha(409, 'sem_coleta');
     const em = chegouEm || agora;
     await marcarPresencaServer(lojistaUid, rotaId, pacoteId, 'chegouEm', em);
     await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ entregadorChegou: true });
@@ -3116,6 +3125,9 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       if (!pacote) {
         return res.status(404).json({ error: 'Envio não encontrado' });
       }
+
+      // Sem o código da loja na coleta não há entrega.
+      if (pacote.tipoFluxo !== 'coleta_reversa' && rota.coletaConfirmada !== true) return res.status(409).json({ error: 'sem_coleta', motivo: 'sem_coleta' });
 
       // Sem a taxa paga não há entrega, e o código que vale é o do servidor (dono, 28/12).
       if (pacote.tipoFluxo !== 'coleta_reversa' && !pacote.esperaEntrega?.finalizada) {

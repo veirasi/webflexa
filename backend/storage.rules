@@ -79,6 +79,16 @@ service firebase.storage {
         && request.resource.contentType.matches('application/pdf|image/(jpeg|png)');
     }
 
+    // Fotos que o entregador tira na coleta e na entrega (2026-12-28). Só ele envia, na própria pasta,
+    // e a foto não pode ser trocada nem apagada. A loja abre pelo link salvo no pedido.
+    match /fotosEntrega/{uid}/{arquivo} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+    }
+
     // Tudo o mais fica bloqueado por padrão.
     match /{allPaths=**} {
       allow read, write: if false;

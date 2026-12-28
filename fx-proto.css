@@ -8,6 +8,11 @@
 .fxs .check.fx-on{background:var(--brand);border-color:var(--brand);color:#fff}
 .fxs a.link{cursor:pointer}
 /* Barra inferior real do app (#main-nav) com o visual da barra do protótipo */
+#main-nav #fx-barra-entrega{position:absolute;left:0;right:0;bottom:calc(100% + 10px);width:100%;height:52px;display:flex;flex-direction:row;align-items:center;gap:10px;padding:0 16px;border:0;border-radius:18px;background:#6a3df0;color:#fff;font:600 15px 'Geist',system-ui,sans-serif;box-shadow:0 14px 30px -12px #4a1fd0b3;cursor:pointer}
+#main-nav #fx-barra-entrega>i{width:9px;height:9px;flex:none;border-radius:99px;background:#5ee0a0}
+#main-nav #fx-barra-entrega>b{flex:1;text-align:left;font-weight:650}
+#main-nav #fx-barra-entrega>span{display:flex;align-items:center;gap:4px;color:#fff;font-size:14px}
+body.fx-com-barra .view.active{padding-bottom:180px}
 body #main-nav{position:fixed;left:0;right:0;margin:0 auto;width:calc(100% - 28px);max-width:402px;bottom:calc(22px + env(safe-area-inset-bottom,0px));height:70px;border-radius:26px;align-items:center;justify-content:space-around;padding:0 6px;background:color-mix(in srgb,#15121e 92%,transparent);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 18px 40px -14px #15121e99,inset 0 1px 0 #ffffff14;border:0;z-index:50;font-family:'Geist',system-ui,sans-serif}
 body #main-nav #nav-active-indicator{display:none}
 body #main-nav .nav-item{flex:1;height:56px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:#8d88a3;text-decoration:none;background:none;transition:color .2s}
@@ -1281,9 +1286,6 @@ body.usuario-entregador #modal-pagamento .body{padding-bottom:120px!important}
 .fxs #info-perfil-body .fx-ajuda p,.fxs .fx-ajuda p{margin:0;padding:0 16px 16px}
 .fxs .fx-hist-filtro.on{color:#fff;background:var(--brand);border-color:var(--brand)}
 @media (max-width:767px){body.usuario-entregador #modal-pagamento .ab>.ab-btn:first-child{visibility:hidden}}
-.fxs .fx-coleta-codigo label{display:block;margin-bottom:4px}
-.fxs .fx-coleta-codigo input{flex:1;min-width:0;border:0;outline:0;background:none;font:700 26px ui-monospace,monospace;letter-spacing:.2em;color:var(--ink);padding:0}
-.fxs .fx-coleta-codigo .ic{color:var(--muted);flex:none}
 /* Entrega em andamento (protótipo ent-navegacao), tela cheia por cima da folha da rota */
 .fxs.fx-entrega-tela{position:fixed;inset:0;z-index:12600;display:flex;justify-content:center;background:#0c0914}
 .fxs .fx-entrega-in{position:relative!important;width:100%;max-width:430px;height:100%;overflow:hidden}
@@ -1655,14 +1657,40 @@ body.modo-rastreio-publico .container:has(#view-rastreio-publico.active){padding
 @keyframes claEspera{to{background-position:-100% 0}}
 /* Convite da loja: mesmo visual da entrada do cliente */
 .fxs .scr:has(>#fx-cla),.fxs .scr:has(>#fx-cla) .body{background:#fff}
-.fxs #form-cliente-completar .fx-cla-topo{position:relative;height:calc(env(safe-area-inset-top,0px) + 72px);margin:0 -40px 26px;background:#ffb020}
-.fxs .scr:has(>#fx-cla) .body{padding-top:0}
-.fxs #form-cliente-completar .fx-cla-volta{left:36px}
-.fxs #form-cliente-completar .inp{padding:0;border:0;border-bottom:2px solid #17141f;border-radius:0;background:none;box-shadow:none}
-.fxs #form-cliente-completar .inp:focus-within{border-color:#6a3df0;box-shadow:none}
-.fxs #form-cliente-completar .inp input{font-size:18px;font-weight:600}
-.fxs #form-cliente-completar .btn-primary{border-radius:99px;background:#17141f;box-shadow:none}
-.fxs #form-cliente-completar .note{background:#fff4de!important;color:#17141f}
+/* Complete seu cadastro: o topo e o botão ficam parados, só o meio rola. */
+.fxs #fx-cla+.body:has(>form:not(.hidden)){padding:0;overflow:hidden;height:100%}
+.fxs #form-cliente-completar:not(.hidden){height:100%;display:flex;flex-direction:column;background:#fff;color:#17141f}
+.fxs .fx-cad-topo{flex:none;display:flex;align-items:center;gap:14px;padding:calc(env(safe-area-inset-top,0px) + 14px) 20px 14px;background:#fff;border-bottom:1px solid #ece9f4}
+.fxs .fx-cad-topo .fx-cla-volta{position:static;flex:none;background:#f3f1f8}
+.fxs .fx-cad-topo h1{margin:0;font-size:21px;line-height:1.15;font-weight:700;letter-spacing:-.025em;color:#17141f}
+.fxs .fx-cad-corpo{flex:1;min-height:0;overflow-y:auto;padding:4px 20px 24px;scrollbar-width:none}
+.fxs .fx-cad-corpo>*{max-width:520px;margin-left:auto!important;margin-right:auto!important}
+.fxs .fx-cad-corpo h2{margin:24px 0 12px;font-size:17px;font-weight:700;letter-spacing:-.02em;color:#17141f}
+.fxs .fx-cad-corpo .fld{display:block;margin:0 0 12px;min-width:0}
+.fxs .fx-cad-corpo .fld-l{display:block;margin:0 0 6px;font-size:13.5px;font-weight:600;color:#4a4560}
+.fxs .fx-cad-corpo .inp{height:52px;padding:0 14px;border:1.5px solid transparent;border-radius:14px;background:#f3f1f8;box-shadow:none}
+.fxs .fx-cad-corpo .inp:focus-within{border-color:#6a3df0;background:#fff}
+.fxs .fx-cad-corpo .inp.erro{border-color:#c8283c;background:#fff}
+.fxs .fx-cad-corpo .inp input{min-width:0;width:100%;font-size:16.5px;font-weight:550;color:#17141f}
+.fxs .fx-cad-corpo .inp input::placeholder{color:#716b85;font-weight:450}
+.fxs .fx-cad-l{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.fxs .fx-cad-uf{grid-template-columns:minmax(0,1fr) 76px}
+.fxs .fx-cad-pe{flex:none;padding:12px 20px calc(env(safe-area-inset-bottom,0px) + 14px);background:#fff;border-top:1px solid #ece9f4}
+.fxs .fx-cad-pe .fx-cla-ir{max-width:520px;margin:0 auto;background:#6a3df0}
+.fxs .fx-cad-pe p{max-width:520px;margin:0 auto 10px;font-size:14px;line-height:1.35;font-weight:550;color:#b3172b}
+.fxs .fx-cad-pe p:empty{display:none}
+/* Foto da entrega */
+.fxs .fx-entrega-foto{position:relative;box-sizing:border-box;padding:14px;min-height:72px}
+.fxs .fx-entrega-foto .grow{min-width:0}
+.fxs .fx-entrega-foto .grow>*{display:block}
+.fxs .fx-entrega-foto img{width:48px;height:48px;border-radius:13px;object-fit:cover;flex:none}
+.fxs .fx-entrega-foto input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.fxs .fx-entrega-foto:focus-within{border-color:var(--brand)}
+.fxs .fx-fotos-ent{display:flex;flex-wrap:wrap;gap:12px}
+.fxs .fx-fotos-ent a{width:104px;color:var(--ink);text-decoration:none;font-size:13.5px}
+.fxs .fx-fotos-ent img{display:block;width:104px;height:104px;border-radius:16px;object-fit:cover;background:var(--surface-2);margin-bottom:6px}
+.fxs .fx-fotos-ent :is(b,small){display:block}
+.fxs .fx-fotos-ent small{color:var(--muted)}
 /* Entrada da loja/entregador: caminho para quem recebe encomendas */
 .fxs .fx-sou-cliente{height:44px;border:0;background:none;color:#cfc8e6;font:500 14.5px var(--font);cursor:pointer}
 .fxs .fx-sou-cliente b{color:#fff;font-weight:650;text-decoration:underline;text-underline-offset:3px}
