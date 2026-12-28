@@ -113,6 +113,31 @@ async function routeGoogleDistanceMatrix(origin, destination, apiKey) {
 // valor que o servidor de fato grava.
 const TAXA_ESPERA_GRACE_MIN = 5;
 const TAXA_ESPERA_POR_MIN = 1;
+// Tempo de espera que conta para a taxa (dono, 28/12). Começa no "Cheguei" e desconta as pausas:
+// "Estou aqui" e ver o código pausam 3 minutos, uma vez cada; "Cliente chegou" para tudo até o entregador
+// desfazer. A MESMA conta existe no app e no servidor: mude nos dois.
+const ESPERA_PAUSA_MS = 3 * 60 * 1000;
+function esperaContadaMs(espera, agora) {
+  const n = (v) => Number(v) || 0;
+  const e = espera || {};
+  const inicio = n(e.chegouEm);
+  if (!inicio) return 0;
+  const fim = n(e.paradaEm) ? Math.min(n(e.paradaEm), agora) : agora;
+  const faixas = [e.pausaAquiEm, e.pausaCodigoEm].map(n).filter(Boolean).map((de) => [de, de + ESPERA_PAUSA_MS])
+    .concat(Object.entries(e.paradas || {}).map(([k, ate]) => [n(k.slice(1)), n(ate)]))
+    .sort((a, b) => a[0] - b[0]);
+  let pausado = 0;
+  let ate = inicio;
+  faixas.forEach(([de, fimFaixa]) => {
+    const a = Math.max(de, ate);
+    const b = Math.min(fimFaixa, fim);
+    if (b > a) { pausado += b - a; ate = b; }
+  });
+  return Math.max(0, fim - inicio - pausado);
+}
+function esperaMinutosTaxa(espera, agora) {
+  return Math.max(0, Math.round(esperaContadaMs(espera, agora) / 60000) - TAXA_ESPERA_GRACE_MIN);
+}
 const TAXA_SUBIR_FIXA = 6;
 
 // Este app grava envio em DOIS modelos de dados dependendo de qual fluxo criou
@@ -936,8 +961,7 @@ async function calcularPendenciasCliente(lojistaUid, pacoteId) {
     valorSubida = espera.subirStatus === 'pago' ? 0 : Number(espera.valorSubidaCongelado || 0);
     valorCobranca = cobrancaPendente ? Number(cobranca.valorCongelado || 0) : 0;
   } else {
-    const chegouEm = Number(espera.chegouEm) || 0;
-    const minutosEspera = chegouEm ? Math.max(0, Math.round((Date.now() - chegouEm) / 60000) - TAXA_ESPERA_GRACE_MIN) : 0;
+    const minutosEspera = esperaMinutosTaxa(espera, Date.now());
     valorEspera = espera.esperaStatus === 'pago' ? 0 : Number((minutosEspera * TAXA_ESPERA_POR_MIN).toFixed(2));
     valorSubida = espera.subirStatus === 'aceito' ? TAXA_SUBIR_FIXA : 0;
     valorCobranca = cobrancaPendente ? (Number(cobranca.valor) || 0) : 0;
@@ -2393,6 +2417,10 @@ async function marcarPresencaServer(lojistaUid, rotaId, pacoteId, campo, em) {
   await syncEnvioFields(lojistaUid, pacoteId, { [`esperaEntrega/${campo}`]: em });
   await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ [campo]: em });
 }
+async function marcarEsperaServer(lojistaUid, rotaId, pacoteId, campos) {
+  await syncEnvioFields(lojistaUid, pacoteId, Object.fromEntries(Object.entries(campos).map(([k, v]) => [`esperaEntrega/${k}`, v])));
+  await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update(campos);
+}
 async function presencaEntrega(req, res, requester) {
   const body = req.body || {};
   const falha = (codigo, motivo, extra = {}) => res.status(codigo).json({ error: motivo, motivo, ...extra });
@@ -2438,11 +2466,47 @@ async function presencaEntrega(req, res, requester) {
     return res.status(200).json({ ok: true, naoReconhecido: true });
   }
 
+  // A chegada é marcada com a hora do servidor: relógio errado no celular não muda a taxa.
+  if (requester && body.acao === 'chegou') {
+    if (pacote.devolucaoStatus) return falha(409, 'encerrado');
+    const em = chegouEm || agora;
+    await marcarPresencaServer(lojistaUid, rotaId, pacoteId, 'chegouEm', em);
+    await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ entregadorChegou: true });
+    return res.status(200).json({ ok: true, em, agora });
+  }
+
   if (!chegouEm) return falha(409, 'nao_chegou');
+  const paradaEm = Number(espera.paradaEm) || 0;
   if (!requester) {
-    if (body.acao !== 'aqui') return falha(400, 'invalido');
-    await marcarPresencaServer(lojistaUid, rotaId, pacoteId, 'aquiEm', agora);
-    return res.status(200).json({ ok: true, em: agora });
+    if (body.acao === 'aqui') {
+      const pausar = !paradaEm && !Number(espera.pausaAquiEm);
+      await marcarEsperaServer(lojistaUid, rotaId, pacoteId, { aquiEm: agora, ...(pausar ? { pausaAquiEm: agora } : {}) });
+      return res.status(200).json({ ok: true, em: agora, pausou: pausar });
+    }
+    // Ver o código sem taxa pendente. soPausa: o código já abriu porque o cliente dispensou a porta.
+    if (body.acao === 'codigo') {
+      const soPausa = body.soPausa === true;
+      const pend = await calcularPendenciasCliente(lojistaUid, pacoteId);
+      if (!pend || pend.valorTotal > 0) return falha(409, 'taxa');
+      const porta = await ler(`rastreioPublico/${rotaId}/pacotes/${pacoteId}/subirStatus`);
+      if (['pendente', 'aceito'].includes(porta)) return falha(409, 'porta');
+      const pausar = !paradaEm && !Number(espera.pausaCodigoEm);
+      if (pausar) await marcarEsperaServer(lojistaUid, rotaId, pacoteId, { pausaCodigoEm: agora });
+      if (!soPausa) await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ codigoLiberado: true });
+      return res.status(200).json({ ok: true, em: agora, pausou: pausar });
+    }
+    return falha(400, 'invalido');
+  }
+
+  if (body.acao === 'cliente-chegou') {
+    const em = paradaEm || agora;
+    if (!paradaEm) await marcarEsperaServer(lojistaUid, rotaId, pacoteId, { paradaEm: em });
+    return res.status(200).json({ ok: true, em, agora });
+  }
+  // Tocou sem querer: volta a contar, e o tempo que ficou parado não entra na taxa.
+  if (body.acao === 'voltar-contar') {
+    if (paradaEm) await marcarEsperaServer(lojistaUid, rotaId, pacoteId, { [`paradas/p${paradaEm}`]: agora, paradaEm: null });
+    return res.status(200).json({ ok: true, em: agora, de: paradaEm });
   }
 
   if (body.acao === 'avisar') {
@@ -2454,7 +2518,7 @@ async function presencaEntrega(req, res, requester) {
     if (clienteUid) {
       await db.ref(`usuarios/${clienteUid}/notificacoes`).push({
         tipo: 'entregador_na_porta', titulo: 'O entregador está na porta',
-        mensagem: 'Abra o pedido e toque em "Estou aqui" para ele esperar por você.',
+        mensagem: 'Vá até ele e passe o código do pedido para receber.',
         rotaId, pacoteId, lida: false, criadoEm: agora
       }).catch(() => {});
     }
@@ -2467,6 +2531,7 @@ async function presencaEntrega(req, res, requester) {
   if (body.acao !== 'ausente') return falha(400, 'invalido');
 
   if (pacote.devolucaoStatus) return falha(409, 'ja_registrado');
+  if (paradaEm) return falha(409, 'cliente_chegou');
   const avisoEm = Number(espera.avisoEm) || 0;
   if (!avisoEm) return falha(409, 'sem_aviso');
   const inicio = Math.max(chegouEm, avisoEm);

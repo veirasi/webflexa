@@ -4181,6 +4181,58 @@ ${xref}
   var TAXA_MINIMA = { Standard: 5, Flash: 9 };
   var TAXA_ESPERA_GRACE_MIN = 5;
   var TAXA_ESPERA_POR_MIN = 1;
+  var ESPERA_PAUSA_MS = 3 * 60 * 1e3;
+  function esperaContadaMs(espera, agora) {
+    const n = (v) => Number(v) || 0;
+    const e = espera || {};
+    const inicio = n(e.chegouEm);
+    if (!inicio) return 0;
+    const fim = n(e.paradaEm) ? Math.min(n(e.paradaEm), agora) : agora;
+    const faixas = [e.pausaAquiEm, e.pausaCodigoEm].map(n).filter(Boolean).map((de) => [de, de + ESPERA_PAUSA_MS]).concat(Object.entries(e.paradas || {}).map(([k, ate2]) => [n(k.slice(1)), n(ate2)])).sort((a, b) => a[0] - b[0]);
+    let pausado = 0;
+    let ate = inicio;
+    faixas.forEach(([de, fimFaixa]) => {
+      const a = Math.max(de, ate);
+      const b = Math.min(fimFaixa, fim);
+      if (b > a) {
+        pausado += b - a;
+        ate = b;
+      }
+    });
+    return Math.max(0, fim - inicio - pausado);
+  }
+  function esperaMinutosTaxa(espera, agora) {
+    return Math.max(0, Math.round(esperaContadaMs(espera, agora) / 6e4) - TAXA_ESPERA_GRACE_MIN);
+  }
+  var fxDifRelogio = 0;
+  var fxAgora = () => Date.now() + fxDifRelogio;
+  function fxOuvirRelogio() {
+    try {
+      db.ref(".info/serverTimeOffset").on("value", (s) => {
+        const v = Number(s.val());
+        if (Number.isFinite(v)) fxDifRelogio = v;
+      });
+    } catch (e) {
+    }
+  }
+  setTimeout(fxOuvirRelogio, 0);
+  function fxEspera(espera) {
+    const agora = fxAgora();
+    const e = espera || {};
+    const ms = esperaContadaMs(e, agora);
+    const minutos = Math.round(ms / 6e4);
+    const parada = Number(e.paradaEm || 0);
+    const fimPausa = Math.max(...[e.pausaAquiEm, e.pausaCodigoEm].map((v) => Number(v) ? Number(v) + ESPERA_PAUSA_MS : 0));
+    const pausaMs = parada || !Number(e.chegouEm) ? 0 : Math.max(0, fimPausa - agora);
+    const cobrados = esperaMinutosTaxa(e, agora);
+    const valor = Number((cobrados * TAXA_ESPERA_POR_MIN).toFixed(2));
+    const taxa = valor > 0 ? `Taxa de ${precoParaMoeda(valor)}` : "Sem taxa";
+    const gratisMs = parada ? 0 : Math.max(0, TAXA_ESPERA_GRACE_MIN * 6e4 - ms);
+    const livreMs = gratisMs ? gratisMs + pausaMs : 0;
+    const fase = livreMs ? -1 : cobrados;
+    const texto = livreMs ? `Tempo gr\xE1tis: faltam ${fxMmSs(livreMs)}` : parada ? `Tempo parado \xB7 ${taxa}` : pausaMs ? `Tempo pausado por ${fxMmSs(pausaMs)} \xB7 ${taxa}` : cobrados > 0 ? `Aguardando h\xE1 ${minutos} min (${cobrados} min j\xE1 ${cobrados === 1 ? "gera" : "geram"} taxa)` : "O tempo gr\xE1tis terminou";
+    return { ms, minutos, parada, pausaMs, cobrados, valor, taxa, texto, livreMs, fase };
+  }
   var TAXA_SUBIR_FIXA = 6;
   var TAXA_POR_KM = { Standard: 1, Flash: 1.99 };
   var DISTANCIA_MINIMA_KM = 4;
@@ -9515,23 +9567,24 @@ ${xref}
       cronometroEsperaEntregadorTimer = null;
     }
   }
-  function iniciarCronometroEsperaEntregador(chegouEm) {
+  function iniciarCronometroEsperaEntregador(lerEspera) {
     pararCronometroEsperaEntregador();
-    const cobradosNoInicio = Math.max(0, Math.round((Date.now() - Number(chegouEm)) / 6e4) - TAXA_ESPERA_GRACE_MIN);
+    const faseNoInicio = fxEspera(lerEspera()).fase;
     cronometroEsperaEntregadorTimer = setInterval(() => {
       const el = document.getElementById("ent-sheet-cronometro-texto");
       if (!el) {
         pararCronometroEsperaEntregador();
         return;
       }
-      const minutosDesde = Math.max(0, Math.round((Date.now() - Number(chegouEm)) / 6e4));
-      const minutosCobrados = Math.max(0, minutosDesde - TAXA_ESPERA_GRACE_MIN);
-      if (minutosCobrados !== cobradosNoInicio) {
+      const x = fxEspera(lerEspera());
+      if (x.fase !== faseNoInicio) {
         renderSheetRotaEntregadorConteudo();
         return;
       }
-      el.textContent = `Aguardando h\xE1 ${minutosDesde} min${minutosDesde > TAXA_ESPERA_GRACE_MIN ? ` (${minutosCobrados} min j\xE1 geram taxa)` : ""}`;
-    }, 1e4);
+      document.querySelectorAll(".fx-espera-txt").forEach((n) => {
+        if (n.textContent !== x.texto) n.textContent = x.texto;
+      });
+    }, 1e3);
   }
   function fxEntregaHtml(d) {
     const tel = String(d.whatsapp || "").replace(/\D/g, "");
@@ -9562,20 +9615,20 @@ ${xref}
     </div></div>`;
   }
   function fxEsperaAnelHtml(espera) {
-    const chegouEm = Number(espera?.chegouEm || 0);
-    const passadoSeg = Math.max(0, Math.floor((Date.now() - chegouEm) / 1e3));
+    const x = fxEspera(espera);
+    const passadoSeg = Math.floor(x.ms / 1e3);
     const carenciaSeg = TAXA_ESPERA_GRACE_MIN * 60;
     const dentro = passadoSeg < carenciaSeg;
     const mostra = dentro ? passadoSeg : passadoSeg - carenciaSeg;
-    const mmss = (x) => String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0");
-    const minutos = Math.max(0, Math.round((Date.now() - chegouEm) / 6e4) - TAXA_ESPERA_GRACE_MIN);
+    const mmss = (x2) => String(Math.floor(x2 / 60)).padStart(2, "0") + ":" + String(x2 % 60).padStart(2, "0");
     const congelado = !!espera?.escolhaClienteCongeladoEm;
     const pago = espera?.esperaStatus === "pago";
-    const valor = pago ? Number(espera?.valorEsperaPago || 0) : congelado ? Number(espera?.valorEsperaCongelado || 0) : minutos * TAXA_ESPERA_POR_MIN;
-    const rotulo = pago ? "Taxa paga" : congelado ? "Pagamento em andamento" : dentro ? "Car\xEAncia" : "Taxa correndo";
-    const numero = pago || congelado ? precoParaMoeda(valor) : mmss(mostra);
-    const rodape = pago || congelado ? "cron\xF4metro parado" : dentro ? "de " + mmss(carenciaSeg) : precoParaMoeda(valor);
-    return FX.ring(dentro && !pago && !congelado ? passadoSeg / carenciaSeg : 1, 220, 14, "var(--amber)", `<div><small class="muted" style="font-size:13px">${rotulo}</small><div class="mono" style="font-size:${pago || congelado ? 32 : 46}px;font-weight:700;color:var(--ink);letter-spacing:-.02em">${numero}</div><small class="muted tiny">${rodape}</small></div>`);
+    const valor = pago ? Number(espera?.valorEsperaPago || 0) : congelado ? Number(espera?.valorEsperaCongelado || 0) : x.valor;
+    const rotulo = pago ? "Taxa paga" : congelado ? "Pagamento em andamento" : x.parada ? "Cliente chegou" : x.livreMs ? "Tempo gr\xE1tis" : x.pausaMs ? "Tempo pausado" : dentro ? "Car\xEAncia" : "Taxa correndo";
+    const fixo = pago || congelado || !!x.parada;
+    const numero = fixo ? precoParaMoeda(valor) : x.livreMs ? fxMmSs(x.livreMs) : x.pausaMs ? fxMmSs(x.pausaMs) : mmss(mostra);
+    const rodape = fixo ? "tempo parado" : x.livreMs ? "para o cliente aparecer" : x.pausaMs ? "volta a contar depois" : dentro ? "de " + mmss(carenciaSeg) : precoParaMoeda(valor);
+    return FX.ring(x.livreMs && !fixo ? Math.min(1, x.livreMs / (TAXA_ESPERA_GRACE_MIN * 6e4)) : x.pausaMs && !fixo ? x.pausaMs / ESPERA_PAUSA_MS : dentro && !fixo ? passadoSeg / carenciaSeg : 1, 220, 14, "var(--amber)", `<div><small class="muted" style="font-size:13px">${rotulo}</small><div class="mono" style="font-size:${fixo ? 32 : 46}px;font-weight:700;color:var(--ink);letter-spacing:-.02em">${numero}</div><small class="muted tiny">${rodape}</small></div>`);
   }
   var fxEntPainel = null;
   var fxEntPainelTimer = null;
@@ -9583,12 +9636,12 @@ ${xref}
   function fxAusencia(espera) {
     const e = espera || {};
     const n = (k) => Number(e[k] || 0);
-    const agora = Date.now();
+    const agora = fxAgora();
     const inicio = Math.max(n("chegouEm"), n("avisoEm"));
     const faltaMs = Math.max(0, FX_AUS.espera - (agora - inicio));
     const sinal = Math.max(n("aquiEm"), n("clienteFalouEm"), n("escolhaClienteCongeladoEm"));
     const pausaMs = sinal ? Math.max(0, Math.min(sinal + FX_AUS.pausa, inicio + FX_AUS.teto) - agora) : 0;
-    return { avisoEm: n("avisoEm"), chatEm: n("chatEm"), ligouEm: n("ligouEm"), aquiEm: n("aquiEm"), faltaMs, pausaMs, sinal: sinal === n("aquiEm") ? "aqui" : sinal === n("clienteFalouEm") ? "falou" : "pagando", pronto: !!n("avisoEm") && !faltaMs && !!n("chatEm") && !!n("ligouEm") && !pausaMs };
+    return { avisoEm: n("avisoEm"), chatEm: n("chatEm"), ligouEm: n("ligouEm"), aquiEm: n("aquiEm"), faltaMs, pausaMs, sinal: sinal === n("aquiEm") ? "aqui" : sinal === n("clienteFalouEm") ? "falou" : "pagando", pronto: !!n("avisoEm") && !faltaMs && !!n("chatEm") && !!n("ligouEm") && !pausaMs && !n("paradaEm") };
   }
   var fxMmSs = (ms) => {
     const x = Math.ceil(ms / 1e3);
@@ -9601,7 +9654,7 @@ ${xref}
     const linha = (feito, t, sub, acao = "") => `<div class="row fx-tentativa${feito ? " on" : ""}"><span class="check">${FX.ic("check", 14)}</span><div class="row-m"><b>${t}</b><small>${sub}</small></div>${acao}</div>`;
     const btn = (t, f) => `<button type="button" class="btn btn-sm btn-line" onclick="${f}">${t}</button>`;
     const ligar = tel ? `<a class="btn btn-sm btn-line" href="tel:+${tel.length <= 11 ? "55" + tel : tel}" onclick="fxEntPresenca('ligar')">Ligar</a>` : btn("Ligar", "fxEntPresenca('ligar')");
-    const aviso = a.pausaMs ? `<div class="note mt16 fx-aus-aqui" role="status"><span>${FX.ic("user", 18)}</span><span><b>${primeiro} ${{ aqui: "avisou que est\xE1 a\xED", falou: "respondeu no chat", pagando: "est\xE1 pagando pelo app" }[a.sinal]}.</b> Espere mais <b class="mono">${fxMmSs(a.pausaMs)}</b>. A taxa de espera continua contando.</span></div>` : "";
+    const aviso = a.pausaMs ? `<div class="note mt16 fx-aus-aqui" role="status"><span>${FX.ic("user", 18)}</span><span><b>${primeiro} ${{ aqui: "avisou que est\xE1 a\xED", falou: "respondeu no chat", pagando: "est\xE1 pagando pelo app" }[a.sinal]}.</b> Espere mais <b class="mono">${fxMmSs(a.pausaMs)}</b>.${fxEspera(d.espera).pausaMs ? " A taxa est\xE1 pausada para dar tempo de descer." : ""}</span></div>` : "";
     return `${aviso}<div class="sec"><h2>Se o cliente n\xE3o aparecer</h2></div>
         <div class="list">${linha(a.avisoEm, "Aviso \u201CO entregador est\xE1 na porta\u201D", a.avisoEm ? `Enviado \xE0s ${fxHora(a.avisoEm)}` : "Ainda n\xE3o foi enviado", a.avisoEm ? "" : btn("Enviar", "fxEntPresenca('avisar')"))}
         ${linha(!a.faltaMs && a.avisoEm, "Esperar 10 minutos", a.faltaMs ? `Faltam <span class="mono">${fxMmSs(a.faltaMs)}</span>` : "Tempo completo")}
@@ -9634,9 +9687,53 @@ ${xref}
       fxEntFecharPainel();
       renderSheetRotaEntregadorConteudo();
     } catch (err) {
-      alert({ cliente_presente: "O cliente acabou de avisar que est\xE1 a\xED. Espere mais um pouco.", cedo: "Ainda n\xE3o deu 10 minutos de espera.", sem_aviso: "Envie o aviso ao cliente primeiro.", sem_chat: "Chame o cliente no chat primeiro.", sem_ligacao: "Ligue para o cliente primeiro." }[err?.motivo] || "N\xE3o foi poss\xEDvel registrar agora. Tente de novo.");
+      alert({ cliente_chegou: "Voc\xEA marcou que o cliente chegou. Toque em Voltar a contar para registrar a aus\xEAncia.", cliente_presente: "O cliente acabou de avisar que est\xE1 a\xED. Espere mais um pouco.", cedo: "Ainda n\xE3o deu 10 minutos de espera.", sem_aviso: "Envie o aviso ao cliente primeiro.", sem_chat: "Chame o cliente no chat primeiro.", sem_ligacao: "Ligue para o cliente primeiro." }[err?.motivo] || "N\xE3o foi poss\xEDvel registrar agora. Tente de novo.");
     }
   }
+  async function fxEntClienteChegou(btn) {
+    const d = fxEntPainelInfo();
+    if (!d?.podeEspera) return;
+    if (btn) btn.disabled = true;
+    try {
+      const r = await fxEntPresencaParada("cliente-chegou");
+      d.pac.esperaEntrega = { ...d.pac.esperaEntrega || {}, paradaEm: Number(r.em) };
+      const x = fxEspera(d.pac.esperaEntrega);
+      notificarSucesso(x.valor > 0 ? `Tempo parado. Taxa de espera: ${precoParaMoeda(x.valor)}.` : "Tempo parado. Sem taxa de espera.");
+      renderSheetRotaEntregadorConteudo();
+      if (fxEntPainelInfo()?.podeCodigo) fxEntAbrirPainel("codigo");
+      else fxEntFecharPainel();
+    } catch (err) {
+      if (btn) btn.disabled = false;
+      notificarErro("N\xE3o foi poss\xEDvel parar o tempo agora. Tente de novo.");
+    }
+  }
+  async function fxEntVoltarContar(btn) {
+    const d = fxEntPainelInfo();
+    if (!d) return;
+    if (btn) btn.disabled = true;
+    try {
+      const r = await fxEntPresencaParada("voltar-contar");
+      const e = { ...d.pac.esperaEntrega || {} };
+      if (Number(r.de)) e.paradas = { ...e.paradas || {}, ["p" + r.de]: Number(r.em) };
+      delete e.paradaEm;
+      d.pac.esperaEntrega = e;
+      renderSheetRotaEntregadorConteudo();
+    } catch (err) {
+      if (btn) btn.disabled = false;
+      notificarErro("N\xE3o foi poss\xEDvel voltar a contar agora. Tente de novo.");
+    }
+  }
+  function fxEntPresencaParada(acao) {
+    const d = fxEntPainelInfo();
+    return chamarPaymentsProxy("/presenca-entrega", { lojistaUid: obterLojistaUidDaRota(d.rota, d.pac), rotaId: String(d.rota.id), pacoteId: String(obterIdPacoteConfirmacao(d.pac)), acao });
+  }
+  function fxEntTempoHtml(espera) {
+    const e = espera || {};
+    if (!e.chegouEm || e.escolhaClienteCongeladoEm || e.esperaStatus === "pago" || e.subirStatus === "pago") return "";
+    const x = fxEspera(e);
+    return `<div class="fx-ent-tempo${x.parada ? " ok" : ""}">${FX.ic(x.parada ? "check" : "clock", 17)}<span class="fx-espera-txt" id="ent-sheet-cronometro-texto">${x.texto}</span>${x.livreMs ? "" : x.parada ? '<button type="button" onclick="fxEntVoltarContar(this)">Voltar a contar</button>' : '<button type="button" class="on" onclick="fxEntClienteChegou(this)">Cliente chegou</button>'}</div>`;
+  }
+  Object.assign(window, { fxEntClienteChegou, fxEntVoltarContar });
   function fxEntPainelInfo() {
     const rota = rotaEntSheetRotaAtual;
     const pac = rotaEntSheetPacotes[rotaEntSheetIndex];
@@ -9711,6 +9808,7 @@ ${xref}
           <div class="grab"></div>
           <div class="sheet-h"><h2 class="h-md">Pe\xE7a o c\xF3digo ${quem}</h2><button type="button" class="ab-btn" onclick="fxEntFecharPainel()" aria-label="Fechar">${FX.ic("x", 18)}</button></div>
           <p class="lead" style="margin-top:-8px;font-size:14px">${d.daLoja ? "A loja v\xEA o c\xF3digo no pedido." : `${fxEsc(primeiro)} v\xEA o c\xF3digo no link de rastreio.`}</p>
+          ${d.podeEspera ? fxEntTempoHtml(d.espera).replace(' id="ent-sheet-cronometro-texto"', "") : ""}
           <div class="otp big fx-otp-um fx-ent-otp mt20${tam ? "" : " fx-ent-otp-livre"}">${"<span></span>".repeat(tam)}<input id="fx-ent-codigo" type="text" ${tam ? `inputmode="numeric" maxlength="${tam}"` : ""} autocomplete="off" aria-label="C\xF3digo de confirma\xE7\xE3o" value="${fxEsc(digitado)}" oninput="fxEntCodigoDigitou(this)" onfocus="fxEntCodigoPintar()" onblur="fxEntCodigoPintar()"></div>
           <div class="flex mt12 fx-ent-codigo-msg" id="fx-ent-codigo-msg" role="status"></div>
           <!-- EST\xC1TICO \u2014 backend pendente: foto da entrega (prova), opcional. -->
@@ -9733,10 +9831,10 @@ ${xref}
         <div class="note amber mt20"><span>${FX.ic("dollar", 18)}</span><span>Depois de ${TAXA_ESPERA_GRACE_MIN} min voc\xEA ganha <b>${precoParaMoeda(TAXA_ESPERA_POR_MIN)} por minuto</b> de espera.</span></div>
         <div id="fx-aus-lista"></div>
       </div>
-      <div class="foot"><button type="button" class="btn btn-ok" onclick="fxEntAbrirPainel('codigo')">Cliente chegou</button><button type="button" id="fx-aus-btn" class="btn btn-md mt8" style="color:var(--danger);background:none" onclick="fxEntAusente()">Registrar aus\xEAncia</button></div>`;
+      <div class="foot">${d.espera.paradaEm ? `${d.podeCodigo ? `<button type="button" class="btn btn-ok" onclick="fxEntAbrirPainel('codigo')">Digitar c\xF3digo</button>` : ""}<button type="button" class="btn btn-md btn-ghost mt8" onclick="fxEntVoltarContar(this)">Voltar a contar</button>` : fxEspera(d.espera).livreMs ? d.podeCodigo ? `<button type="button" class="btn btn-ok" onclick="fxEntAbrirPainel('codigo')">Digitar c\xF3digo</button>` : "" : `<button type="button" class="btn btn-ok" onclick="fxEntClienteChegou(this)">Cliente chegou</button><button type="button" id="fx-aus-btn" class="btn btn-md mt8" style="color:var(--danger);background:none" onclick="fxEntAusente()">Registrar aus\xEAncia</button>`}</div>`;
     base.appendChild(el);
     const pintarAusencia = (info) => {
-      const html = fxAusenciaHtml(info);
+      const html = info.espera.paradaEm || info.espera.avisoEm && fxEspera(info.espera).livreMs ? "" : fxAusenciaHtml(info);
       const lista = document.getElementById("fx-aus-lista");
       if (lista && lista.dataset.h !== html) {
         lista.dataset.h = html;
@@ -9828,10 +9926,9 @@ ${xref}
     const cobrancaResolvida = !cobrancaAtiva || ["pago", "pago_pix", "pago_dinheiro"].includes(cobranca?.status);
     let blocoEspera = "";
     if (!emFaseRetirada && bloqueado && !finalizado && !espera.finalizada && espera.chegouEm) {
-      const minutosDesde = Math.max(0, Math.round((Date.now() - Number(espera.chegouEm)) / 6e4));
-      const minutosCobrados = Math.max(0, minutosDesde - TAXA_ESPERA_GRACE_MIN);
+      const minutosCobrados = fxEspera(espera).cobrados;
       const quitada = espera.subirStatus === "pago" || espera.esperaStatus === "pago" || cobrancaAtiva && cobrancaResolvida;
-      blocoEspera = quitada ? "" : espera.escolhaClienteCongeladoEm ? `<div class="ent-sheet-cronometro"><i data-lucide="clock" size="14"></i> <span>Aguardando confirma\xE7\xE3o do pagamento</span></div>` : `<div class="ent-sheet-cronometro"><i data-lucide="clock" size="14"></i> <span id="ent-sheet-cronometro-texto">Aguardando h\xE1 ${minutosDesde} min${minutosDesde > TAXA_ESPERA_GRACE_MIN ? ` (${minutosCobrados} min j\xE1 geram taxa)` : ""}</span></div>`;
+      blocoEspera = quitada ? "" : espera.escolhaClienteCongeladoEm ? `<div class="ent-sheet-cronometro"><i data-lucide="clock" size="14"></i> <span>Aguardando confirma\xE7\xE3o do pagamento</span></div>` : fxEntTempoHtml(espera);
       if (espera.subirStatus === "pendente") {
         blocoEspera += `
                 <div class="ent-sheet-subir-pedido">
@@ -9996,7 +10093,7 @@ ${xref}
     }
     if (typeof lucide !== "undefined") lucide.createIcons();
     if (!emFaseRetirada && bloqueado && !finalizado && !espera.finalizada && espera.chegouEm && !espera.escolhaClienteCongeladoEm) {
-      iniciarCronometroEsperaEntregador(espera.chegouEm);
+      iniciarCronometroEsperaEntregador(() => pac.esperaEntrega || {});
     } else {
       pararCronometroEsperaEntregador();
     }
@@ -10722,6 +10819,10 @@ ${xref}
         ligouEm: null,
         aquiEm: null,
         clienteFalouEm: null,
+        paradaEm: null,
+        pausaAquiEm: null,
+        pausaCodigoEm: null,
+        paradas: null,
         subirStatus: null,
         esperaStatus: null,
         codigoLiberado: null,
@@ -10748,17 +10849,9 @@ ${xref}
     if (!rotaId || !pac) return;
     const lojistaUid = obterLojistaUidDaRota(rotaObj, pac);
     const envioId = obterIdPacoteConfirmacao(pac);
-    const agora = Date.now();
     try {
-      if (lojistaUid && envioId) {
-        await sincronizarCamposEnvioLojista(lojistaUid, envioId, { "esperaEntrega/chegouEm": agora });
-      }
-      await db.ref(`rastreioPublico/${rotaId}/pacotes/${envioId}`).update({
-        entregadorChegou: true,
-        chegouEm: agora
-      }).catch(() => {
-      });
-      pac.esperaEntrega = { ...pac.esperaEntrega || {}, chegouEm: agora };
+      const r = await chamarPaymentsProxy("/presenca-entrega", { lojistaUid, rotaId: String(rotaId), pacoteId: String(envioId), acao: "chegou" });
+      pac.esperaEntrega = { ...pac.esperaEntrega || {}, chegouEm: Number(r.em) };
       renderSheetRotaEntregadorConteudo();
       fxEntPresenca("avisar");
       if (window.FX && fxEntPainelInfo()?.podeCodigo) fxEntAbrirPainel("codigo");
@@ -10829,8 +10922,9 @@ ${xref}
         }
       }
       const aqui = Number(dados.aquiEm || 0);
-      if (aqui > Number(pacAtual.esperaEntrega?.aquiEm || 0) && Date.now() - aqui < 6e4) notificarSucesso(`${String(obterNomeDestinatarioPacote(pacAtual, rotaEntSheetRotaAtual)).split(" ")[0]} avisou: "Estou aqui".`);
-      if (dados.chegouEm) ["avisoEm", "chatEm", "ligouEm", "aquiEm", "clienteFalouEm"].forEach((k) => {
+      if (aqui > Number(pacAtual.esperaEntrega?.aquiEm || 0) && fxAgora() - aqui < 6e4) notificarSucesso(`${String(obterNomeDestinatarioPacote(pacAtual, rotaEntSheetRotaAtual)).split(" ")[0]} avisou: "Estou aqui".`);
+      if (dados.chegouEm && ["pausaAquiEm", "pausaCodigoEm"].some((k) => Number(dados[k] || 0) !== Number(pacAtual.esperaEntrega?.[k] || 0))) mudou = true;
+      if (dados.chegouEm) ["avisoEm", "chatEm", "ligouEm", "aquiEm", "clienteFalouEm", "pausaAquiEm", "pausaCodigoEm"].forEach((k) => {
         if (Number(dados[k] || 0) > Number(pacAtual.esperaEntrega?.[k] || 0)) pacAtual.esperaEntrega = { ...pacAtual.esperaEntrega || {}, [k]: Number(dados[k]) };
       });
       if (mudou) renderSheetRotaEntregadorConteudo();
@@ -16656,9 +16750,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       valorSubida = espera.subirStatus === "pago" ? 0 : Number(espera.valorSubidaCongelado || 0);
       valorCobranca = Number(cobranca.valorCongelado ?? cobranca.valor ?? 0);
     } else {
-      const minutosDesde = espera.chegouEm ? Math.max(0, Math.round((Date.now() - Number(espera.chegouEm)) / 6e4)) : 0;
-      const minutosCobrados = Math.max(0, minutosDesde - TAXA_ESPERA_GRACE_MIN);
-      valorEspera = espera.esperaStatus === "pago" ? 0 : Number((minutosCobrados * TAXA_ESPERA_POR_MIN).toFixed(2));
+      valorEspera = espera.esperaStatus === "pago" ? 0 : fxEspera(espera).valor;
       valorSubida = espera.subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0;
       valorCobranca = Number(cobranca.valor || 0);
     }
@@ -16721,9 +16813,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       valorSubidaDisplay = espera.subirStatus === "pago" ? 0 : Number(espera.valorSubidaCongelado || 0);
       valorCobrancaDisplay = Number(cobranca.valorCongelado ?? cobranca.valor ?? 0);
     } else {
-      const minutosDesdeDisplay = espera.chegouEm ? Math.max(0, Math.round((Date.now() - Number(espera.chegouEm)) / 6e4)) : 0;
-      const minutosCobradosDisplay = Math.max(0, minutosDesdeDisplay - TAXA_ESPERA_GRACE_MIN);
-      valorEsperaDisplay = espera.esperaStatus === "pago" ? 0 : Number((minutosCobradosDisplay * TAXA_ESPERA_POR_MIN).toFixed(2));
+      valorEsperaDisplay = espera.esperaStatus === "pago" ? 0 : fxEspera(espera).valor;
       valorSubidaDisplay = espera.subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0;
       valorCobrancaDisplay = Number(cobranca.valor || 0);
     }
@@ -18738,7 +18828,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const esperaStatus = publico.esperaStatus || espera.esperaStatus || "";
     const rotaAtiva = ["buscando", "em-rota"].includes(status.classe);
     const chegouEm = Number(publico.chegouEm || espera.chegouEm || 0);
-    const minutosEspera = chegouEm && rotaAtiva ? Math.max(0, Math.round((Date.now() - chegouEm) / 6e4) - TAXA_ESPERA_GRACE_MIN) : 0;
+    const minutosEspera = chegouEm && rotaAtiva ? fxEspera({ ...espera, ...publico }).cobrados : 0;
     const taxaEsperaValor = Number(espera.valorEsperaPago || 0) || minutosEspera * TAXA_ESPERA_POR_MIN;
     const taxaPortaValor = subirStatus === "aceito" || subirStatus === "pago" ? TAXA_SUBIR_FIXA : 0;
     const cobrancaAtiva = !!(publico.cobrancaAtiva || pacote.cobrancaEntrega?.ativa);
@@ -19178,24 +19268,22 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       cronometroEsperaClienteTimer = null;
     }
   }
-  function iniciarCronometroEsperaCliente(chegouEm, aoVirar) {
+  function iniciarCronometroEsperaCliente(espera, aoVirar) {
     pararCronometroEsperaCliente();
-    const cobradosAgora = () => Math.max(0, Math.round((Date.now() - Number(chegouEm)) / 6e4) - TAXA_ESPERA_GRACE_MIN);
-    const cobradosNoInicio = cobradosAgora();
+    const faseNoInicio = fxEspera(espera).fase;
     cronometroEsperaClienteTimer = setInterval(() => {
       const el = document.getElementById("rastreio-pub-cronometro-texto");
       if (!el) {
         pararCronometroEsperaCliente();
         return;
       }
-      if (aoVirar && cobradosAgora() !== cobradosNoInicio) {
+      const x = fxEspera(espera);
+      if (aoVirar && x.fase !== faseNoInicio) {
         aoVirar();
         return;
       }
-      const minutosDesde = Math.max(0, Math.round((Date.now() - Number(chegouEm)) / 6e4));
-      const minutosCobrados = Math.max(0, minutosDesde - TAXA_ESPERA_GRACE_MIN);
-      el.textContent = `Aguardando h\xE1 ${minutosDesde} min${minutosDesde > TAXA_ESPERA_GRACE_MIN ? ` (${minutosCobrados} min j\xE1 geram taxa)` : ""}`;
-    }, 1e4);
+      if (el.textContent !== x.texto) el.textContent = x.texto;
+    }, 1e3);
   }
   function fxRastreioEta(dados, pacoteId) {
     const nada = { min: null, antes: 0 };
@@ -19508,7 +19596,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         ${chegou ? "" : '<div class="grab"></div>'}
         <div class="flex" style="gap:12px">${FX.av(fxIniciais(loja), fxHue(loja), 44)}<div class="grow"><small class="tiny muted">Pedido de ${fxEsc(loja)}</small><b style="display:block;font-size:15px">${d.codigoPedido ? `<span class="mono">#${fxEsc(d.codigoPedido)}</span> \xB7 ` : ""}Ol\xE1, ${fxEsc(String(d.destinatario).split(" ")[0])}!</b></div></div>
         ${chegou ? `<div class="center mt16"><span class="tile tile-ok" style="width:72px;height:72px;border-radius:24px;margin:0 auto">${ic("moto", 34)}</span><h1 class="h-lg mt16">${fxEsc(d.entregador ? d.entregador.split(" ")[0] : "O entregador")} chegou!</h1><p class="lead" style="margin-top:4px">${d.endereco ? "Ele est\xE1 em " + fxEsc(d.endereco) + "." : "Ele est\xE1 no seu endere\xE7o."}</p></div>` : `<div class="card-flat mt16 fx-rastreio-eta"><small class="muted">${d.etaMin ? d.ehColeta ? "Busca em" : "Chega em" : "Status"}</small><div class="fx-rastreio-grande">${fxEsc(grande)}</div><small class="muted">${fxEsc(sub || d.statusTexto || "")}</small></div>`}
-        ${chegou && !d.cancelado ? `<div class="fx-aqui mt16">${d.aquiEm ? `<span>${ic("check", 18)}</span><p><b>Voc\xEA avisou \xE0s ${fxHora(d.aquiEm)}.</b> V\xE1 at\xE9 a porta e passe o c\xF3digo.</p><button type="button" class="link" onclick="fxEstouAqui(this)">Avisar de novo</button>` : `<p><b>O entregador est\xE1 na porta.</b> Avise que voc\xEA vai receber.</p><button type="button" class="btn btn-md btn-ok" onclick="fxEstouAqui(this)">Estou aqui</button>`}</div>` : ""}
+        ${chegou && !d.cancelado ? `<div class="fx-aqui mt16">${d.aquiEm ? `<span>${ic("check", 18)}</span><p><b>Voc\xEA avisou \xE0s ${fxHora(d.aquiEm)}.</b> V\xE1 at\xE9 a porta e passe o c\xF3digo.</p>${d.tempoParado ? "" : '<button type="button" class="link" onclick="fxEstouAqui(this)">Avisar de novo</button>'}` : `<p>${d.tempoParado ? "<b>O entregador j\xE1 viu voc\xEA.</b> O tempo de espera parou. Passe o c\xF3digo para receber.</p>" : d.tempoGratis ? "<b>O entregador est\xE1 na porta.</b> V\xE1 at\xE9 ele e passe o c\xF3digo para receber.</p>" : '<b>O entregador est\xE1 na porta.</b> Avise que voc\xEA vai receber e ganhe mais 3 minutos sem taxa.</p><button type="button" class="btn btn-md btn-ok" onclick="fxEstouAqui(this)">Estou aqui</button>'}`}</div>` : ""}
         ${d.naoReconhecidoEm && !d.cancelado ? `<div class="note amber mt12"><span>Voc\xEA avisou a loja que n\xE3o fez este pedido.</span></div>` : ""}
         ${d.legado ? `<div class="fx-rastreio-legado mt12">${d.legado}</div>` : ""}
         ${!chegou && !d.ehColeta && !d.cancelado ? `<div class="card mt12 flex" style="gap:12px;align-items:center">${FX.tile("lock", "brand")}<div class="grow"><b style="font-size:14.5px">Seu c\xF3digo de entrega</b><div class="tiny muted">Aparece aqui quando o entregador chegar</div></div></div>` : ""}
@@ -19723,15 +19811,14 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const durTxt = dados.duracaoMin ? formatarDuracao(Number(dados.duracaoMin)) : "";
     const entregadorPresenteParaTaxas = pacoteInfo.entregadorChegou && pacoteInfo.status !== "ENTREGUE" && pacoteInfo.status !== "DEVOLVIDO";
     const jaPagouAlgo = pacoteInfo.subirStatus === "pago" || pacoteInfo.esperaStatus === "pago" || !!pacoteInfo.cobrancaAtiva && pacoteInfo.cobrancaStatus === "pago";
-    const esperaAvisoHtml = entregadorPresenteParaTaxas && !jaPagouAlgo ? `<div class="rastreio-pub-subir"><p><i data-lucide="clock" size="16"></i> O entregador chegou e vai te aguardar por at\xE9 5 minutos, sem nenhum custo. Depois desse tempo, cada minuto extra de espera passa a gerar uma taxa de ${precoParaMoeda(TAXA_ESPERA_POR_MIN)}.</p></div>` : "";
+    const esperaAvisoHtml = entregadorPresenteParaTaxas && !jaPagouAlgo && !pacoteInfo.paradaEm ? `<div class="rastreio-pub-subir"><p><i data-lucide="clock" size="16"></i> O entregador chegou e vai te aguardar por at\xE9 5 minutos, sem nenhum custo. Depois desse tempo, cada minuto extra de espera passa a gerar uma taxa de ${precoParaMoeda(TAXA_ESPERA_POR_MIN)}.</p></div>` : "";
     const subirStatus = pacoteInfo.subirStatus || null;
     const esperaStatus = pacoteInfo.esperaStatus || null;
-    const minutosDesde = pacoteInfo.chegouEm ? Math.max(0, Math.round((Date.now() - Number(pacoteInfo.chegouEm)) / 6e4)) : 0;
-    const minutosCobrados = Math.max(0, minutosDesde - TAXA_ESPERA_GRACE_MIN);
+    const esperaCli = fxEspera(pacoteInfo);
     const cobrancaAtivaInfo = !!pacoteInfo.cobrancaAtiva;
     const cobrancaJaPaga = pacoteInfo.cobrancaStatus === "pago";
     const entregaQuitada = subirStatus === "pago" || esperaStatus === "pago" || cobrancaAtivaInfo && cobrancaJaPaga;
-    const valorEsperaEstimado = entregaQuitada ? 0 : Number((minutosCobrados * TAXA_ESPERA_POR_MIN).toFixed(2));
+    const valorEsperaEstimado = entregaQuitada ? 0 : esperaCli.valor;
     const valorSubidaEstimado = subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0;
     const valorCobrancaPendente = cobrancaAtivaInfo && !cobrancaJaPaga ? Number(pacoteInfo.cobrancaValor) || 0 : 0;
     const formasCobranca = Array.isArray(pacoteInfo.cobrancaFormas) ? pacoteInfo.cobrancaFormas : [];
@@ -19740,7 +19827,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const valorTotalCongeladoMirror = Number(pacoteInfo.valorTotalCongelado);
     const pendenciaCongeladaCliente = Number.isFinite(valorTotalCongeladoMirror);
     const valorExibidoPendencia = pendenciaCongeladaCliente ? valorTotalCongeladoMirror : valorTotalEstimado;
-    const cronometroClienteHtml = entregadorPresenteParaTaxas && !entregaQuitada ? pendenciaCongeladaCliente ? `<div class="rastreio-pub-cronometro"><i data-lucide="clock" size="14"></i> <span>Aguardando confirma\xE7\xE3o do pagamento</span></div>` : `<div class="rastreio-pub-cronometro"><i data-lucide="clock" size="14"></i> <span id="rastreio-pub-cronometro-texto">Aguardando h\xE1 ${minutosDesde} min${minutosDesde > TAXA_ESPERA_GRACE_MIN ? ` (${minutosCobrados} min j\xE1 geram taxa)` : ""}</span></div>` : "";
+    const cronometroClienteHtml = entregadorPresenteParaTaxas && !entregaQuitada ? pendenciaCongeladaCliente ? `<div class="rastreio-pub-cronometro"><i data-lucide="clock" size="14"></i> <span>Aguardando confirma\xE7\xE3o do pagamento</span></div>` : `<div class="rastreio-pub-cronometro"><i data-lucide="clock" size="14"></i> <span id="rastreio-pub-cronometro-texto">${esperaCli.texto}</span></div>` : "";
     const subidaComprometida = subirStatus === "pendente" || subirStatus === "aceito";
     const subidaResolvida = pacoteInfo.codigoLiberado || !!subirStatus && subirStatus !== "pendente";
     const codigoAbertoHtml = fxCodigoCartao(pacoteInfo.codigoConfirmacaoEntrega);
@@ -19849,6 +19936,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       conteudo.innerHTML = fxRastreioHtml({
         token: tokenOverride,
         naoEntregueEm: Number(pacoteInfo.naoEntregueEm || 0),
+        tempoParado: !!pacoteInfo.paradaEm,
+        tempoGratis: !!esperaCli.livreMs,
         aquiEm: Number(pacoteInfo.aquiEm || 0),
         naoReconhecidoEm: Number(pacoteInfo.naoReconhecidoEm || 0),
         codigoPedido: String(pacoteId || "").slice(-8).toUpperCase(),
@@ -19915,7 +20004,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       if (f) f.checked = true;
     }
     if (entregadorPresenteParaTaxas && pacoteInfo.chegouEm && !pendenciaCongeladaCliente && !entregaQuitada) {
-      iniciarCronometroEsperaCliente(pacoteInfo.chegouEm, () => renderConteudoRastreioPublico(dados, pacoteId, rotaId, conteudoOverride, tokenOverride));
+      iniciarCronometroEsperaCliente(pacoteInfo, () => renderConteudoRastreioPublico(dados, pacoteId, rotaId, conteudoOverride, tokenOverride));
     } else {
       pararCronometroEsperaCliente();
     }
@@ -19950,6 +20039,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (outroBtn) outroBtn.disabled = true;
     db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({
       subirStatus: "dispensado"
+    }).then(() => {
+      chamarPaymentsProxyPublico("/presenca-entrega", { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: "codigo", soPausa: true }).catch(() => {
+      });
     }).catch(() => {
       alert("N\xE3o foi poss\xEDvel registrar agora. Tente de novo.");
       if (btn) btn.disabled = false;
@@ -19962,22 +20054,15 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       btn.disabled = true;
       btn.innerText = "Gerando c\xF3digo...";
     }
-    const chegou = Number((await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}/chegouEm`).once("value").catch(() => null))?.val() || 0);
-    if (chegou && Math.round((Date.now() - chegou) / 6e4) > TAXA_ESPERA_GRACE_MIN) {
-      alert("O tempo gr\xE1tis de espera terminou. Pague a taxa de espera para ver o c\xF3digo.");
+    try {
+      await chamarPaymentsProxyPublico("/presenca-entrega", { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: "codigo" });
+    } catch (err) {
+      alert({ taxa: "O tempo gr\xE1tis de espera terminou. Pague a taxa de espera para ver o c\xF3digo.", porta: "Voc\xEA pediu entrega na porta. O c\xF3digo aparece quando ela for confirmada." }[err?.message] || "N\xE3o foi poss\xEDvel gerar o c\xF3digo agora. Tente de novo.");
       if (btn) {
         btn.disabled = false;
         btn.innerText = "Gerar c\xF3digo";
       }
-      return;
     }
-    db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}/codigoLiberado`).set(true).catch(() => {
-      alert("N\xE3o foi poss\xEDvel gerar o c\xF3digo agora. Tente de novo.");
-      if (btn) {
-        btn.disabled = false;
-        btn.innerText = "Gerar c\xF3digo";
-      }
-    });
   }
   var pagamentoPendenciasClienteAtual = null;
   var pagamentoPendenciasClientePollTimer = null;
@@ -20018,9 +20103,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       } else if (FLEXA_MP_TEST_TOKEN) {
         const snapAtual = await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).once("value");
         const pacoteAtual = snapAtual.val() || {};
-        const minutosDesde = pacoteAtual.chegouEm ? Math.max(0, Math.round((Date.now() - Number(pacoteAtual.chegouEm)) / 6e4)) : 0;
-        const minutosCobrados = Math.max(0, minutosDesde - TAXA_ESPERA_GRACE_MIN);
-        const valorEspera = pacoteAtual.esperaStatus === "pago" ? 0 : minutosCobrados * TAXA_ESPERA_POR_MIN;
+        const valorEspera = pacoteAtual.esperaStatus === "pago" ? 0 : fxEspera(pacoteAtual).valor;
         const valorSubida = pacoteAtual.subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0;
         const valorCobranca = pacoteAtual.cobrancaAtiva && pacoteAtual.cobrancaStatus !== "pago" ? Number(pacoteAtual.cobrancaValor) || 0 : 0;
         const pacFalso = { id: pacoteId, destinatario: pacoteAtual.destinatario, cobrancaEntrega: { ativa: true, valor: valorEspera + valorSubida + valorCobranca } };
@@ -24634,7 +24717,7 @@ Detalhe: ${detalhe}`);
       ${g("box", "amber", "Coleta e entrega", [
       ["Quanto tempo tenho para coletar?", `S\xE3o ${PRAZO_COLETA_MIN} minutos depois do aceite. Em rota agendada, o prazo conta a partir do hor\xE1rio marcado. Se passar, a rota pode voltar para a lista.`],
       ["Onde pego os c\xF3digos?", "O c\xF3digo da coleta \xE9 com a loja. O c\xF3digo da entrega \xE9 com o cliente, que recebe no link de rastreio."],
-      ["O cliente n\xE3o atende. E agora?", `Toque em Cheguei no local e tente contato. A espera \xE9 gr\xE1tis por ${TAXA_ESPERA_GRACE_MIN} minutos. Depois conta ${precoParaMoeda(TAXA_ESPERA_POR_MIN)} por minuto para voc\xEA. Se ningu\xE9m aparecer, registre a aus\xEAncia.`],
+      ["O cliente n\xE3o atende. E agora?", `Toque em Cheguei no local e tente contato. A espera \xE9 gr\xE1tis por ${TAXA_ESPERA_GRACE_MIN} minutos. Depois conta ${precoParaMoeda(TAXA_ESPERA_POR_MIN)} por minuto para voc\xEA. Passou do tempo gr\xE1tis e o cliente apareceu? Toque em Cliente chegou para parar o tempo. Se ningu\xE9m aparecer, registre a aus\xEAncia.`],
       ["Tive um problema na rota", "Na tela da rota, toque em Relatar problema. A loja e a Flech recebem o aviso."]
     ])}
       ${g("wallet", "ok", "Pagamentos", [
@@ -26392,14 +26475,14 @@ Acompanhe em tempo real: ${link}`;
         const fxDurTotal = Number(rota?.duracaoTotal || 0);
         const fxPorParada = fxDurTotal > 0 && fxTotal ? fxDurTotal / fxTotal : 0;
         const fxUltimo = Math.max(Number(rota?.coletaConfirmadaEm || 0), ...fxLista.map((p) => Number(p?.entregueEm || 0)));
-        const fxAgora = Date.now();
+        const fxAgora2 = Date.now();
         const fxEtaParada = (k) => {
           if (!fxPorParada || !fxColetado || fxStRota !== "EM_ROTA") return 0;
-          const base = Math.max(fxAgora + 6e4, (fxUltimo || fxAgora) + fxPorParada * 6e4);
+          const base = Math.max(fxAgora2 + 6e4, (fxUltimo || fxAgora2) + fxPorParada * 6e4);
           return base + k * fxPorParada * 6e4;
         };
         const fxProxEta = fxProx >= 0 ? fxEtaParada(0) : 0;
-        const fxDireita = fxProxEta ? `Chega em <b style="color:var(--ink)">${Math.max(1, Math.round((fxProxEta - fxAgora) / 6e4))} min</b>` : `Entregues <b style="color:var(--ink)">${fxEntregues} de ${fxTotal}</b>`;
+        const fxDireita = fxProxEta ? `Chega em <b style="color:var(--ink)">${Math.max(1, Math.round((fxProxEta - fxAgora2) / 6e4))} min</b>` : `Entregues <b style="color:var(--ink)">${fxEntregues} de ${fxTotal}</b>`;
         timelineEl.innerHTML = `
             <div class="card-flat mt16" style="padding:14px"><div class="flex between"><b>${fxTitulo}</b><span class="tiny muted">${fxDireita}</span></div>
                 <div class="prog mt12">${fxLista.map((p, i) => `<i class="${fxConcluido(p) ? "on" : i === fxProx && fxColetado ? "now" : ""}" style="cursor:pointer" onclick="mostrarInfoParadaTrackingLoja(${i}, ${i + 1})"></i>`).join("")}</div></div>
