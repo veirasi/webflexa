@@ -900,7 +900,8 @@ body.admin-mode #view-admin-dashboard.active{position:fixed;inset:0;margin:0;z-i
 /* Detalhe do pedido do cliente (redesign 2026-12-13) */
 .fxs .fx-cpd-linha{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14.5px}
 .fxs .fx-cpd-linha:last-child{border-bottom:0}
-.fxs .fx-cpd-linha>span{color:var(--muted)}
+.fxs .fx-cpd-linha>span{color:var(--muted)}.fxs .fx-cpd-linha .num{white-space:nowrap}
+#cliente-notificacoes-lista .fx-cli-aviso{display:block;width:100%;border:0;font:inherit;text-align:left;cursor:pointer}
 .fxs .fx-cpd-total>span{color:var(--ink);font-weight:700}
 .fxs .fx-cpd-total>b{font-size:17px;color:var(--brand)}
 .fxs .fx-cpd-tempo{display:grid;gap:0;padding-top:14px;border-top:1px solid var(--line)}
@@ -1260,7 +1261,7 @@ body.usuario-entregador:has(#view-rotas.active) #main-nav [data-nav-target="view
 .fxs.fx-pe{padding-bottom:120px}
 .fxs .fx-pe-hero .bd::before{display:none!important}
 /* Carteira do entregador: a barra continua visível por cima do financeiro, com Carteira acesa */
-body.usuario-entregador:has(#modal-pagamento.is-open) #main-nav{display:grid!important;z-index:20000!important}
+body.usuario-entregador:has(#modal-pagamento.is-open) #main-nav{display:grid!important;grid-auto-flow:column;grid-auto-columns:1fr;align-items:center;justify-items:center;padding:0 8px;z-index:20000!important}
 body.usuario-entregador:has(#modal-pagamento.is-open) #main-nav .nav-item{color:#8d88a3!important}
 body.usuario-entregador:has(#modal-pagamento.is-open) #main-nav .nav-item svg,body.usuario-entregador:has(#modal-pagamento.is-open) #main-nav .nav-item svg *{color:#8d88a3!important;stroke:#8d88a3!important}
 body.usuario-entregador:has(#modal-pagamento.is-open) #main-nav .fx-nav-carteira{color:#fff!important}

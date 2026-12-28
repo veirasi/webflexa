@@ -943,6 +943,9 @@ async function calcularPendenciasCliente(lojistaUid, pacoteId) {
     valorCobranca = cobrancaPendente ? (Number(cobranca.valor) || 0) : 0;
   }
 
+  // Pedido voltando para a loja: não há mais o que cobrar do cliente.
+  const voltando = ['DEVOLUCAO_SOLICITADA', 'DEVOLUCAO_CONFIRMADA', 'DEVOLUCAO_PIX_PAGO', 'DEVOLVIDO'].includes(String(pacote.devolucaoStatus || ''));
+  if (voltando) valorEspera = valorSubida = valorCobranca = 0;
   const valorTotal = Number((valorEspera + valorSubida + valorCobranca).toFixed(2));
 
   return {
@@ -2499,7 +2502,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
   }
 
   const path = (req.path || '/').replace(/\/+$/, '') || '/';
-  const rotasValidas = ['/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo'];
+  const rotasValidas = ['/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo', '/pagar-devolucao-saldo'];
   if (!rotasValidas.includes(path)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -2820,6 +2823,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
             const saldoDepois = Number((saldoAntes + registro.total).toFixed(2));
             await saldoRef.set(saldoDepois);
             await marcadorRef.set(Date.now());
+            await extratoServer(registro.entregadorId, { tipo: 'CREDITO', valor: reais(registro.total), descricao: `Frete de volta da devolução (pedido #${registro.envioId})` });
             const codigoDevolucao = String(Math.floor(1000 + Math.random() * 9000));
             await db.ref(envioPath).update({
               devolucaoStatus: 'DEVOLUCAO_PIX_PAGO',
@@ -2948,6 +2952,38 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         statusDetail: data?.status_detail || '',
         ambiente
       });
+    }
+
+    // A loja paga o frete de volta com o saldo dela: sai da loja, entra no entregador e libera o
+    // código, tudo aqui. No navegador o entregador não recebia (a loja não grava o saldo dele).
+    if (path === '/pagar-devolucao-saldo') {
+      const lojistaUid = requester.uid;
+      const rotaId = String(req.body?.rotaId || '');
+      const envioId = String(req.body?.envioId || '');
+      if ([rotaId, envioId].some((v) => !v || v.length > 128 || /[.#$/[\]]/.test(v))) return res.status(400).json({ error: 'Pedido inválido', motivo: 'invalido' });
+      const rota = (await db.ref(`usuarios/${lojistaUid}/rotas/${rotaId}`).once('value')).val();
+      const entregadorUid = String(rota?.entregadorId || rota?.aceitoPor || '');
+      const { dados: pacote, path: pacotePath } = await resolverEnvioLojista(lojistaUid, envioId);
+      const ids = Object.values(rota?.pacoteIds || rota?.pacotes || {}).map(String);
+      if (!entregadorUid || !pacote || !ids.includes(envioId)) return res.status(404).json({ error: 'Pedido não encontrado nesta rota', motivo: 'indisponivel' });
+      if (pacote.devolucaoStatus !== 'DEVOLUCAO_CONFIRMADA') return res.status(409).json({ error: 'Esta devolução já foi paga ou ainda não foi confirmada', motivo: 'situacao' });
+      const valor = reais(pacote.valorFrete);
+      if (!(valor > 0)) return res.status(422).json({ error: 'Frete do pedido inválido', motivo: 'valor' });
+      const codigo = String(crypto.randomInt(1000, 10000));
+      // Toque duplo, ou Pix aprovado ao mesmo tempo: só o primeiro credita.
+      const marcadorRef = db.ref(`${pacotePath}/devolucaoCreditoEfetuadoEm`);
+      const trava = await marcadorRef.transaction((v) => (v ? undefined : Date.now()));
+      if (!trava.committed) return res.status(409).json({ error: 'Este frete já foi pago', motivo: 'situacao' });
+      const saiu = await debitarSaldoLivreServer(lojistaUid, valor, true);
+      if (saiu < valor) {
+        await marcadorRef.remove();
+        return res.status(422).json({ error: 'Saldo insuficiente', motivo: 'saldo', valor });
+      }
+      await db.ref(`usuarios/${entregadorUid}/financeiro/saldo`).transaction((v) => reais((Number(v) || 0) + valor));
+      await syncEnvioFields(lojistaUid, envioId, { devolucaoStatus: 'DEVOLUCAO_PIX_PAGO', codigoConfirmacaoDevolucao: codigo, devolucaoFretePagoEm: Date.now() });
+      await extratoServer(lojistaUid, { tipo: 'DEBITO', valor, descricao: `Frete de devolução pago com saldo (pedido #${envioId})` });
+      await extratoServer(entregadorUid, { tipo: 'CREDITO', valor, descricao: `Frete de volta da devolução (pedido #${envioId})` });
+      return res.status(200).json({ ok: true, valor, codigo });
     }
 
     // Paga a dívida com o saldo da carteira. Era feito no navegador; no servidor a loja recebe junto.
