@@ -1,5 +1,6 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { onValueWritten } = require('firebase-functions/v2/database');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
@@ -225,6 +226,101 @@ async function ajustarSaldoUsuarioServer(uid, delta) {
   return { saldoAntes, saldoDepois };
 }
 
+// ===== [DINHEIRO RECEBIDO NA ENTREGA] (regra do dono, 28/12/2026) =====
+// O entregador fica com as notas. O que o saldo dele cobre cai na hora para a loja; o resto
+// vira dívida dele e "a receber" da loja, liberado do mais antigo para o mais novo conforme
+// a dívida é paga (rota concluída, Pix ou saldo). Só o servidor grava nestes dois nós:
+//   repassesLoja/{loja}/{pedido}              o que a loja vê
+//   repassesEntregador/{entregador}/{loja_pedido}   o que ele ainda deve
+const reais = (v) => Number((Number(v) || 0).toFixed(2));
+async function saquesPendentesServer(uid) {
+  const no = (await db.ref(`usuarios/${uid}/saques`).once('value')).val() || {};
+  return reais(Object.values(no).reduce((t, x) => t + ((x?.status || 'solicitado') === 'solicitado' ? Number(x?.valor) || 0 : 0), 0));
+}
+// Tira até `valor` do saldo livre (sem mexer no que já foi pedido para saque). Devolve quanto saiu.
+async function debitarSaldoLivreServer(uid, valor, tudoOuNada = false) {
+  const presos = await saquesPendentesServer(uid);
+  let saiu = 0;
+  await db.ref(`usuarios/${uid}/financeiro/saldo`).transaction((v) => {
+    saiu = 0;
+    if (v === null) return null;
+    const livre = Math.max(0, reais(Number(v) - presos));
+    if (tudoOuNada && livre < valor) return undefined;
+    saiu = reais(Math.min(livre, valor));
+    return reais(Number(v) - saiu);
+  });
+  return saiu;
+}
+async function extratoServer(uid, dados) {
+  const ref = db.ref(`usuarios/${uid}/financeiro/transacoes`).push();
+  await ref.set({ id: ref.key, protocolo: gerarProtocoloTransacaoServer(), metodo: 'interno', criadoEm: Date.now(), ...dados });
+}
+async function creditarLojaDinheiroServer(lojistaUid, valor, item) {
+  await db.ref(`usuarios/${lojistaUid}/financeiro/saldo`).transaction((v) => reais((Number(v) || 0) + valor));
+  await extratoServer(lojistaUid, {
+    tipo: 'CREDITO', valor,
+    descricao: `Dinheiro recebido na entrega (pedido #${item.envioId})`,
+    remetente: item.entregadorNome || 'Entregador', destinatario: 'Carteira da loja'
+  });
+}
+async function repassarDinheiroServer({ entregadorUid, lojistaUid, rotaId, envioId, destinatario, valor }) {
+  const total = reais(valor);
+  const entregadorNome = String((await db.ref(`usuarios/${entregadorUid}/nome`).once('value')).val() || 'Entregador').slice(0, 80);
+  const item = { envioId, rotaId, entregadorUid, entregadorNome, destinatario: String(destinatario || 'Cliente').slice(0, 80), valor: total, pago: 0, falta: total, criadoEm: Date.now() };
+  // Toque duplo: só o primeiro abre o repasse.
+  const lojaRef = db.ref(`repassesLoja/${lojistaUid}/${envioId}`);
+  const trava = await lojaRef.transaction((v) => (v ? undefined : item));
+  if (!trava.committed) return null;
+
+  const coberto = await debitarSaldoLivreServer(entregadorUid, total);
+  const falta = reais(total - coberto);
+  if (coberto > 0) {
+    await extratoServer(entregadorUid, { tipo: 'DEBITO', valor: coberto, descricao: `Dinheiro do cliente que ficou com você (pedido #${envioId})` });
+    await creditarLojaDinheiroServer(lojistaUid, coberto, item);
+  }
+  if (falta > 0) {
+    await db.ref(`repassesEntregador/${entregadorUid}/${lojistaUid}_${envioId}`).set({ lojistaUid, envioId, falta, criadoEm: item.criadoEm });
+    await ajustarDividaUsuarioServer(entregadorUid, falta);
+  }
+  await lojaRef.update({ pago: coberto, falta, ...(falta > 0 ? {} : { quitadoEm: Date.now() }) });
+  await db.ref(`usuarios/${lojistaUid}/notificacoes`).push({
+    tipo: 'dinheiro_entrega',
+    titulo: 'Cliente pagou em dinheiro',
+    mensagem: `Pedido de ${item.destinatario}: ${moedaServer(total)}. ` + (falta <= 0 ? 'O valor já está no seu saldo.'
+      : coberto > 0 ? `${moedaServer(coberto)} já está no seu saldo e ${moedaServer(falta)} fica a receber.` : 'O valor fica a receber do entregador.'),
+    rotaId: String(rotaId), lida: false, criadoEm: Date.now()
+  }).catch(() => {});
+  return { coberto, falta };
+}
+const moedaServer = (v) => `R$ ${reais(v).toFixed(2).replace('.', ',')}`;
+// Único caminho que baixa a dívida: libera para as lojas o que foi pago.
+async function abaterDividaServer(entregadorUid, valor) {
+  const { dividaAntes } = await ajustarDividaUsuarioServer(entregadorUid, -valor);
+  const no = (await db.ref(`repassesEntregador/${entregadorUid}`).once('value')).val() || {};
+  const itens = Object.entries(no).sort((a, b) => Number(a[1].criadoEm) - Number(b[1].criadoEm));
+  // Dívida de antes desta regra não tem loja ligada a ela: é a mais antiga e sai primeiro.
+  const semLoja = Math.max(0, reais(dividaAntes - itens.reduce((t, [, x]) => t + (Number(x.falta) || 0), 0)));
+  let resto = Math.max(0, reais(Math.min(valor, dividaAntes) - semLoja));
+  for (const [chave, x] of itens) {
+    if (resto <= 0) break;
+    let parte = 0;
+    await db.ref(`repassesEntregador/${entregadorUid}/${chave}/falta`).transaction((v) => {
+      parte = 0;
+      if (v === null) return null;
+      parte = reais(Math.min(Number(v), resto));
+      return reais(Number(v) - parte);
+    });
+    if (parte <= 0) continue;
+    resto = reais(resto - parte);
+    const falta = reais(Number(x.falta) - parte);
+    if (falta <= 0) await db.ref(`repassesEntregador/${entregadorUid}/${chave}`).remove();
+    const lojaRef = db.ref(`repassesLoja/${x.lojistaUid}/${x.envioId}`);
+    const item = (await lojaRef.once('value')).val() || { envioId: x.envioId };
+    await lojaRef.update({ falta, pago: reais(Number(item.pago || 0) + parte), ...(falta <= 0 ? { quitadoEm: Date.now() } : {}) });
+    await creditarLojaDinheiroServer(x.lojistaUid, parte, item);
+  }
+}
+
 // Taxa de entrega na porta — crédito RETIDO (pedido do dono, 2026-10-04): o
 // Pix do cliente aprova e marca esperaEntrega.subirStatus:'pago', mas o
 // valor só vira saldo gastável do entregador quando a entrega é de fato
@@ -396,6 +492,9 @@ function itemMarketplace(item, geoCliente) {
   if (destino) out.destinoGeo = destino;
   const origem = item?.tipoFluxo === 'coleta_reversa' ? geoAproximada(item?.origemGeo) : null;
   if (origem) out.origemGeo = origem;
+  // O entregador precisa saber antes de aceitar que vai cobrar do cliente.
+  const cob = item?.cobrancaEntrega;
+  if (cob?.ativa && cob.status !== 'pago' && Number(cob.valor) > 0) out.cobrancaNaEntrega = Number(cob.valor);
   return out;
 }
 
@@ -635,7 +734,8 @@ async function codigoAdmin(req, res, requester) {
 // do cliente. Agora o link de rastreio (que já é mandado pra TODO pedido)
 // carrega um token de login de uso único — o cliente nunca vê senha
 // nenhuma, só clica e já está autenticado.
-const LOGIN_TOKEN_TTL_MS = 30 * 60 * 1000;
+// 7 dias, um uso só, e só para a primeira entrada (regra do dono, 28/12/2026).
+const LOGIN_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function normalizarWhatsappServer(valor) {
   return String(valor || '').replace(/\D/g, '');
@@ -644,68 +744,94 @@ function normalizarWhatsappServer(valor) {
 // Acha (ou cria) a conta do cliente pra este WhatsApp e devolve um
 // loginToken de uso único — chamado pelo LOJISTA (autenticado) no momento
 // de montar a mensagem de rastreio, nunca pelo cliente.
+//
+// Regras (28/12/2026): só loja e master criam conta de cliente, sempre a mesma por WhatsApp. O link
+// que entra sozinho existe apenas enquanto a pessoa não criou a senha: depois disso, nem a loja
+// consegue abrir a conta. Número de loja, entregador ou master nunca recebe link.
 async function gerarLoginCliente(req, res, requester) {
-  const whatsapp = normalizarWhatsappServer((req.body || {}).whatsapp);
-  if (!whatsapp) {
-    return res.status(400).json({ error: 'Missing required fields', required: ['whatsapp'] });
+  let whatsapp = normalizarWhatsappServer((req.body || {}).whatsapp);
+  if (/^55\d{10,11}$/.test(whatsapp)) whatsapp = whatsapp.slice(2);
+  if (!/^[1-9]\d{9,10}$/.test(whatsapp)) {
+    return res.status(400).json({ error: 'WhatsApp inválido', motivo: 'whatsapp' });
   }
-  // BUG CORRIGIDO 2026-10-03 (pedido do dono): o lojista já sabe o nome do
-  // destinatário (digitou ao criar o envio) — sem repassar aqui, a conta
-  // nascia sempre com nome vazio, e a tela de completar cadastro do cliente
-  // abria sem nenhum nome pré-preenchido.
-  const nomeDestinatario = String((req.body || {}).nome || '').trim().slice(0, 120);
+  const quem = (await db.ref(`usuarios/${requester.uid}`).once('value')).val() || {};
+  if (quem.tipo !== 'loja' && quem.tipo !== 'master') {
+    return res.status(403).json({ error: 'Só a loja pode abrir conta de cliente', motivo: 'so_loja' });
+  }
+  const nome = String((req.body || {}).nome || '').trim().slice(0, 120);
 
   let uid;
-  const emailSnap = await db.ref(`telefoneParaEmail/${whatsapp}`).once('value');
-  if (emailSnap.exists()) {
-    const userRecord = await admin.auth().getUserByEmail(emailSnap.val());
-    uid = userRecord.uid;
-    // BUG CORRIGIDO 2026-10-03: conta já existia (convite anterior nunca
-    // concluído) — sem isto, o nome ficava travado no que quer que tenha
-    // sido passado (ou vazio) da PRIMEIRA vez, mesmo em envios seguintes
-    // com o nome certo disponível. Só atualiza enquanto o cliente ainda não
-    // confirmou a própria conta (cadastroCompleto:false) — depois disso o
-    // nome passa a ser dele pra editar, nunca mais sobrescrito por aqui.
-    if (nomeDestinatario) {
-      const usuarioAtualSnap = await db.ref(`usuarios/${uid}/cadastroCompleto`).once('value');
-      if (usuarioAtualSnap.val() !== true) {
-        await db.ref(`usuarios/${uid}/nome`).set(nomeDestinatario);
-        await db.ref(`clientesGlobais/${whatsapp}/nome`).set(nomeDestinatario);
-      }
+  const email = (await db.ref(`telefoneParaEmail/${whatsapp}`).once('value')).val();
+  if (email) {
+    uid = (await admin.auth().getUserByEmail(email)).uid;
+    const conta = (await db.ref(`usuarios/${uid}`).once('value')).val() || {};
+    if (conta.tipo !== 'cliente') return res.status(200).json({ situacao: 'outro_perfil' });
+    if (conta.cadastroCompleto !== false) return res.status(200).json({ situacao: 'ativa', uid });
+    // Enquanto a pessoa não confirma os dados, vale o nome que a loja digitou por último.
+    if (nome && nome !== conta.nome) {
+      await db.ref(`usuarios/${uid}/nome`).set(nome);
+      await db.ref(`clientesGlobais/${whatsapp}/nome`).set(nome);
     }
   } else {
-    // Senha aleatória só pra satisfazer o Firebase Auth por baixo — nunca é
-    // exposta em lugar nenhum (o cliente entra sempre via loginToken/custom
-    // token, ou depois via a própria senha que ele mesmo criar ao completar
-    // o cadastro). Mesmo formato de conta que convidarClienteParaApp já cria.
+    // A senha aleatória só satisfaz o Firebase: ninguém a vê. A pessoa cria a dela ao completar o cadastro.
     const emailConvite = `cliente.${whatsapp}@flex.local`;
-    const senhaInterna = crypto.randomBytes(24).toString('hex');
-    const userRecord = await admin.auth().createUser({ email: emailConvite, password: senhaInterna });
-    uid = userRecord.uid;
+    try {
+      uid = (await admin.auth().createUser({ email: emailConvite, password: crypto.randomBytes(24).toString('hex') })).uid;
+    } catch (err) {
+      // Duas lojas ao mesmo tempo (ou tentativa anterior pela metade): usa a conta que já nasceu.
+      if (err?.code !== 'auth/email-already-exists') throw err;
+      uid = (await admin.auth().getUserByEmail(emailConvite)).uid;
+    }
     await db.ref(`usuarios/${uid}`).set({
-      nome: nomeDestinatario,
-      email: emailConvite,
-      whatsapp,
-      tipo: 'cliente',
-      criadoEm: Date.now(),
-      convidadoPorUid: requester.uid,
-      cadastroCompleto: false
+      nome, email: emailConvite, whatsapp, tipo: 'cliente', criadoEm: Date.now(),
+      convidadoPorUid: requester.uid, convidadoPorLoja: String(quem.loja || quem.nome || '').slice(0, 80), cadastroCompleto: false
     });
     await db.ref(`telefoneParaEmail/${whatsapp}`).set(emailConvite);
-    await db.ref(`clientesGlobais/${whatsapp}`).set({ nome: nomeDestinatario, whatsapp, uid, cadastroCompleto: false });
+    await db.ref(`clientesGlobais/${whatsapp}`).set({ nome, whatsapp, uid, cadastroCompleto: false });
   }
+  // A loja só cadastrou o cliente: a conta nasce, o link vem quando ela enviar.
+  if ((req.body || {}).soConta === true) return res.status(200).json({ situacao: 'convite', uid });
 
   const loginToken = crypto.randomBytes(24).toString('hex');
   const agora = Date.now();
-  await db.ref(`loginTokens/${loginToken}`).set({
-    uid,
-    whatsapp,
-    criadoEm: agora,
-    expiraEm: agora + LOGIN_TOKEN_TTL_MS,
-    usado: false
-  });
+  await db.ref(`loginTokens/${loginToken}`).set({ uid, whatsapp, criadoEm: agora, expiraEm: agora + LOGIN_TOKEN_TTL_MS, usado: false });
+  return res.status(200).json({ situacao: 'convite', uid, loginToken });
+}
 
-  return res.status(200).json({ loginToken });
+// O cliente confirma os dados e cria a senha. O e-mail dele passa a ser o do acesso, para
+// "Esqueci minha senha" funcionar (o provisório @flex.local não recebe nada).
+async function completarCadastroCliente(req, res, requester) {
+  const b = req.body || {};
+  const nome = textoLimpo(b.nome, 120);
+  const email = String(b.email || '').trim().toLowerCase();
+  const senha = String(b.senha || '');
+  const falha = (codigo, motivo, error) => res.status(codigo).json({ error, motivo });
+  if (nome.length < 2) return falha(400, 'nome', 'Digite seu nome.');
+  if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || /@flex\.local$/.test(email)) return falha(400, 'email', 'Digite um e-mail válido.');
+  if (senha.length < 6 || senha.length > 128 || !/[a-z]/i.test(senha) || !/\d/.test(senha)) return falha(400, 'senha', 'A senha precisa de 6 ou mais caracteres, com letras e números.');
+  const conta = (await db.ref(`usuarios/${requester.uid}`).once('value')).val();
+  if (conta?.tipo !== 'cliente') return falha(403, 'so_cliente', 'Esta conta não é de cliente.');
+  if (conta.cadastroCompleto !== false) return falha(409, 'ja_completo', 'Este cadastro já foi concluído. Entre com a sua senha.');
+  const whatsapp = normalizarWhatsappServer(conta.whatsapp);
+  try {
+    await admin.auth().updateUser(requester.uid, { email, password: senha, emailVerified: false });
+  } catch (err) {
+    if (err?.code === 'auth/email-already-exists') return falha(409, 'email_usado', 'Esse e-mail já está em outra conta. Use outro.');
+    throw err;
+  }
+  await db.ref().update({
+    [`usuarios/${requester.uid}/nome`]: nome,
+    [`usuarios/${requester.uid}/email`]: email,
+    [`usuarios/${requester.uid}/cadastroCompleto`]: true,
+    [`usuarios/${requester.uid}/cadastroCompletoEm`]: Date.now(),
+    [`telefoneParaEmail/${whatsapp}`]: email,
+    [`clientesGlobais/${whatsapp}/nome`]: nome,
+    [`clientesGlobais/${whatsapp}/whatsapp`]: whatsapp,
+    [`clientesGlobais/${whatsapp}/uid`]: requester.uid,
+    [`clientesGlobais/${whatsapp}/cadastroCompleto`]: true
+  });
+  // Trocar e-mail e senha encerra a sessão antiga: devolve uma nova.
+  return res.status(200).json({ ok: true, customToken: await admin.auth().createCustomToken(requester.uid) });
 }
 
 // Chamado pelo CLIENTE (sem nenhum token de auth ainda — é o próprio
@@ -718,29 +844,26 @@ async function consumirLoginCliente(req, res) {
     return res.status(400).json({ error: 'Missing required fields', required: ['loginToken'] });
   }
 
+  if (!/^[0-9a-f]{20,80}$/i.test(loginToken)) return res.status(404).json({ error: 'Link inválido', motivo: 'invalido' });
   const tokenRef = db.ref(`loginTokens/${loginToken}`);
-  const tokenSnap = await tokenRef.once('value');
-  const registro = tokenSnap.val();
-  if (!registro) {
-    return res.status(404).json({ error: 'Link de acesso inválido ou já expirado' });
-  }
-  if (registro.usado) {
-    return res.status(409).json({ error: 'Este link de acesso já foi usado' });
-  }
-  if (Number(registro.expiraEm || 0) < Date.now()) {
-    return res.status(410).json({ error: 'Este link de acesso expirou' });
-  }
-
-  await tokenRef.update({ usado: true, usadoEm: Date.now() });
+  const registro = (await tokenRef.once('value')).val();
+  if (!registro) return res.status(404).json({ error: 'Link inválido', motivo: 'invalido' });
+  const usuario = (await db.ref(`usuarios/${registro.uid}`).once('value')).val() || {};
+  // Senha criada: nenhum link antigo abre mais a conta.
+  if (usuario.tipo !== 'cliente' || usuario.cadastroCompleto !== false) return res.status(409).json({ error: 'Esta conta já tem senha', motivo: 'ativa' });
+  if (registro.usado) return res.status(409).json({ error: 'Este link já foi usado', motivo: 'usado' });
+  if (Number(registro.expiraEm || 0) < Date.now()) return res.status(410).json({ error: 'Este link venceu', motivo: 'vencido' });
+  const uso = await tokenRef.child('usado').transaction((v) => (v === true ? undefined : true));
+  if (!uso.committed) return res.status(409).json({ error: 'Este link já foi usado', motivo: 'usado' });
+  await tokenRef.child('usadoEm').set(Date.now());
 
   const customToken = await admin.auth().createCustomToken(registro.uid);
-  const usuarioSnap = await db.ref(`usuarios/${registro.uid}`).once('value');
-  const usuario = usuarioSnap.val() || {};
 
   return res.status(200).json({
     customToken,
     cadastroCompleto: usuario.cadastroCompleto === true,
-    nome: usuario.nome || ''
+    nome: usuario.nome || '',
+    loja: usuario.convidadoPorLoja || ''
   });
 }
 
@@ -1113,6 +1236,23 @@ async function cancelarEscolhaPagamentoCliente(req, res) {
   const cobranca = pacote.cobrancaEntrega || {};
   if (espera.esperaStatus === 'pago' || espera.subirStatus === 'pago' || cobranca.status === 'pago') {
     return res.status(422).json({ error: 'Pagamento já confirmado, não é possível cancelar' });
+  }
+
+  // O Pix gerado continua valendo no banco: cancela também lá, senão o cliente podia pagar em
+  // dinheiro e depois pagar o código antigo, em dobro.
+  const pixAntigo = cobranca.escolhaCliente === 'pix' || espera.escolhaClienteCongeladoEm ? String(espera.taxasPixPaymentId || '') : '';
+  const tokenMp = MP_ACCESS_TOKEN.value();
+  if (pixAntigo && tokenMp) {
+    try {
+      const atual = await consultarPagamentoPixMp(tokenMp, pixAntigo);
+      if (atual?.status === 'approved') {
+        return res.status(422).json({ error: 'Seu Pix já foi pago. Aguarde alguns segundos para a tela atualizar.' });
+      }
+      if (['pending', 'in_process', 'authorized'].includes(atual?.status)) await cancelarPagamentoPixMp(tokenMp, pixAntigo);
+    } catch (err) {
+      console.warn('Falha ao cancelar o Pix antigo:', err?.message || err);
+      return res.status(502).json({ error: 'Não foi possível cancelar o Pix agora. Tente de novo.' });
+    }
   }
 
   // Zera a escolha e o congelamento — a próxima chamada de
@@ -1565,6 +1705,16 @@ async function consultarPagamentoPixMp(token, paymentId) {
   return data;
 }
 
+// Cancela no Mercado Pago um Pix ainda não pago, para o código antigo não poder mais ser usado.
+async function cancelarPagamentoPixMp(token, paymentId) {
+  const response = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+    method: 'PUT',
+    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'cancelled' })
+  });
+  if (!response.ok) throw new Error(`Mercado Pago: cancelamento HTTP ${response.status}`);
+}
+
 // ===== [MOEDAS FLECH — QUIZ DO ANÚNCIO] (2026-12-19) =====
 // O cliente responde o quiz de um anúncio PubFlech e ganha moedas se acertar tudo.
 // A resposta certa fica em bannersQuiz/{id} (só o master lê) e nunca vai para o app; o crédito
@@ -1958,36 +2108,37 @@ async function anunciosLoja(req, res, requester) {
   const ler = async (caminho) => (await db.ref(caminho).once('value')).val();
   if ((await ler(`usuarios/${uid}/tipo`)) !== 'loja') return falha(403, 'so_loja');
 
+  if (body.acao === 'enviar') return enviarPedidoAnuncio(uid, body, res, falha);
+  if (body.acao === 'cancelar') {
+    if (typeof body.pedidoId !== 'string' || !/^[\w-]{5,60}$/.test(body.pedidoId)) return falha(400, 'invalido');
+    const t = await db.ref(`anunciosPedidos/${body.pedidoId}`).transaction((x) => (x === null ? x : x.lojistaUid === uid && x.status === 'analise' ? { ...x, status: 'cancelado' } : undefined));
+    return t.committed && t.snapshot.val() ? res.status(200).json({ ok: true }) : falha(409, 'ja_analisado');
+  }
+
   if (body.acao === 'listar') {
+    const pedidos = Object.entries((await db.ref('anunciosPedidos').orderByChild('lojistaUid').equalTo(uid).once('value')).val() || {})
+      .filter(([, x]) => x.status === 'analise' || x.status === 'negado')
+      .map(([id, x]) => ({ id, titulo: x.titulo || '', imagemUrl: x.imagemUrl || '', midia: x.midia || '', status: x.status, motivo: x.motivo || '', criadoEm: Number(x.criadoEm || 0) }))
+      .sort((a, b) => b.criadoEm - a.criadoEm);
     const meus = Object.entries((await db.ref('banners').orderByChild('lojistaUid').equalTo(uid).once('value')).val() || {})
       .filter(([, b]) => b.publico === 'pubflex' && !b.rascunho);
     const anuncios = await Promise.all(meus.map(async ([id, b]) => {
       const q = (await ler(`bannersQuiz/${id}`)) || {};
       return {
-        id, titulo: b.titulo || '', imagemUrl: b.imagemUrl || '', formato: b.formato || '4/5', ativo: b.ativo === true, aguardandoQuiz: b.aguardandoQuiz === true,
+        id, titulo: b.titulo || '', imagemUrl: b.imagemUrl || '', midia: b.midia || '', formato: b.formato || '4/5', ativo: b.ativo === true, aguardandoQuiz: b.aguardandoQuiz === true,
         inicio: Number(b.inicio || 0), fim: Number(b.fim || 0), criadoEm: Number(b.criadoEm || 0), curtidas: Number(b.curtidas || 0), salvos: Number(b.salvos || 0),
         moedas: Number(q.moedas || b.quiz?.moedas || 0), limite: Number(q.limite || 0), ganharam: Number(q.pagos || 0),
         perguntas: Object.values(b.quiz?.perguntas || {}).map((p) => ({ p: String(p.p || ''), o: Object.values(p.o || {}).map(String) })), gabarito: Object.values(q.gabarito || {}).map(Number)
       };
     }));
-    return res.status(200).json({ anuncios: anuncios.sort((a, b) => b.criadoEm - a.criadoEm) });
+    return res.status(200).json({ pedidos, anuncios: anuncios.sort((a, b) => b.criadoEm - a.criadoEm) });
   }
 
   if (body.acao === 'quiz') {
     if (typeof body.anuncioId !== 'string' || !/^[\w-]{5,60}$/.test(body.anuncioId)) return falha(400, 'invalido');
-    const limpo = (v, max) => String(typeof v === 'string' ? v : '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
-    const recebidas = Array.isArray(body.perguntas) ? body.perguntas : [];
-    if (!recebidas.length || recebidas.length > 3) return falha(400, 'invalido');
-    const perguntas = [];
-    const gabarito = [];
-    for (const x of recebidas) {
-      const p = limpo(x?.p, 120);
-      const o = Array.isArray(x?.o) ? x.o.map((v) => limpo(v, 60)) : [];
-      if (p.length < 3 || o.length < 2 || o.length > 3 || o.some((v) => !v) || new Set(o.map((v) => v.toLowerCase())).size !== o.length) return falha(400, 'invalido');
-      if (!Number.isInteger(x.certa) || x.certa < 0 || x.certa >= o.length) return falha(400, 'invalido');
-      perguntas.push({ p, o });
-      gabarito.push(x.certa);
-    }
+    const lido = lerQuizLoja(body.perguntas);
+    if (!lido) return falha(400, 'invalido');
+    const { perguntas, gabarito } = lido;
     const anuncio = await ler(`banners/${body.anuncioId}`);
     if (!anuncio || anuncio.lojistaUid !== uid || anuncio.publico !== 'pubflex') return falha(404, 'indisponivel');
     const cfg = (await ler(`bannersQuiz/${body.anuncioId}`)) || {};
@@ -1999,6 +2150,143 @@ async function anunciosLoja(req, res, requester) {
     return res.status(200).json({ ok: true });
   }
   return falha(400, 'invalido');
+}
+
+function textoLimpo(v, max) {
+  return String(typeof v === 'string' ? v : '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+// Confere as perguntas da loja. Devolve null se algo estiver errado.
+function lerQuizLoja(recebidas) {
+  if (!Array.isArray(recebidas) || !recebidas.length || recebidas.length > 3) return null;
+  const perguntas = [];
+  const gabarito = [];
+  for (const x of recebidas) {
+    const p = textoLimpo(x?.p, 120);
+    const o = Array.isArray(x?.o) ? x.o.map((v) => textoLimpo(v, 60)) : [];
+    if (p.length < 3 || o.length < 2 || o.length > 3 || o.some((v) => !v) || new Set(o.map((v) => v.toLowerCase())).size !== o.length) return null;
+    if (!Number.isInteger(x.certa) || x.certa < 0 || x.certa >= o.length) return null;
+    perguntas.push({ p, o });
+    gabarito.push(x.certa);
+  }
+  return { perguntas, gabarito };
+}
+// A loja manda o anúncio pronto (imagem, carrossel ou vídeo, com quiz). Fica em anunciosPedidos até
+// o master aprovar no console, onde ele define as moedas. Só valem arquivos da pasta da própria loja.
+async function enviarPedidoAnuncio(uid, body, res, falha) {
+  const pasta = `https://firebasestorage.googleapis.com/v0/b/flexa-app-41205.firebasestorage.app/o/anuncios%2F${encodeURIComponent(uid)}%2F`;
+  const arquivo = (u) => typeof u === 'string' && u.length < 700 && u.startsWith(pasta) && !/[\s"'<>\\]/.test(u);
+  const midia = body.midia || '';
+  if (!['', 'carrossel', 'video'].includes(midia) || !arquivo(body.imagemUrl)) return falha(400, 'invalido');
+  const dados = { lojistaUid: uid, status: 'analise', criadoEm: Date.now(), imagemUrl: body.imagemUrl, titulo: textoLimpo(body.titulo, 60) };
+  if (midia) dados.midia = midia;
+  if (midia === 'carrossel') {
+    if (!Array.isArray(body.imagens) || body.imagens.length < 2 || body.imagens.length > 6 || !body.imagens.every(arquivo)) return falha(400, 'invalido');
+    dados.imagens = body.imagens;
+  }
+  if (midia === 'video') {
+    const seg = Number(body.duracao);
+    // O vídeo tem que ter passado pela conversão: só o servidor grava em pronto/.
+    if (!arquivo(body.videoUrl) || !body.videoUrl.startsWith(`${pasta}pronto%2F`) || !body.imagemUrl.startsWith(`${pasta}pronto%2F`) || !(seg > 0 && seg <= 31)) return falha(400, 'invalido');
+    dados.videoUrl = body.videoUrl;
+    dados.duracao = Math.round(seg);
+  }
+  if (!dados.titulo) return falha(400, 'invalido');
+  dados.formato = ['9/16', '4/5', '1/1'].includes(body.formato) ? body.formato : '4/5';
+  if (['Comida', 'Casa', 'Eventos', 'Saúde'].includes(body.categoria)) dados.categoria = body.categoria;
+  const link = String(body.linkUrl || '').trim();
+  if (link) {
+    if (link.length > 500 || !/^https?:\/\/[^\s"'<>\\]+$/i.test(link)) return falha(400, 'link');
+    dados.linkUrl = link;
+  }
+  const cupom = textoLimpo(body.cupom?.codigo, 20).toUpperCase();
+  if (cupom) dados.cupom = { codigo: cupom, texto: textoLimpo(body.cupom?.texto, 60) };
+  const quiz = lerQuizLoja(body.perguntas);
+  if (!quiz) return falha(400, 'quiz');
+  Object.assign(dados, quiz);
+  const meus = Object.values((await db.ref('anunciosPedidos').orderByChild('lojistaUid').equalTo(uid).once('value')).val() || {});
+  if (meus.filter((x) => x.status === 'analise').length >= 5) return falha(409, 'muitos');
+  const [loja, nome] = await Promise.all(['loja', 'nome'].map(async (c) => (await db.ref(`usuarios/${uid}/${c}`).once('value')).val()));
+  dados.loja = textoLimpo(loja || nome || 'Loja', 40);
+  const ref = db.ref('anunciosPedidos').push();
+  await ref.set(dados);
+  return res.status(200).json({ ok: true, id: ref.key });
+}
+
+// ===== [CHAT E LIGAÇÃO: CLIENTE x ENTREGADOR] (2026-12-28) =====
+// A conversa fica em chatEntrega/{token do rastreio}: quem tem o link lê, só o servidor grava.
+// O cliente prova quem é pelo token; o entregador, pelo login e por ser o dono da rota.
+// O telefone do entregador só sai daqui enquanto a entrega está acontecendo.
+const CHAT_FIM_ROTA = ['CONCLUIDO', 'CONCLUIDA', 'FINALIZADO', 'FINALIZADA', 'ENTREGUE', 'CANCELADO', 'CANCELADA'];
+const CHAT_FIM_PACOTE = ['ENTREGUE', 'CONCLUIDO', 'CONCLUIDA', 'FINALIZADO', 'FINALIZADA', 'CANCELADO', 'CANCELADA', 'DEVOLVIDO'];
+async function chatEntrega(req, res, requester) {
+  const body = req.body || {};
+  const falha = (codigo, motivo) => res.status(codigo).json({ error: motivo, motivo });
+  const ler = async (caminho) => (await db.ref(caminho).once('value')).val();
+  const autor = requester ? 'entregador' : 'cliente';
+  let lojistaUid;
+  let rotaId;
+  let pacoteId;
+  let token;
+  if (requester) {
+    [lojistaUid, rotaId, pacoteId] = [body.lojistaUid, body.rotaId, body.pacoteId].map((v) => String(v || ''));
+    if ([lojistaUid, rotaId, pacoteId].some((v) => !v || v.length > 128 || /[.#$/[\]]/.test(v))) return falha(400, 'invalido');
+  } else {
+    token = String(body.rastreioToken || '');
+    if (!/^[\w-]{10,64}$/.test(token)) return falha(400, 'invalido');
+    const achado = await resolverRastreioTokenServer(token);
+    if (!achado) return falha(404, 'indisponivel');
+    ({ lojistaUid, rotaId, pacoteId } = achado);
+  }
+  const rota = await ler(`usuarios/${lojistaUid}/rotas/${rotaId}`);
+  const entregadorUid = String(rota?.entregadorId || rota?.aceitoPor || '');
+  if (!entregadorUid) return falha(409, 'sem_entregador');
+  if (requester) {
+    if (entregadorUid !== requester.uid) return falha(403, 'nao_e_sua');
+    token = String(rota.tokensRastreio?.[pacoteId] || '');
+    if (!/^[\w-]{10,64}$/.test(token)) return falha(404, 'indisponivel');
+  }
+  const { dados: pacote } = await resolverEnvioLojista(lojistaUid, pacoteId);
+  const situacao = (x) => String(x?.statusRaw || x?.status || '').toUpperCase();
+  const aberto = !!pacote && !CHAT_FIM_ROTA.includes(situacao(rota)) && !CHAT_FIM_PACOTE.includes(situacao(pacote));
+
+  // Se a rota trocou de entregador, a conversa do anterior não aparece para o novo.
+  const base = `chatEntrega/${token}`;
+  const antes = await ler(`${base}/meta/entregadorUid`);
+  if (antes !== entregadorUid) await db.ref(base).set({ meta: { entregadorUid } });
+
+  if (body.acao === 'abrir') return res.status(200).json({ token, aberto });
+  if (!aberto) return falha(409, 'encerrado');
+
+  if (body.acao === 'telefone' && !requester) {
+    const telefone = String((await ler(`usuarios/${entregadorUid}/whatsapp`)) || '').replace(/\D/g, '');
+    return telefone ? res.status(200).json({ telefone }) : falha(404, 'sem_telefone');
+  }
+  if (body.acao !== 'enviar') return falha(400, 'invalido');
+  // eslint-disable-next-line no-control-regex
+  const texto = String(typeof body.texto === 'string' ? body.texto : '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 500);
+  if (!texto) return falha(400, 'invalido');
+  const em = Date.now();
+  let motivo = '';
+  // Freio contra enxurrada: 1 mensagem por segundo e 200 por lado em cada entrega.
+  const freio = await db.ref(`${base}/meta/${autor}`).transaction((x) => {
+    motivo = em - Number(x?.em || 0) < 1000 ? 'devagar' : Number(x?.n || 0) >= 200 ? 'limite' : '';
+    return motivo ? undefined : { em, n: Number(x?.n || 0) + 1 };
+  });
+  if (!freio.committed) return falha(429, motivo || 'devagar');
+  const msg = db.ref(`${base}/mensagens`).push();
+  await msg.set({ autor, texto, em });
+  // Com o entregador na porta, a conversa conta para a regra de ausência.
+  if (Number(pacote.esperaEntrega?.chegouEm) > 0) await marcarPresencaServer(lojistaUid, rotaId, pacoteId, autor === 'cliente' ? 'clienteFalouEm' : 'chatEm', em).catch(() => {});
+
+  if (autor === 'cliente') {
+    const nome = textoLimpo(pacote.destinatario || 'Cliente', 60);
+    await db.ref(`usuarios/${entregadorUid}/chatsClientes/${token}`).set({ nome, lojistaUid, rotaId, pacoteId, texto: texto.slice(0, 80), em }).catch(() => {});
+    const notif = db.ref(`usuarios/${entregadorUid}/notificacoes`).push();
+    await notif.set({ id: notif.key, tipo: 'chat_cliente', titulo: `Mensagem de ${nome}`, mensagem: texto.slice(0, 120), rotaId, pacoteId, chatToken: token, lida: false, criadoEm: em }).catch(() => {});
+  } else {
+    await db.ref(`usuarios/${entregadorUid}/chatsClientes/${token}`).set({ nome: textoLimpo(pacote.destinatario || 'Cliente', 60), lojistaUid, rotaId, pacoteId, texto: `Você: ${texto.slice(0, 74)}`, em }).catch(() => {});
+  }
+  return res.status(200).json({ ok: true });
 }
 
 // ===== [AVALIAÇÃO DO ENTREGADOR] (2026-12-26) =====
@@ -2091,6 +2379,115 @@ async function avaliarEntregador(req, res, requester) {
 // O access token do Mercado Pago nunca sai do servidor. O valor cobrado é
 // sempre recalculado aqui a partir dos envios persistidos (nunca confia em
 // total enviado pelo cliente).
+// ===== [CLIENTE AUSENTE E "ESTOU AQUI"] (regra do dono, 28/12/2026) =====
+// O entregador só registra ausência depois de: chegar, avisar, esperar 10 minutos e tentar o chat e a
+// ligação. "Estou aqui" (ou o cliente responder/começar a pagar) segura o registro por 5 minutos de
+// cada vez, no máximo até 20 minutos da chegada: quem toca sem estar lá só paga mais taxa de espera.
+const AUSENCIA_ESPERA_MS = 10 * 60 * 1000;
+const PRESENCA_PAUSA_MS = 5 * 60 * 1000;
+const PRESENCA_TETO_MS = 20 * 60 * 1000;
+async function marcarPresencaServer(lojistaUid, rotaId, pacoteId, campo, em) {
+  await syncEnvioFields(lojistaUid, pacoteId, { [`esperaEntrega/${campo}`]: em });
+  await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ [campo]: em });
+}
+async function presencaEntrega(req, res, requester) {
+  const body = req.body || {};
+  const falha = (codigo, motivo, extra = {}) => res.status(codigo).json({ error: motivo, motivo, ...extra });
+  const ler = async (caminho) => (await db.ref(caminho).once('value')).val();
+  let lojistaUid;
+  let rotaId;
+  let pacoteId;
+  if (requester) {
+    [lojistaUid, rotaId, pacoteId] = [body.lojistaUid, body.rotaId, body.pacoteId].map((v) => String(v || ''));
+    if ([lojistaUid, rotaId, pacoteId].some((v) => !v || v.length > 128 || /[.#$/[\]]/.test(v))) return falha(400, 'invalido');
+  } else {
+    const token = String(body.rastreioToken || '');
+    if (!/^[\w-]{10,64}$/.test(token)) return falha(400, 'invalido');
+    const achado = await resolverRastreioTokenServer(token);
+    if (!achado) return falha(404, 'indisponivel');
+    ({ lojistaUid, rotaId, pacoteId } = achado);
+  }
+  const rota = await ler(`usuarios/${lojistaUid}/rotas/${rotaId}`);
+  const entregadorUid = String(rota?.entregadorId || rota?.aceitoPor || '');
+  if (requester && entregadorUid !== requester.uid) return falha(403, 'nao_e_sua');
+  const ids = Object.values(rota?.pacoteIds || rota?.pacotes || {}).map(String);
+  if (!ids.includes(pacoteId)) return falha(404, 'indisponivel');
+  const { dados: pacote } = await resolverEnvioLojista(lojistaUid, pacoteId);
+  const situacao = (x) => String(x?.statusRaw || x?.status || '').toUpperCase();
+  if (!pacote || CHAT_FIM_ROTA.includes(situacao(rota)) || CHAT_FIM_PACOTE.includes(situacao(pacote))) return falha(409, 'encerrado');
+  const agora = Date.now();
+  const espera = pacote.esperaEntrega || {};
+  const chegouEm = Number(espera.chegouEm) || 0;
+  const nome = textoLimpo(pacote.destinatario || 'Cliente', 60);
+
+  // O cliente diz que não pediu nada nesta loja . A loja decide o que fazer.
+  if (!requester && body.acao === 'nao-reconheco') {
+    if (!pacote.naoReconhecidoEm) {
+      await syncEnvioFields(lojistaUid, pacoteId, { naoReconhecidoEm: agora });
+      await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ naoReconhecidoEm: agora });
+      await db.ref(`usuarios/${lojistaUid}/notificacoes`).push({
+        tipo: 'pedido_nao_reconhecido',
+        titulo: 'Cliente não reconhece o pedido',
+        mensagem: `Quem abriu o link de ${nome} disse que não fez este pedido. Confira o WhatsApp e o endereço antes da entrega.`,
+        rotaId, pacoteId, lida: false, criadoEm: agora
+      });
+    }
+    return res.status(200).json({ ok: true, naoReconhecido: true });
+  }
+
+  if (!chegouEm) return falha(409, 'nao_chegou');
+  if (!requester) {
+    if (body.acao !== 'aqui') return falha(400, 'invalido');
+    await marcarPresencaServer(lojistaUid, rotaId, pacoteId, 'aquiEm', agora);
+    return res.status(200).json({ ok: true, em: agora });
+  }
+
+  if (body.acao === 'avisar') {
+    if (Number(espera.avisoEm)) return res.status(200).json({ ok: true, em: Number(espera.avisoEm) });
+    await marcarPresencaServer(lojistaUid, rotaId, pacoteId, 'avisoEm', agora);
+    let fone = normalizarWhatsappServer(pacote.whatsapp || pacote.destinatarioWhatsapp);
+    if (/^55\d{10,11}$/.test(fone)) fone = fone.slice(2);
+    const clienteUid = fone ? String((await ler(`clientesGlobais/${fone}/uid`)) || '') : '';
+    if (clienteUid) {
+      await db.ref(`usuarios/${clienteUid}/notificacoes`).push({
+        tipo: 'entregador_na_porta', titulo: 'O entregador está na porta',
+        mensagem: 'Abra o pedido e toque em "Estou aqui" para ele esperar por você.',
+        rotaId, pacoteId, lida: false, criadoEm: agora
+      }).catch(() => {});
+    }
+    return res.status(200).json({ ok: true, em: agora });
+  }
+  if (body.acao === 'ligar') {
+    await marcarPresencaServer(lojistaUid, rotaId, pacoteId, 'ligouEm', agora);
+    return res.status(200).json({ ok: true, em: agora });
+  }
+  if (body.acao !== 'ausente') return falha(400, 'invalido');
+
+  if (pacote.devolucaoStatus) return falha(409, 'ja_registrado');
+  const avisoEm = Number(espera.avisoEm) || 0;
+  if (!avisoEm) return falha(409, 'sem_aviso');
+  const inicio = Math.max(chegouEm, avisoEm);
+  if (agora - inicio < AUSENCIA_ESPERA_MS) return falha(409, 'cedo', { faltaMs: AUSENCIA_ESPERA_MS - (agora - inicio) });
+  if (!Number(espera.chatEm)) return falha(409, 'sem_chat');
+  if (!Number(espera.ligouEm)) return falha(409, 'sem_ligacao');
+  const sinal = Math.max(Number(espera.aquiEm) || 0, Number(espera.clienteFalouEm) || 0, Number(espera.escolhaClienteCongeladoEm) || 0);
+  const ate = sinal ? Math.min(sinal + PRESENCA_PAUSA_MS, inicio + PRESENCA_TETO_MS) : 0;
+  if (agora < ate) return falha(409, 'cliente_presente', { faltaMs: ate - agora });
+
+  const registroAusencia = { em: agora, chegouEm, avisoEm, chatEm: Number(espera.chatEm), ligouEm: Number(espera.ligouEm), aquiEm: Number(espera.aquiEm) || null, clienteFalouEm: Number(espera.clienteFalouEm) || null };
+  await syncEnvioFields(lojistaUid, pacoteId, {
+    devolucaoStatus: 'DEVOLUCAO_SOLICITADA', motivoDevolucao: 'cliente_ausente', motivoDevolucaoDetalhe: '', devolucaoSolicitadaEm: agora, registroAusencia
+  });
+  // Na tela do cliente a espera termina aqui.
+  await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ naoEntregueEm: agora, entregadorChegou: false });
+  await db.ref(`usuarios/${lojistaUid}/notificacoes`).push({
+    tipo: 'devolucao_solicitada', titulo: 'Entrega não realizada',
+    mensagem: `${textoLimpo(rota.entregadorNome || 'O entregador', 60)} esperou ${Math.floor((agora - chegouEm) / 60000)} minutos e ${nome} não apareceu. Veja os horários e confirme a devolução no app.`,
+    rotaId, pacoteId, lida: false, criadoEm: agora
+  }).catch(() => {});
+  return res.status(200).json({ ok: true, registroAusencia });
+}
+
 exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secrets: [MP_ACCESS_TOKEN], invoker: 'public' }, async (req, res) => {
   setCors(req, res);
 
@@ -2102,7 +2499,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
   }
 
   const path = (req.path || '/').replace(/\/+$/, '') || '/';
-  const rotasValidas = ['/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas'];
+  const rotasValidas = ['/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo'];
   if (!rotasValidas.includes(path)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -2151,6 +2548,22 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
     }
   }
 
+  if (path === '/chat-entrega' && req.body?.rastreioToken) {
+    try {
+      return await chatEntrega(req, res, null);
+    } catch (error) {
+      logger.error('chat_entrega_error', error);
+      return res.status(500).json({ error: 'Internal error' });
+    }
+  }
+  if (path === '/presenca-entrega' && req.body?.rastreioToken) {
+    try {
+      return await presencaEntrega(req, res, null);
+    } catch (error) {
+      logger.error('presenca_entrega_error', error);
+      return res.status(500).json({ error: 'Internal error' });
+    }
+  }
   if (path === '/avaliar-entregador' && req.body?.rastreioToken) {
     try {
       return await avaliarEntregador(req, res, null);
@@ -2170,8 +2583,17 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
     if (path === '/gerar-login-cliente') {
       return await gerarLoginCliente(req, res, requester);
     }
+    if (path === '/presenca-entrega') {
+      return await presencaEntrega(req, res, requester);
+    }
+    if (path === '/completar-cadastro-cliente') {
+      return await completarCadastroCliente(req, res, requester);
+    }
     if (path === '/avaliar-entregador') {
       return await avaliarEntregador(req, res, requester);
+    }
+    if (path === '/chat-entrega') {
+      return await chatEntrega(req, res, requester);
     }
     if (path === '/codigo-admin') {
       return await codigoAdmin(req, res, requester);
@@ -2497,15 +2919,15 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         const marcadorRef = db.ref(`mp_payments/${paymentId}/creditoEfetuadoEm`);
         const marcadorSnap = await marcadorRef.once('value');
         if (!marcadorSnap.val()) {
-          const dividaRef = db.ref(`usuarios/${registro.entregadorId}/financeiro/divida`);
-          const dividaSnap = await dividaRef.once('value');
-          const dividaAtual = Number(dividaSnap.val() || 0);
-          const dividaNova = Math.max(0, Number((dividaAtual - registro.total).toFixed(2)));
-          await dividaRef.set(dividaNova);
-          if (dividaNova <= 0) {
-            await db.ref(`usuarios/${registro.entregadorId}/financeiro/dividaDesde`).remove();
-          }
           await marcadorRef.set(Date.now());
+          const dividaAtual = Number((await db.ref(`usuarios/${registro.entregadorId}/financeiro/divida`).once('value')).val() || 0);
+          await abaterDividaServer(registro.entregadorId, reais(registro.total));
+          // Uma rota pode ter abatido parte da dívida enquanto o Pix era pago: a sobra é dele.
+          const sobra = reais(registro.total - dividaAtual);
+          if (sobra > 0) {
+            await ajustarSaldoUsuarioServer(registro.entregadorId, sobra);
+            await extratoServer(registro.entregadorId, { tipo: 'CREDITO', valor: sobra, descricao: 'Sobra do Pix de quitação' });
+          }
           await db.ref(`usuarios/${registro.entregadorId}/financeiro/transacoes`).push({
             protocolo: gerarProtocoloTransacaoServer(),
             tipo: 'DEBITO_DIVIDA',
@@ -2526,6 +2948,18 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         statusDetail: data?.status_detail || '',
         ambiente
       });
+    }
+
+    // Paga a dívida com o saldo da carteira. Era feito no navegador; no servidor a loja recebe junto.
+    if (path === '/pagar-divida-saldo') {
+      const uid = requester.uid;
+      const divida = reais((await db.ref(`usuarios/${uid}/financeiro/divida`).once('value')).val());
+      if (divida <= 0) return res.status(422).json({ error: 'Nenhuma dívida pendente para quitar', motivo: 'sem_divida' });
+      const saiu = await debitarSaldoLivreServer(uid, divida, true);
+      if (saiu < divida) return res.status(422).json({ error: 'Saldo insuficiente', motivo: 'saldo' });
+      await abaterDividaServer(uid, divida);
+      await extratoServer(uid, { tipo: 'DEBITO_DIVIDA', valor: divida, descricao: 'Dívida quitada com saldo da carteira' });
+      return res.status(200).json({ ok: true, valor: divida });
     }
 
     // Taxa de espera/entrega na porta (pedido do dono, 2026-10-04; revisto
@@ -2643,19 +3077,31 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       if (!pend || pend.valorTotal <= 0) {
         return res.status(422).json({ error: 'Nenhuma pendência para confirmar neste envio' });
       }
+      // Com o Pix já escolhido, confirmar dinheiro cobraria duas vezes: o cliente precisa cancelar o Pix antes.
+      if (pend.pacote.cobrancaEntrega?.escolhaCliente === 'pix') {
+        return res.status(409).json({ error: 'O cliente escolheu pagar por Pix. Peça para ele cancelar o Pix antes de receber em dinheiro.' });
+      }
 
       const updates = {};
       if (pend.valorEspera > 0) {
         updates['esperaEntrega/esperaStatus'] = 'pago';
         updates['esperaEntrega/valorEsperaPago'] = pend.valorEspera;
         updates['esperaEntrega/esperaPagoEm'] = Date.now();
+        // O entregador já está com esse dinheiro na mão: marca como liberado para não cair também na carteira.
+        updates['esperaEntrega/esperaCreditoLiberadoEm'] = Date.now();
       }
       if (pend.valorSubida > 0) {
         updates['esperaEntrega/subirStatus'] = 'pago';
         updates['esperaEntrega/subidaPagoEm'] = Date.now();
+        updates['esperaEntrega/subidaCreditoLiberadoEm'] = Date.now();
       }
+      let repasse = null;
       if (pend.cobrancaPendente) {
-        await ajustarDividaUsuarioServer(entregadorId, pend.valorCobranca);
+        repasse = await repassarDinheiroServer({ entregadorUid: entregadorId, lojistaUid: tenantId, rotaId, envioId, destinatario: pend.pacote.destinatario, valor: pend.valorCobranca });
+        if (repasse) {
+          // Esse dinheiro já foi acertado: deixa de contar no que ainda falta cobrar nesta rota.
+          await db.ref(`usuarios/${entregadorId}/rotas/${rotaId}/valorCobrancaDinheiro`).transaction((v) => (v === null ? null : Math.max(0, reais(Number(v) - Number(pend.pacote.cobrancaEntrega?.valor || 0))))).catch(() => {});
+        }
         updates['cobrancaEntrega/status'] = 'pago';
         updates['cobrancaEntrega/valorDinheiro'] = pend.valorCobranca;
         updates['cobrancaEntrega/valorPix'] = 0;
@@ -2675,7 +3121,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         await db.ref(`rastreioPublico/${rotaId}/pacotes/${envioId}`).update(mirror).catch(() => {});
       }
 
-      return res.status(200).json({ valor: pend.valorTotal });
+      return res.status(200).json({ valor: pend.valorTotal, coberto: repasse?.coberto || 0, falta: repasse?.falta || 0 });
     }
 
     // Crédito da rota finalizada pro entregador (plano de segurança
@@ -2734,7 +3180,8 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         return res.status(200).json({ creditado: false, saldoAtualizado: Number(saldoSnap.val() || 0), valorCreditado });
       };
 
-      if (!teveEntrega) {
+      // Só paga com a rota inteira resolvida: antes, uma entrega de quatro já liberava o valor todo.
+      if (!teveEntrega || pacotes.some((p) => desfechoPacote(p) === 'pendente')) {
         return semCredito(0);
       }
 
@@ -2773,7 +3220,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       const abatimentoDivida = Number(Math.min(valorCredito, Math.max(0, dividaAntes)).toFixed(2));
       const saldoLiberado = Number((valorCredito - abatimentoDivida).toFixed(2));
       if (abatimentoDivida > 0) {
-        await ajustarDividaUsuarioServer(entregadorId, -abatimentoDivida);
+        await abaterDividaServer(entregadorId, abatimentoDivida);
       }
       let saldoAtualizado;
       if (saldoLiberado > 0) {
@@ -2806,8 +3253,21 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         descricao: `Rota ${rotaId} finalizada`,
         criadoEm: agora
       });
+      // O desconto da dívida também entra no extrato, senão a soma não bate com o saldo.
+      if (abatimentoDivida > 0) {
+        const txDivida = db.ref(`usuarios/${entregadorId}/financeiro/transacoes`).push();
+        await txDivida.set({
+          id: txDivida.key,
+          protocolo: gerarProtocoloTransacaoServer(),
+          tipo: 'DEBITO',
+          metodo: 'interno',
+          valor: abatimentoDivida,
+          descricao: `Desconto do dinheiro recebido em entregas (rota ${rotaId})`,
+          criadoEm: agora + 1
+        });
+      }
 
-      return res.status(200).json({ creditado: true, saldoAtualizado, valorCreditado: valorCredito });
+      return res.status(200).json({ creditado: true, saldoAtualizado, valorCreditado: valorCredito, abatimentoDivida });
     }
 
     // Painel master: alterar status de rota de qualquer lojista (plano de
@@ -3003,12 +3463,15 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         const dividaAtual = Number(dividaSnap2.val() || 0);
         const rotasNo = rotasSnap.val() || {};
         let aReceberPendente = 0;
+        let dinheiroOutrasRotas = 0;
         Object.values(rotasNo).forEach((r) => {
           if (normalizarStatusRotaServer(r?.status || r?.pagamentoStatus || 'CRIADA') !== 'EM_ROTA') return;
           const frete = Number(r?.totalFrete ?? r?.valorTotal ?? 0);
           if (Number.isFinite(frete) && frete > 0) aReceberPendente += frete;
+          dinheiroOutrasRotas += Number(r?.valorCobrancaDinheiro) || 0;
         });
-        const capacidade = Number((saldo + aReceberPendente - dividaAtual).toFixed(2));
+        // O saque já pedido vai sair, e o dinheiro das outras rotas aceitas também terá de ser coberto.
+        const capacidade = reais(saldo - await saquesPendentesServer(uidEntregador) + aReceberPendente - dividaAtual - dinheiroOutrasRotas);
         if (capacidade < valorCobrancaDinheiro) {
           // Pedido do dono (2026-10-09): mensagens de sistema devem mostrar
           // os valores reais (saldo/capacidade), não só "está baixo" — manda
@@ -3061,7 +3524,8 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         status: 'EM_ROTA',
         atualizadoEm: agora,
         coletaConfirmada: false,
-        codigoConfirmacaoColeta
+        codigoConfirmacaoColeta,
+        valorCobrancaDinheiro
       };
 
       // Capturado de DENTRO da transação (closure) — fica com o uid do
@@ -3236,4 +3700,28 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
     logger.error('payments_error', error);
     return res.status(500).json({ error: 'Internal error', message: error.message, ambiente });
   }
+});
+
+// ===== [MÍDIA DOS ANÚNCIOS] (2026-12-28) — ver midia.js =====
+// Função separada da de pagamentos: converter vídeo usa mais memória e tempo.
+const BUCKET_MIDIA = 'flexa-app-41205.firebasestorage.app';
+exports.midia = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 300, memory: '2GiB', cpu: 2, concurrency: 1, maxInstances: 3, invoker: 'public' }, async (req, res) => {
+  setCors(req, res);
+  if (req.method === 'OPTIONS') return res.status(204).send('');
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  let requester;
+  try { requester = await resolveRequester(req); } catch (error) { return res.status(401).json({ error: 'Unauthorized' }); }
+  if (!requester?.uid) return res.status(401).json({ error: 'Unauthorized' });
+  const { prepararVideo, ErroMidia } = require('./midia');
+  try {
+    return res.status(200).json(await prepararVideo({ db, bucket: admin.storage().bucket(BUCKET_MIDIA), uid: requester.uid, arquivo: req.body?.arquivo }));
+  } catch (error) {
+    if (error instanceof ErroMidia) return res.status(400).json({ error: error.motivo, motivo: error.motivo });
+    logger.error('midia_error', error);
+    return res.status(500).json({ error: 'Internal error' });
+  }
+});
+
+exports.limparMidiaAnuncios = onSchedule({ schedule: 'every day 04:00', timeZone: 'America/Sao_Paulo', region: PAYMENTS_REGION, timeoutSeconds: 540 }, async () => {
+  logger.info('limpar_midia', await require('./midia').limparMidia({ db, bucket: admin.storage().bucket(BUCKET_MIDIA) }));
 });

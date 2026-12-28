@@ -10,7 +10,7 @@ const fxCheck = (id, on = false) => `<span class="check ${on ? 'on fx-on' : ''}"
 
 /* ---------- Cliente · entrar, criar conta e completar cadastro (link de rastreio / WhatsApp).
    Redesign 2026-12-13 (pedido do dono): visual do protótipo "login"; ids e funções são os de sempre
-   (loginClienteRastreio, cadastrarClienteRastreio, completarCadastroClienteRastreio). ---------- */
+   (fxCla no legacy-monolith.js, completarCadastroClienteRastreio). ---------- */
 /* ---------- Console · menu lateral e ações do topo (redesign 2026-12-14, igual ao casco adm() do protótipo).
    Mantém os ids/funções reais: .admin-nav-btn[data-tab] + switchAdminTab, #adm-global-search + filtrarAdminBuscaAtiva,
    #admin-nav-submenu-banners, #admin-topbar-nome/#admin-avatar/#admin-user-email (atualizarTopoAdmin), logoutReal,
@@ -90,46 +90,19 @@ screen({
 screen({
   id: 'app-cliente-auth', group: 'app', title: 'App · cliente entrar/cadastro',
   html: () => `<div class="scr">
-    <div class="ab"><button type="button" class="ab-btn" onclick="fxCliAuthVoltar()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"></div><div class="ab-r"><span class="ab-sp"></span></div></div>
+    <div id="fx-cla"></div>
     <div class="body no-tab">
-      <form id="form-cliente-entrar" onsubmit="return false">
-        <div style="margin:6px 0 24px">${logoMark(56)}</div>
-        <h1 class="h-lg">Acompanhe suas entregas</h1>
-        <p class="lead">Entre com o WhatsApp que a loja usou no seu pedido.</p>
-        <div class="mt24">
-          ${afld('WhatsApp', { id: 'cliente-auth-login-whatsapp', type: 'tel', prefix: '+55', ph: '(85) 9 8765-4321', extra: 'inputmode="tel" autocomplete="tel"' })}
-          ${afld('Senha', { id: 'cliente-auth-login-senha', type: 'password', icon: 'lock', ph: 'Sua senha', suffix: eye('cliente-auth-login-senha'), extra: 'autocomplete="current-password"' })}
-          <button type="button" class="btn btn-primary mt8" onclick="loginClienteRastreio()">Entrar</button>
-        </div>
-        <div class="card-flat mt24 flex" style="gap:12px;align-items:center;padding:14px">${tile('box', 'blue')}<div class="grow"><b style="display:block;font-size:14.5px">Todas as lojas num lugar só</b><small class="tiny muted">Seus pedidos de qualquer loja Flech, com rastreio ao vivo.</small></div></div>
-        <p class="center mt24" style="font-size:14.5px">Ainda não tem conta? <a class="link" onclick="alternarClienteAuthTab('cadastrar')">Criar conta</a></p>
-      </form>
-
-      <form id="form-cliente-cadastrar" class="hidden" onsubmit="return false">
-        <span class="role-ic tile-blue" style="width:56px;height:56px;border-radius:18px;display:grid;place-items:center;margin:6px 0 20px">${ic('user', 26)}</span>
-        <h1 class="h-lg">Criar sua conta</h1>
-        <p class="lead">Leva menos de um minuto. Depois é só acompanhar suas encomendas.</p>
-        <div class="mt24">
-          ${afld('Nome completo', { id: 'cliente-auth-nome', icon: 'user', ph: 'Como você se chama', extra: 'autocomplete="name"' })}
-          ${afld('WhatsApp', { id: 'cliente-auth-whatsapp', type: 'tel', prefix: '+55', ph: '(85) 9 8765-4321', extra: 'inputmode="tel" autocomplete="tel"' })}
-          ${afld('E-mail', { id: 'cliente-auth-email', type: 'email', icon: 'inbox', ph: 'voce@email.com', extra: 'autocomplete="email"' })}
-          ${afld('Senha', { id: 'cliente-auth-senha', type: 'password', icon: 'lock', ph: 'Letras e números, mín. 6', suffix: eye('cliente-auth-senha'), extra: 'autocomplete="new-password"' })}
-          <button type="button" class="btn btn-primary mt8" onclick="cadastrarClienteRastreio()">Criar minha conta</button>
-        </div>
-        <p class="center mt24" style="font-size:14.5px">Já tem conta? <a class="link" onclick="alternarClienteAuthTab('entrar')">Entrar</a></p>
-      </form>
-
       <!-- Depois do login quando a conta foi criada por CONVITE do lojista (link do WhatsApp, senha
            temporária) — o cliente confirma os dados e cria a senha dele (completarCadastroClienteRastreio). -->
       <form id="form-cliente-completar" class="hidden" onsubmit="return false">
-        <span class="bd bd-brand">${ic('sparkle', 13)} Falta pouco</span>
-        <h1 class="h-lg mt12">Complete seu cadastro</h1>
+        <div class="fx-cla-topo"><button type="button" class="fx-cla-volta" onclick="fecharModalClienteAuth()" aria-label="Voltar">${ic('chevL', 22)}</button></div>
+        <h1 class="h-lg">Complete seu cadastro</h1>
         <p class="lead">A loja já adiantou seus dados. Confira, ajuste se precisar e crie sua senha.</p>
 
         <div class="sec"><h2>Seus dados</h2></div>
         ${afld('Nome completo', { id: 'cliente-auth-completar-nome', icon: 'user', ph: 'Como você se chama', extra: 'autocomplete="name"' })}
 
-        <div class="sec"><h2>Endereço de entrega</h2><span class="tiny muted">Veio do seu pedido</span></div>
+        <div class="sec"><h2>Endereço de entrega</h2><span class="tiny muted hidden" id="cliente-auth-completar-veio">A loja preencheu. Confira.</span></div>
         ${afld('CEP', { id: 'cliente-auth-completar-cep', icon: 'pin', ph: '00000-000', extra: 'inputmode="numeric" maxlength="9" autocomplete="postal-code"' })}
         ${afld('Rua', { id: 'cliente-auth-completar-rua', ph: 'Ex.: Av. Paulista', extra: 'autocomplete="address-line1"' })}
         <div class="g2" style="gap:10px">${afld('Número', { id: 'cliente-auth-completar-num', ph: '123 ou S/N' })}${afld('Complemento', { id: 'cliente-auth-completar-comp', ph: 'Apto, bloco…' })}</div>
@@ -138,9 +111,10 @@ screen({
 
         <div class="sec"><h2>Acesso</h2></div>
         ${afld('Nova senha', { id: 'cliente-auth-completar-senha', type: 'password', icon: 'lock', ph: 'Letras e números, mín. 6', suffix: eye('cliente-auth-completar-senha'), extra: 'autocomplete="new-password"' })}
-        ${afld('E-mail (opcional)', { id: 'cliente-auth-completar-email', type: 'email', icon: 'inbox', ph: 'voce@email.com', extra: 'autocomplete="email"' })}
-        <div class="note mt8" style="background:var(--surface-2)"><span>${ic('shield', 18)}</span><span>Sua senha é só sua. Com ela você entra de qualquer celular e vê todos os seus pedidos.</span></div>
-        <button type="button" class="btn btn-primary mt16" onclick="completarCadastroClienteRastreio()">Confirmar e ativar conta</button>
+        ${afld('E-mail', { id: 'cliente-auth-completar-email', type: 'email', icon: 'inbox', ph: 'voce@email.com', extra: 'autocomplete="email"' })}
+        <div class="note mt8" style="background:var(--surface-2)"><span>${ic('shield', 18)}</span><span>Sua senha é só sua, nem a loja vê. O e-mail serve para recuperar a senha.</span></div>
+        <label class="fx-cla-aceite"><input type="checkbox" id="cliente-auth-completar-ok"><span>Li e aceito os <a onclick="event.preventDefault();fxEmBreve('Termos de uso')">Termos de uso</a> e a <a onclick="event.preventDefault();abrirPrivacidadeLgpd()">Política de privacidade</a></span></label>
+        <button type="button" class="btn btn-primary mt16" id="cliente-auth-completar-ir" onclick="completarCadastroClienteRastreio()">Confirmar e ativar conta</button>
       </form>
     </div>
   </div>`,
@@ -167,7 +141,7 @@ screen({
 
 screen({
   id: 'app-cadastro-tipo', group: 'app', title: 'App · cadastro 1 tipo',
-  html: () => P(`${ab('fxCadVoltar()', 'Criar conta')}
+  html: () => P(`${ab("mostrarPassoAuth('boas-vindas')", 'Criar conta')}
     <div class="body no-tab">
       ${steps(1, 3, '1 de 3')}
       <h1 class="h-lg">Como você vai usar a Flech?</h1>
@@ -175,7 +149,6 @@ screen({
       <div class="mt20">
         <div class="role-card active" id="tipo-cad-loja" data-fx-tipo-card="loja" onclick="fxSelecionarTipo('loja')"><span class="role-ic tile-amber">${ic('store', 26)}</span><div><b>Sou lojista</b><small>Cadastre pedidos, monte rotas e acompanhe as entregas da sua loja.</small></div><span class="radio"></span></div>
         <div class="role-card" id="tipo-cad-entrega" data-fx-tipo-card="entrega" onclick="fxSelecionarTipo('entrega')"><span class="role-ic tile-ok">${ic('moto', 26)}</span><div><b>Sou entregador</b><small>Aceite rotas perto de você e receba por entrega, direto no Pix.</small></div><span class="radio"></span></div>
-        <div class="role-card" id="tipo-cad-cliente" data-fx-tipo-card="cliente" onclick="fxSelecionarTipo('cliente')"><span class="role-ic tile-blue">${ic('box', 26)}</span><div><b>Sou cliente</b><small>Acompanhe suas encomendas de todas as lojas em um só lugar.</small></div><span class="radio"></span></div>
       </div>
     </div>
     <div class="foot"><button type="button" class="btn btn-primary" onclick="mostrarPassoAuth('cadastro-dados')">Continuar ${ic('arrowR', 18)}</button></div>`),
@@ -189,7 +162,7 @@ screen({
       <h1 class="h-lg" id="fx-cad-titulo-dados">Conte sobre sua loja</h1>
       <div class="mt20">
         <label class="flex mb12" style="gap:14px;cursor:pointer" data-fx-so="loja"><span class="dashed" id="fx-logo-box" style="width:76px;height:76px;padding:0;justify-content:center;border-radius:24px">${ic('camera', 24)}</span><input type="file" accept="image/*" style="display:none" onchange="fxPreviewLogo(this)"><div><b style="font-size:15px">Logo da loja</b><div class="tiny muted">Aparece no rastreio do cliente</div></div></label>
-        <label class="fld"><span class="fld-l" id="label-nome">Nome da loja</span><span class="inp"><span data-fx-so="loja" style="display:flex">${ic('store', 18)}</span><span data-fx-so="entrega cliente" class="hidden" style="display:flex">${ic('user', 18)}</span><input type="text" id="input-nome" placeholder="Ateliê Lume" autocomplete="organization"></span></label>
+        <label class="fld"><span class="fld-l" id="label-nome">Nome da loja</span><span class="inp"><span data-fx-so="loja" style="display:flex">${ic('store', 18)}</span><span data-fx-so="entrega" class="hidden" style="display:flex">${ic('user', 18)}</span><input type="text" id="input-nome" placeholder="Ateliê Lume" autocomplete="organization"></span></label>
         <div data-fx-so="loja">${afld('Seu nome', { id: 'fx-cad-responsavel', icon: 'user', ph: 'Carolina Mendes', extra: 'autocomplete="name"' })}</div>
         ${afld('Número da CNH', { id: 'input-cnh', gid: 'group-cnh', gcls: 'hidden', icon: 'file', ph: 'Somente números', extra: 'inputmode="numeric" maxlength="11"' })}
         ${afld('WhatsApp', { id: 'input-whatsapp-cad', type: 'tel', prefix: '+55', ph: '(11) 98765-4321', extra: 'inputmode="tel" autocomplete="tel"' })}
@@ -353,6 +326,7 @@ screen({
         <div class="card mt12" style="padding:4px 16px">
           <div class="kv"><span>Prazo</span><b id="rev-servico">Start</b></div>
           <div class="kv"><span>Pacote e veículo</span><b id="rev-tamanho">—</b></div>
+          <div class="kv hidden" id="rev-cobranca-linha"><span>Receber na entrega</span><b id="rev-cobranca"></b></div>
         </div>
         <div class="fx-rv-total">
           <div><small>Total do frete</small><b id="rev-total">—</b></div>
@@ -527,9 +501,11 @@ screen({
           <div class="fx-lt-linha"><i></i></div>
         </div>
       </div>
+      <div id="envio-detalhe-nao-reconhece" class="note amber mt12" style="display:none">${ic('alert', 18)}<span><b>O cliente não reconhece este pedido.</b> Confira o WhatsApp e o endereço antes da entrega.</span></div>
       <div id="envio-detalhe-devolucao-aviso" class="note fx-note-danger mt12" style="display:none;flex-direction:column;align-items:flex-start;gap:8px">
         <b>O entregador não conseguiu entregar este pedido:</b>
         <span id="envio-detalhe-devolucao-motivo">--</span>
+        <div id="envio-detalhe-ausencia" style="width:100%"></div>
         <button type="button" class="btn btn-sm btn-primary" onclick="confirmarDevolucaoComoLojista(envioDetalheAtualId)">Confirmar devolução</button>
       </div>
       <div id="envio-detalhe-devolucao-codigo" class="note amber mt12" style="display:none;align-items:center;justify-content:space-between;gap:10px">
@@ -704,9 +680,10 @@ screen({
         <div class="flex between fx-so-loja" style="align-items:flex-end"><b style="font-size:20px" id="fx-fin-gasto">R$ 0,00</b><span id="fx-fin-spark"></span></div>
         <div class="btns mt16"><button type="button" class="btn btn-sm btn-amber fx-so-loja" onclick="fxAbrirAddSaldo(true)">${ic('plus', 16)} Adicionar saldo</button><button type="button" class="btn btn-sm btn-amber fx-so-ent" onclick="fxAbrirSaque()">${ic('arrowUp', 16)} Sacar agora</button><button type="button" class="btn btn-sm btn-glass fx-so-loja" onclick="fxAbrirSaque()">${ic('arrowUp', 16)} Sacar</button></div>
       </div>
+      <button type="button" class="card mt16 fx-so-loja fx-areceber hidden" id="fx-areceber" onclick="fxFinFolha('areceber')">${tile('dollar', 'amber')}<div class="grow"><b>A receber de entregadores</b><small id="fx-areceber-qtd"></small></div><b class="num" id="fx-areceber-total"></b>${ic('chevR', 18)}</button>
       <div id="pag-divida-section" class="note fx-note-danger fx-col mt16" style="display:none;gap:10px">
         <b>Dívida em aberto: <span id="pag-divida-valor">R$ 0,00</span></b>
-        <span class="tiny">Valor recebido em dinheiro na entrega que ainda não foi repassado. Pague para quitar e liberar novas rotas.</span>
+        <span class="tiny">Dinheiro que você recebeu nas entregas e ainda não chegou à loja. Suas próximas rotas descontam sozinhas, ou quite agora para voltar a sacar.</span>
         <button type="button" id="pag-divida-saldo-btn" class="btn btn-md btn-dark" onclick="pagarDividaComSaldo()">Pagar com saldo</button>
         <div id="pag-divida-pix-wrap"><div id="pag-divida-pix-area" class="fx-legacy"><button type="button" id="pag-divida-gerar-btn" class="btn btn-md btn-danger" onclick="gerarPixQuitacaoDivida()">Pagar via Pix</button></div></div>
       </div>
@@ -777,6 +754,15 @@ screen({
       <div class="sheet" style="max-height:86%;overflow:auto">
         <div class="sheet-h"><h2 class="h-md">Pendências</h2><button type="button" class="ab-btn" onclick="fxFinFolha(null)" aria-label="Fechar">${ic('x', 18)}</button></div>
         <div class="list" id="fx-pend-lista"></div>
+      </div>
+    </div>
+
+    <div id="fx-fin-folha-areceber" class="fx-folha hidden">
+      <div class="scrim" onclick="fxFinFolha(null)"></div>
+      <div class="sheet">
+        <div class="sheet-h"><h2 class="h-md">A receber de entregadores</h2><button type="button" class="ab-btn" onclick="fxFinFolha(null)" aria-label="Fechar">${ic('x', 18)}</button></div>
+        <p class="lead" style="margin-top:-6px;font-size:14px">Clientes que pagaram em dinheiro. O valor entra no seu saldo sozinho, conforme o entregador quita.</p>
+        <div class="list mt16" id="fx-areceber-lista"></div>
       </div>
     </div>
 

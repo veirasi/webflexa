@@ -14,6 +14,28 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
     }
 
+    // Mídia dos anúncios (2026-12-28): cada conta (loja ou master) envia imagens de até 5 MB
+    // só para a própria pasta. Depois de enviado, o arquivo não pode ser trocado nem apagado
+    // pela conta (senão mudaria depois de aprovado); a limpeza é do servidor (functions/midia.js).
+    match /anuncios/{uid}/{arquivo} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.contentType.matches('image/(jpeg|png|webp)')
+        && request.resource.size < 5 * 1024 * 1024;
+    }
+    // Vídeos já convertidos e suas capas: só o servidor grava.
+    match /anuncios/{uid}/pronto/{arquivo} {
+      allow read: if true;
+    }
+    // Vídeo original, como saiu do celular: ninguém lê, o servidor converte e apaga.
+    match /originais/{uid}/{arquivo} {
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.contentType.matches('video/(mp4|webm|quicktime)')
+        && request.resource.size <= 100 * 1024 * 1024;
+    }
+
     // Anexos de chamados de suporte (2026-09-29): só o dono do chamado
     // escreve na própria pasta ({uid} no caminho); leitura exige login
     // (mesmo padrão "autenticado é o mínimo aceitável" já usado em vários

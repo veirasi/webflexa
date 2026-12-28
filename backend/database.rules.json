@@ -310,7 +310,9 @@
             // pagar. codigoLiberado só pode ser gravado como true (nunca
             // desfeito por uma escrita sem login), e subirStatus passa a
             // recusar escrita se o código já tiver sido liberado assim.
-            "codigoLiberado": { ".write": true, ".validate": "newData.val() === true" },
+            // Só dentro do tempo grátis (5 min + arredondamento e folga de relógio):
+            // depois disso o código depende do pagamento da taxa de espera.
+            "codigoLiberado": { ".write": true, ".validate": "newData.val() === true && newData.parent().child('chegouEm').isNumber() && now - newData.parent().child('chegouEm').val() < 360000" },
             "subirStatus": {
               ".write": true,
               ".validate": "root.child('rastreioPublico').child($rotaId).child('pacotes').child($pacoteId).child('codigoLiberado').val() !== true"
@@ -361,6 +363,20 @@
       ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
     },
 
+    // Pedidos de anúncio das lojas (2026-12-28): a loja envia e acompanha pelo servidor
+    // (/anuncios-loja); aqui só o master lê e aprova. Contém a resposta certa do quiz.
+    "anunciosPedidos": {
+      ".indexOn": ["lojistaUid"],
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+      ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
+    },
+
+    // Conversa cliente x entregador (2026-12-28). A chave é o token do link de rastreio: quem
+    // tem o link lê a própria conversa, ninguém lista as outras e só o servidor grava.
+    "chatEntrega": {
+      "$token": { "mensagens": { ".read": true, ".indexOn": ["em"] } }
+    },
+
     // O que cada cliente curtiu e salvou: só ele lê, só o servidor grava (/reagir-anuncio).
     "anunciosReacoes": {
       "$uid": {
@@ -405,6 +421,14 @@
         }
       }
     },
+    // Dinheiro recebido na entrega: o que cada loja tem a receber e o que cada entregador deve. Só o servidor grava.
+    "repassesLoja": {
+      "$uid": { ".read": "auth != null && (auth.uid === $uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)))" }
+    },
+    "repassesEntregador": {
+      "$uid": { ".read": "auth != null && (auth.uid === $uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)))" }
+    },
+
     // Cópia do comprovante para o próprio usuário (sem o anexo do banco). Nasce junto com o registro travado.
     "saquesRecibos": {
       "$uid": {

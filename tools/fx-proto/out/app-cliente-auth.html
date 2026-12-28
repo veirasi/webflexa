@@ -1,49 +1,17 @@
 <div class="scr">
-    <div class="ab"><button type="button" class="ab-btn" onclick="fxCliAuthVoltar()" aria-label="Voltar"><svg class="ic " width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="ab-t"></div><div class="ab-r"><span class="ab-sp"></span></div></div>
+    <div id="fx-cla"></div>
     <div class="body no-tab">
-      <form id="form-cliente-entrar" onsubmit="return false">
-        <div style="margin:6px 0 24px"><svg width="56" height="56" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lg56" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#5b2be0"/></linearGradient></defs><rect width="100" height="100" rx="28" fill="url(#lg56)"/><g transform="translate(6 2)">
-    <ellipse cx="64" cy="76" rx="20" ry="6.5" fill="none" stroke="#ffb020" stroke-width="5"/>
-    <ellipse cx="64" cy="76" rx="8" ry="3" fill="#fff"/>
-    <line x1="22" y1="20" x2="64" y2="75" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
-    <path d="M37 37 40 21 31 10 26 23z" fill="#ffb020"/>
-    <path d="M33 41 18 40 9 29 22 26z" fill="#ffb020"/></g></svg></div>
-        <h1 class="h-lg">Acompanhe suas entregas</h1>
-        <p class="lead">Entre com o WhatsApp que a loja usou no seu pedido.</p>
-        <div class="mt24">
-          <label class="fld "><span class="fld-l">WhatsApp</span><span class="inp"><em class="pre">+55</em><input type="tel" id="cliente-auth-login-whatsapp" placeholder="(85) 9 8765-4321" inputmode="tel" autocomplete="tel"></span></label>
-          <label class="fld "><span class="fld-l">Senha</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><input type="password" id="cliente-auth-login-senha" placeholder="Sua senha" autocomplete="current-password"><span style="color:var(--muted);cursor:pointer" onclick="togglePass('cliente-auth-login-senha')"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span></span></label>
-          <button type="button" class="btn btn-primary mt8" onclick="loginClienteRastreio()">Entrar</button>
-        </div>
-        <div class="card-flat mt24 flex" style="gap:12px;align-items:center;padding:14px"><span class="tile tile-blue"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span><div class="grow"><b style="display:block;font-size:14.5px">Todas as lojas num lugar só</b><small class="tiny muted">Seus pedidos de qualquer loja Flech, com rastreio ao vivo.</small></div></div>
-        <p class="center mt24" style="font-size:14.5px">Ainda não tem conta? <a class="link" onclick="alternarClienteAuthTab('cadastrar')">Criar conta</a></p>
-      </form>
-
-      <form id="form-cliente-cadastrar" class="hidden" onsubmit="return false">
-        <span class="role-ic tile-blue" style="width:56px;height:56px;border-radius:18px;display:grid;place-items:center;margin:6px 0 20px"><svg class="ic " width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
-        <h1 class="h-lg">Criar sua conta</h1>
-        <p class="lead">Leva menos de um minuto. Depois é só acompanhar suas encomendas.</p>
-        <div class="mt24">
-          <label class="fld "><span class="fld-l">Nome completo</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><input type="text" id="cliente-auth-nome" placeholder="Como você se chama" autocomplete="name"></span></label>
-          <label class="fld "><span class="fld-l">WhatsApp</span><span class="inp"><em class="pre">+55</em><input type="tel" id="cliente-auth-whatsapp" placeholder="(85) 9 8765-4321" inputmode="tel" autocomplete="tel"></span></label>
-          <label class="fld "><span class="fld-l">E-mail</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg><input type="email" id="cliente-auth-email" placeholder="voce@email.com" autocomplete="email"></span></label>
-          <label class="fld "><span class="fld-l">Senha</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><input type="password" id="cliente-auth-senha" placeholder="Letras e números, mín. 6" autocomplete="new-password"><span style="color:var(--muted);cursor:pointer" onclick="togglePass('cliente-auth-senha')"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span></span></label>
-          <button type="button" class="btn btn-primary mt8" onclick="cadastrarClienteRastreio()">Criar minha conta</button>
-        </div>
-        <p class="center mt24" style="font-size:14.5px">Já tem conta? <a class="link" onclick="alternarClienteAuthTab('entrar')">Entrar</a></p>
-      </form>
-
       <!-- Depois do login quando a conta foi criada por CONVITE do lojista (link do WhatsApp, senha
            temporária) — o cliente confirma os dados e cria a senha dele (completarCadastroClienteRastreio). -->
       <form id="form-cliente-completar" class="hidden" onsubmit="return false">
-        <span class="bd bd-brand"><svg class="ic " width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z"/></svg> Falta pouco</span>
-        <h1 class="h-lg mt12">Complete seu cadastro</h1>
+        <div class="fx-cla-topo"><button type="button" class="fx-cla-volta" onclick="fecharModalClienteAuth()" aria-label="Voltar"><svg class="ic " width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button></div>
+        <h1 class="h-lg">Complete seu cadastro</h1>
         <p class="lead">A loja já adiantou seus dados. Confira, ajuste se precisar e crie sua senha.</p>
 
         <div class="sec"><h2>Seus dados</h2></div>
         <label class="fld "><span class="fld-l">Nome completo</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><input type="text" id="cliente-auth-completar-nome" placeholder="Como você se chama" autocomplete="name"></span></label>
 
-        <div class="sec"><h2>Endereço de entrega</h2><span class="tiny muted">Veio do seu pedido</span></div>
+        <div class="sec"><h2>Endereço de entrega</h2><span class="tiny muted hidden" id="cliente-auth-completar-veio">A loja preencheu. Confira.</span></div>
         <label class="fld "><span class="fld-l">CEP</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg><input type="text" id="cliente-auth-completar-cep" placeholder="00000-000" inputmode="numeric" maxlength="9" autocomplete="postal-code"></span></label>
         <label class="fld "><span class="fld-l">Rua</span><span class="inp"><input type="text" id="cliente-auth-completar-rua" placeholder="Ex.: Av. Paulista" autocomplete="address-line1"></span></label>
         <div class="g2" style="gap:10px"><label class="fld "><span class="fld-l">Número</span><span class="inp"><input type="text" id="cliente-auth-completar-num" placeholder="123 ou S/N" ></span></label><label class="fld "><span class="fld-l">Complemento</span><span class="inp"><input type="text" id="cliente-auth-completar-comp" placeholder="Apto, bloco…" ></span></label></div>
@@ -52,9 +20,10 @@
 
         <div class="sec"><h2>Acesso</h2></div>
         <label class="fld "><span class="fld-l">Nova senha</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><input type="password" id="cliente-auth-completar-senha" placeholder="Letras e números, mín. 6" autocomplete="new-password"><span style="color:var(--muted);cursor:pointer" onclick="togglePass('cliente-auth-completar-senha')"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span></span></label>
-        <label class="fld "><span class="fld-l">E-mail (opcional)</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg><input type="email" id="cliente-auth-completar-email" placeholder="voce@email.com" autocomplete="email"></span></label>
-        <div class="note mt8" style="background:var(--surface-2)"><span><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3 8-10V5l-8-3-8 3v7c0 7 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span><span>Sua senha é só sua. Com ela você entra de qualquer celular e vê todos os seus pedidos.</span></div>
-        <button type="button" class="btn btn-primary mt16" onclick="completarCadastroClienteRastreio()">Confirmar e ativar conta</button>
+        <label class="fld "><span class="fld-l">E-mail</span><span class="inp"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg><input type="email" id="cliente-auth-completar-email" placeholder="voce@email.com" autocomplete="email"></span></label>
+        <div class="note mt8" style="background:var(--surface-2)"><span><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3 8-10V5l-8-3-8 3v7c0 7 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span><span>Sua senha é só sua, nem a loja vê. O e-mail serve para recuperar a senha.</span></div>
+        <label class="fx-cla-aceite"><input type="checkbox" id="cliente-auth-completar-ok"><span>Li e aceito os <a onclick="event.preventDefault();fxEmBreve('Termos de uso')">Termos de uso</a> e a <a onclick="event.preventDefault();abrirPrivacidadeLgpd()">Política de privacidade</a></span></label>
+        <button type="button" class="btn btn-primary mt16" id="cliente-auth-completar-ir" onclick="completarCadastroClienteRastreio()">Confirmar e ativar conta</button>
       </form>
     </div>
   </div>

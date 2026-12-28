@@ -4,23 +4,18 @@ window.fxTipoCadastro = 'loja';
 window.FX_PLACEHOLDERS = {
   loja: { 'input-nome': 'Ateliê Lume', 'fx-cad-email': 'contato@sualoja.com.br', 'input-whatsapp-cad': '(11) 98765-4321', 'fx-cad-rua': 'Rua Fradique Coutinho', 'fx-cad-num': '1240', 'fx-cad-comp': 'Loja 2', 'fx-cad-bairro': 'Pinheiros', 'fx-cad-ref': 'Ao lado da padaria' },
   entrega: { 'input-nome': 'Diego Santana', 'fx-cad-email': 'diego@email.com', 'input-whatsapp-cad': '(11) 99123-4567', 'fx-cad-rua': 'Rua das Palmeiras', 'fx-cad-num': '85', 'fx-cad-comp': 'Casa 2', 'fx-cad-bairro': 'Jardim Bonfiglioli', 'fx-cad-ref': 'Portão cinza' },
-  cliente: { 'input-nome': 'Marina Costa', 'fx-cad-email': 'marina@email.com', 'input-whatsapp-cad': '(11) 99812-3344', 'fx-cad-rua': 'Rua Harmonia', 'fx-cad-num': '412', 'fx-cad-comp': 'Apto 54, bloco B', 'fx-cad-bairro': 'Vila Madalena', 'fx-cad-ref': 'Em frente ao mercado' },
 };
 
 window.fxSelecionarTipo = function (tipo) {
   window.fxTipoCadastro = tipo;
-  if (tipo !== 'cliente' && typeof window.selecionarTipoCadastro === 'function') window.selecionarTipoCadastro(tipo);
-  // EN-3 (teste do dono 22/12): escolher "cliente" depois de "entregador" deixava a CNH na tela.
+  if (typeof window.selecionarTipoCadastro === 'function') window.selecionarTipoCadastro(tipo);
   const gCnh = document.getElementById('group-cnh');
   if (gCnh) gCnh.classList.toggle('hidden', tipo !== 'entrega');
   fxSenhaGoogle();
   if (window.fxValidarCadastroAoVivo) window.fxValidarCadastroAoVivo();
   document.querySelectorAll('[data-fx-tipo-card]').forEach((c) => c.classList.toggle('active', c.dataset.fxTipoCard === tipo));
   document.querySelectorAll('[data-fx-so]').forEach((el) => el.classList.toggle('hidden', !el.dataset.fxSo.split(' ').includes(tipo)));
-  const lbl = document.getElementById('label-nome');
-  const inp = document.getElementById('input-nome');
-  if (tipo === 'cliente') { if (lbl) lbl.textContent = 'Seu nome'; if (inp) inp.placeholder = 'Como você se chama'; }
-  const titulos = { loja: ['Conte sobre sua loja', 'Onde os entregadores coletam?'], entrega: ['Conte sobre você', 'Onde você mora?'], cliente: ['Crie sua conta', 'Onde você recebe?'] };
+  const titulos = { loja: ['Conte sobre sua loja', 'Onde os entregadores coletam?'], entrega: ['Conte sobre você', 'Onde você mora?'] };
   const [t2, t3] = titulos[tipo] || titulos.loja;
   const h2 = document.getElementById('fx-cad-titulo-dados'); if (h2) h2.textContent = t2;
   const h3 = document.getElementById('fx-cad-titulo-endereco'); if (h3) h3.textContent = t3;
@@ -161,11 +156,6 @@ window.fxFinalizarCadastro = function () {
   if (erros.length) return;
   const aceite = document.getElementById('cadastro-aceite-termos');
   if (!aceite || !aceite.classList.contains('fx-on')) { alert('Você precisa aceitar os Termos de uso e a Política de privacidade para continuar.'); return; }
-  if (window.fxTipoCadastro === 'cliente') {
-    // Sem código pelo WhatsApp: precisa de serviço pago (tirado a pedido do dono, 22 e 26/12).
-    window.fxCadastrarCliente && window.fxCadastrarCliente();
-    return;
-  }
   // A tela nova não tem "confirmar senha": a confirmação usa a mesma senha digitada.
   const s = document.getElementById('pass-cad'), c = document.getElementById('pass-conf');
   if (s && c) c.value = s.value;
@@ -223,7 +213,7 @@ window.fxMontarOrdemRota = function () {
   const dist = document.getElementById('fx-rota-dist'); if (dist) dist.textContent = window.fxKmRota ? window.fxKmRota(resumo) : '—';
   const tempo = document.getElementById('fx-rota-tempo'); if (tempo) tempo.textContent = resumo && resumo.min > 0 ? (resumo.min >= 60 ? `~${Math.floor(resumo.min / 60)}h${String(Math.round(resumo.min % 60)).padStart(2, '0')}` : `~${Math.round(resumo.min)} min`) : '—';
   const p = document.getElementById('fx-rota-paradas'); if (p) p.textContent = itens.length;
-  const c = document.getElementById('fx-rota-cidades'); const sc = document.getElementById('rota-selected-cities'); if (c && sc) c.textContent = sc.textContent.replace(' cidades', '');
+  const c = document.getElementById('fx-rota-cidades'); const sc = document.getElementById('rota-selected-cities'); if (c && sc) c.textContent = sc.textContent.split(' ')[0];
   const f = document.getElementById('fx-rota-frete'); const tot = document.getElementById('rota-preview-total'); if (f && tot) f.textContent = tot.textContent;
   const vEl = document.getElementById('fx-rota-veiculo');
   if (vEl) {
@@ -477,7 +467,11 @@ window.fxSacarTudo = function () {
   window.fxSaqueResumo();
 };
 // "Sacar agora": abre já com o valor do cartão; dá para diminuir.
-window.fxAbrirSaque = function () { window.fxSacarTudo(); window.fxFinFolha('saque'); };
+window.fxAbrirSaque = async function () {
+  const trava = await window.fxSaqueTrava?.().catch(() => '');
+  if (trava) { alert(trava); return; }
+  window.fxSacarTudo(); window.fxFinFolha('saque');
+};
 window.fxFinFolha = function (nome) {
   document.querySelectorAll('.fx-folha').forEach((f) => f.classList.toggle('hidden', f.id !== 'fx-fin-folha-' + nome));
   if (nome) window.fxAtualizarResumoFin();
@@ -751,14 +745,9 @@ window.fxCopiarCodigo = function (id, btn) {
     if (pend && location.hash.startsWith('#/cliente')) {
       sessionStorage.removeItem('fxDemoCliente');
       const { w, s: senha } = JSON.parse(pend);
-      let tentativas = 0;
-      const t = setInterval(() => {
-        const cw = document.getElementById('cliente-auth-login-whatsapp'), cs = document.getElementById('cliente-auth-login-senha');
-        if ((cw && cs && typeof window.loginClienteRastreio === 'function') || ++tentativas > 40) {
-          clearInterval(t);
-          if (cw && cs) { cw.value = w; cs.value = senha; window.loginClienteRastreio(); }
-        }
-      }, 250);
+      setTimeout(async () => {
+        try { await window.fxClaEntrar((await window.fxClaConta(String(w).replace(/\D/g, ''))).email, senha); } catch (e) { alert('Não foi possível entrar na conta demo.'); }
+      }, 1200);
     }
   };
   s.onerror = () => {}; // sem arquivo de contas demo: não mostra nada
@@ -768,10 +757,10 @@ window.fxCopiarCodigo = function (id, btn) {
 /* ===== Login com Google =====
    Conta que já tem perfil: entra e o app abre a tela dela (o onAuthStateChanged do app cuida).
    Primeira vez: vai para o cadastro (tipo, WhatsApp, endereço) já com nome e e-mail, sem senha. */
-// Loja e entregador com Google não criam senha; o cliente cria, porque entra por WhatsApp e senha.
+// Loja e entregador com Google não criam senha. O cliente tem entrada própria (fxCla).
 // Usa a classe "hidden": com display:none a conferência do passo 2 ainda cobrava a senha escondida.
 function fxSenhaGoogle() {
-  const semSenha = !!window.fxGoogleCadastro && window.fxTipoCadastro !== 'cliente';
+  const semSenha = !!window.fxGoogleCadastro;
   const bloco = document.getElementById('fx-cad-senha-bloco'); if (bloco) bloco.classList.toggle('hidden', semSenha);
   const aviso = document.getElementById('fx-cad-google-aviso'); if (aviso) aviso.classList.toggle('hidden', !semSenha);
 }
