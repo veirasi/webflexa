@@ -8935,6 +8935,7 @@ ${xref}
   }
   var geoRastreioWatchId = null;
   var geoRastreioUltimoEnvio = 0;
+  var fxEntGps = null;
   var GEO_RASTREIO_INTERVALO_MS = 15e3;
   function pararRastreioGpsEntregador() {
     if (geoRastreioWatchId !== null && navigator.geolocation) {
@@ -8952,6 +8953,7 @@ ${xref}
     geoRastreioWatchId = navigator.geolocation.watchPosition(
       (pos) => {
         const agora = Date.now();
+        fxEntGps = { lat: pos.coords.latitude, lon: pos.coords.longitude, precisaoM: Number(pos.coords.accuracy) || 0, em: agora };
         if (agora - geoRastreioUltimoEnvio < GEO_RASTREIO_INTERVALO_MS) return;
         geoRastreioUltimoEnvio = agora;
         const payload = {
@@ -10843,6 +10845,25 @@ ${xref}
     if (!rotaId || !pac) return;
     setEstadoPacoteRota(rotaId, pac, { codigoConfirmacao: valor }, rotaEntSheetIndex);
   }
+  var FX_CHEGOU_LONGE_KM = 0.5;
+  async function fxEntLongeDoEndereco(pac) {
+    const destino = normalizarGeo(pac?.destinoGeo);
+    if (!destino) return null;
+    let gps = fxEntGps && Date.now() - fxEntGps.em < 6e4 ? fxEntGps : null;
+    if (!gps && navigator.geolocation) {
+      gps = await new Promise((resolve) => {
+        setTimeout(() => resolve(null), 2500);
+        navigator.geolocation.getCurrentPosition(
+          (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude, precisaoM: Number(p.coords.accuracy) || 0 }),
+          () => resolve(null),
+          { enableHighAccuracy: true, maximumAge: 3e4, timeout: 2500 }
+        );
+      });
+    }
+    if (!gps) return null;
+    const km = distanciaHaversineKm(gps, destino);
+    return Number.isFinite(km) && km - (gps.precisaoM || 0) / 1e3 > FX_CHEGOU_LONGE_KM ? km : null;
+  }
   async function confirmarCheguei() {
     const rotaObj = rotaEntSheetRotaAtual;
     const pac = rotaEntSheetPacotes[rotaEntSheetIndex] || {};
@@ -10850,9 +10871,19 @@ ${xref}
     if (!rotaId || !pac) return;
     const lojistaUid = obterLojistaUidDaRota(rotaObj, pac);
     const envioId = obterIdPacoteConfirmacao(pac);
+    const longe = await fxEntLongeDoEndereco(pac);
+    const confirmou = await fxConfirmar("", {
+      titulo: longe ? `Voc\xEA parece estar a ${fxMktKm(longe)} do endere\xE7o` : `Voc\xEA est\xE1 no endere\xE7o ${pac.tipoFluxo === "coleta_reversa" ? "da loja" : "do cliente"}?`,
+      botaoOk: "J\xE1 cheguei",
+      botaoCancelar: "Ainda n\xE3o",
+      tom: longe ? "amber" : "brand",
+      icone: "pin"
+    });
+    const atual = rotaEntSheetPacotes[rotaEntSheetIndex];
+    if (!confirmou || String(rotaEntSheetRotaAtual?.id) !== String(rotaId) || !atual || String(obterIdPacoteConfirmacao(atual)) !== String(envioId)) return;
     try {
       const r = await chamarPaymentsProxy("/presenca-entrega", { lojistaUid, rotaId: String(rotaId), pacoteId: String(envioId), acao: "chegou" });
-      pac.esperaEntrega = { ...pac.esperaEntrega || {}, chegouEm: Number(r.em) };
+      atual.esperaEntrega = { ...atual.esperaEntrega || {}, chegouEm: Number(r.em) };
       renderSheetRotaEntregadorConteudo();
       fxEntPresenca("avisar");
       if (window.FX && fxEntPainelInfo()?.podeCodigo) fxEntAbrirPainel("codigo");

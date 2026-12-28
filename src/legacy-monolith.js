@@ -7088,6 +7088,7 @@ function fecharSheetRotaEntregador() {
 // em silêncio — o resto do app continua funcionando normalmente sem GPS.
 let geoRastreioWatchId = null;
 let geoRastreioUltimoEnvio = 0;
+let fxEntGps = null;
 const GEO_RASTREIO_INTERVALO_MS = 15000;
 
 function pararRastreioGpsEntregador() {
@@ -7110,6 +7111,7 @@ function iniciarRastreioGpsEntregador(rotaObj) {
     geoRastreioWatchId = navigator.geolocation.watchPosition(
         (pos) => {
             const agora = Date.now();
+            fxEntGps = { lat: pos.coords.latitude, lon: pos.coords.longitude, precisaoM: Number(pos.coords.accuracy) || 0, em: agora };
             if (agora - geoRastreioUltimoEnvio < GEO_RASTREIO_INTERVALO_MS) return;
             geoRastreioUltimoEnvio = agora;
 
@@ -9429,6 +9431,25 @@ function atualizarCodigoConfirmacaoAtual(valor) {
 // mostra os dados, a pessoa paga manual, confirma depois) e fica com "Novo
 // Envio" bloqueado até o próprio entregador confirmar que recebeu.
 
+// Distância até o endereço da parada, só quando o entregador está claramente longe (null = perto ou sem GPS).
+const FX_CHEGOU_LONGE_KM = 0.5;
+async function fxEntLongeDoEndereco(pac) {
+    const destino = normalizarGeo(pac?.destinoGeo);
+    if (!destino) return null;
+    let gps = fxEntGps && Date.now() - fxEntGps.em < 60000 ? fxEntGps : null;
+    if (!gps && navigator.geolocation) {
+        gps = await new Promise((resolve) => {
+            setTimeout(() => resolve(null), 2500);
+            navigator.geolocation.getCurrentPosition(
+                (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude, precisaoM: Number(p.coords.accuracy) || 0 }),
+                () => resolve(null), { enableHighAccuracy: true, maximumAge: 30000, timeout: 2500 });
+        });
+    }
+    if (!gps) return null;
+    const km = distanciaHaversineKm(gps, destino);
+    return Number.isFinite(km) && km - (gps.precisaoM || 0) / 1000 > FX_CHEGOU_LONGE_KM ? km : null;
+}
+
 async function confirmarCheguei() {
     const rotaObj = rotaEntSheetRotaAtual;
     const pac = rotaEntSheetPacotes[rotaEntSheetIndex] || {};
@@ -9438,9 +9459,18 @@ async function confirmarCheguei() {
     const lojistaUid = obterLojistaUidDaRota(rotaObj, pac);
     const envioId = obterIdPacoteConfirmacao(pac);
 
+    // A espera (e a taxa) conta daqui: confirma antes, para um toque por engano não cobrar o cliente.
+    const longe = await fxEntLongeDoEndereco(pac);
+    const confirmou = await fxConfirmar('', {
+        titulo: longe ? `Você parece estar a ${fxMktKm(longe)} do endereço` : `Você está no endereço ${pac.tipoFluxo === 'coleta_reversa' ? 'da loja' : 'do cliente'}?`,
+        botaoOk: 'Já cheguei', botaoCancelar: 'Ainda não', tom: longe ? 'amber' : 'brand', icone: 'pin'
+    });
+    const atual = rotaEntSheetPacotes[rotaEntSheetIndex];
+    if (!confirmou || String(rotaEntSheetRotaAtual?.id) !== String(rotaId) || !atual || String(obterIdPacoteConfirmacao(atual)) !== String(envioId)) return;
+
     try {
         const r = await chamarPaymentsProxy('/presenca-entrega', { lojistaUid, rotaId: String(rotaId), pacoteId: String(envioId), acao: 'chegou' });
-        pac.esperaEntrega = { ...(pac.esperaEntrega || {}), chegouEm: Number(r.em) };
+        atual.esperaEntrega = { ...(atual.esperaEntrega || {}), chegouEm: Number(r.em) };
         renderSheetRotaEntregadorConteudo();
         fxEntPresenca('avisar');
         // Como no protótipo: chegou, já pede o código (se não houver cobrança a receber antes).
