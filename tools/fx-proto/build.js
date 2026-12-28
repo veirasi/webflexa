@@ -1279,6 +1279,12 @@ body.usuario-entregador #modal-pagamento .body{padding-bottom:120px!important}
 .fxs.fx-minhas{padding-bottom:120px}
 .fxs .fx-tabs-rotas button.active{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .fxs .fx-rota-mini{display:block;width:100%;height:100%;text-align:left;padding:14px!important;margin:0!important;font:inherit;color:inherit;cursor:pointer;border-left:0;border-right:0;border-bottom:0}
+.fxs .hscroll.fx-rotas-car{margin-top:12px;scroll-padding:0 20px;align-items:stretch;user-select:none}
+.fxs .fx-rotas-car::-webkit-scrollbar{display:none}
+.fxs .fx-rotas-car>.fx-rota-mini{flex:0 0 48%;width:48%;height:auto;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}.fxs .fx-rota-loja{display:flex;gap:4px;white-space:nowrap}.fxs .fx-rota-loja>span{flex:none}.fxs .fx-rota-loja>span:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fxs.fx-ent-home .fx-ativas-car{margin:0 -18px -12px;padding:2px 18px 22px;scroll-padding:0 18px;user-select:none}
+.fxs .fx-ativas-car::-webkit-scrollbar{display:none}
+.fxs .fx-ativas-car>.fx-ent-ativa{flex:0 0 86%;width:86%;margin:0}
 .fxs .rdot{display:inline-block;width:10px;height:10px;border-radius:9px}
 .fxs.fx-minhas .map-wrap{border-radius:20px;overflow:hidden;position:relative}
 .fxs.fx-minhas .map-wrap svg{width:100%;height:100%;display:block}

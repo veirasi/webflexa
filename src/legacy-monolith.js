@@ -11128,6 +11128,28 @@ window.fxParadaAlternar = function (btn, id) {
     btn.closest('.tl-i').classList.toggle('aberta', abrir);
     btn.setAttribute('aria-expanded', String(abrir));
 };
+// No computador não há dedo: segurar e puxar com o mouse também desliza.
+function fxArrastarMouse(el) {
+    let x0 = 0; let s0 = 0; let puxando = false; let mexeu = false;
+    el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button) return; puxando = true; mexeu = false; x0 = e.clientX; s0 = el.scrollLeft; });
+    el.addEventListener('pointermove', (e) => {
+        if (!puxando) return;
+        if (!(e.buttons & 1)) { puxando = false; el.style.scrollSnapType = ''; return; }
+        if (Math.abs(e.clientX - x0) > 5) { mexeu = true; el.style.scrollSnapType = 'none'; }
+        if (mexeu) el.scrollLeft = s0 - (e.clientX - x0);
+    });
+    ['pointerup', 'pointerleave'].forEach((n) => el.addEventListener(n, () => { puxando = false; el.style.scrollSnapType = ''; }));
+    el.addEventListener('click', (e) => { if (mexeu) { e.preventDefault(); e.stopPropagation(); mexeu = false; } }, true);
+}
+// A tela é redesenhada a cada novidade do banco: o carrossel volta para onde o entregador deixou.
+function fxRedesenharComCarrossel(id, desenhar) {
+    const x = document.getElementById(id)?.scrollLeft || 0;
+    desenhar();
+    const car = document.getElementById(id);
+    if (!car) return;
+    if (x) car.scrollLeft = x;
+    fxArrastarMouse(car);
+}
 function fxMinhasRotasHtml(ordenados) {
     const rotasNo = window.usuarioLogado?.rotas || {};
     const ativas = Object.keys(rotasNo).map((id) => ({ id, ...(rotasNo[id] || {}) }))
@@ -11150,7 +11172,7 @@ function fxMinhasRotasHtml(ordenados) {
         const id = String(r.id).replace(/'/g, "\\'");
         return `<button type="button" class="card fx-rota-mini" style="border-top:4px solid ${cor[r.id]}" onclick="abrirSheetRotaEntregador('${fxEsc(id)}')">
           <div class="flex between"><b class="mono">${fxEsc(r.id)}</b><span class="rdot" style="background:${cor[r.id]}"></span></div>
-          <div class="tiny muted mt8">${fxEsc(r.lojistaNome || 'Loja')} · ${feitos} de ${total}</div>${fxColetaFutura(r) ? `<div class="tiny mt8" style="color:var(--brand);font-weight:650">Coleta ${fxDiaHora(r.coletaEm)}</div>` : ''}
+          <div class="tiny muted mt8 fx-rota-loja"><span>${fxEsc(r.lojistaNome || 'Loja')}</span><span>· ${feitos} de ${total}</span></div>${fxColetaFutura(r) ? `<div class="tiny mt8" style="color:var(--brand);font-weight:650">Coleta ${fxDiaHora(r.coletaEm)}</div>` : ''}
           <div class="prog mt8">${prog}</div>
           <b class="num" style="display:block;margin-top:10px">${precoParaMoeda(obterValorRepasseRota(r, Number(r.distanciaTotal || 0)))}</b></button>`;
     }).join('');
@@ -11180,7 +11202,7 @@ function fxMinhasRotasHtml(ordenados) {
     // Mapa ILUSTRATIVO — ESTÁTICO, backend pendente: geo das paradas para desenhar as rotas reais.
     return `${cap}
       <div class="map-wrap mt12" style="height:180px">${FX.mapSVG({ h: 180, route: 'M30 150 C 90 130, 140 110, 200 96 S 300 60, 360 40', route2: ativas.length > 1 ? 'M120 116 C 150 140, 200 150, 250 140 S 320 130, 350 140' : '', pts: [{ x: 30, y: 150, t: 'done' }, { x: 120, y: 116, t: 'store' }, { x: 360, y: 40, n: Math.max(1, ordenados.length) }], rider: [80, 132], heading: 70, seed: 18 })}</div>
-      ${ativas.length ? `<div class="g2 mt12">${cards}</div>` : ''}
+      ${ativas.length > 2 ? `<div class="hscroll mt12 fx-rotas-car" id="fx-rotas-car">${cards}</div>` : ativas.length ? `<div class="g2 mt12">${cards}</div>` : ''}
       <div class="card-flat flex between mt12"><div><small class="tiny muted">Total em andamento</small><b style="display:block;font-size:20px;letter-spacing:-.02em" class="num">${precoParaMoeda(totalAndamento)}</b></div><div style="text-align:right"><small class="tiny muted">Termina às (estimativa)</small><b style="display:block;font-size:20px" class="num">${termina}</b></div></div>
       ${qtdFlash ? `<div class="note amber mt12"><span>${FX.ic('zap', 18)}</span><span>${qtdFlash > 1 ? qtdFlash + ' entregas Flash pendentes' : '1 entrega Flash pendente'} — entregue antes de tudo. Você não pode aceitar rota nova até resolver.</span></div>` : ''}
       <div class="sec"><h2>Próximas paradas</h2><span class="tiny muted">${ordenados.length} ${ordenados.length === 1 ? 'restante' : 'restantes'}</span></div>
@@ -11285,7 +11307,7 @@ async function renderAbaEntregasEntregador() {
         return montarStopEntregadorHtml(stop, idx, ordenados.length, mostrarCidade, mostrarBairro, mostrarLogradouro);
     }).join('');
 
-    container.innerHTML = window.FX ? fxMinhasRotasHtml(ordenados) : `${bannerFlash}<div class="entregas-agrupadas-lista">${html}</div>`;
+    fxRedesenharComCarrossel('fx-rotas-car', () => { container.innerHTML = window.FX ? fxMinhasRotasHtml(ordenados) : `${bannerFlash}<div class="entregas-agrupadas-lista">${html}</div>`; });
     if (typeof lucide !== 'undefined') lucide.createIcons();
     atualizarTimersFlashEntregador();
     if (qtdFlash) iniciarTimerFlashEntregador();
@@ -26503,7 +26525,7 @@ function montarHomeEntregadorFxHtml({ dados, saldo, progressoPct, resumoAtivo, r
         </button>
         <div class="fx-ent-banners fx-car"><div id="banner-entregador-home" class="rastreio-pub-banners hidden"></div><div class="fx-dots" id="fx-ent-banner-dots"></div></div>
         <div id="taxas-receber-entregador-home" class="taxas-receber-card hidden fx-legacy mt12"></div>
-        ${rotasEmRota.length ? `<div class="sec"><h2>Em andamento</h2><button type="button" class="fx-ent-link" onclick="navegar('view-rotas')">Ver rotas</button></div>${rotasEmRota.map(cardAtivo).join('')}` : ''}
+        ${rotasEmRota.length ? `<div class="sec"><h2>Em andamento</h2><button type="button" class="fx-ent-link" onclick="navegar('view-rotas')">Ver rotas</button></div>${rotasEmRota.length > 1 ? `<div class="hscroll fx-ativas-car" id="fx-ativas-car">${rotasEmRota.map(cardAtivo).join('')}</div>` : rotasEmRota.map(cardAtivo).join('')}` : ''}
         <div class="sec"><h2>Rotas perto de você</h2><span class="bd fx-bd-glass" id="fx-ent-perto-badge"><i class="live"></i> buscando</span></div>
         <div id="fx-ent-perto"><div class="fx-ent-skel"></div><div class="fx-ent-skel"></div></div>
         <button type="button" class="btn btn-md btn-glass mt12" id="fx-ent-ver-todas" onclick="navegar('view-buscar')">Ver todas as rotas ${FX.ic('arrowR', 17)}</button>
@@ -26554,7 +26576,7 @@ function renderizarDashboardEntregador(payloadUsuario = null) {
         : Math.max(0, Math.min(100, Number(resumoDia.progressoGeral) || 0));
 
     if (window.FX) {
-        container.innerHTML = montarHomeEntregadorFxHtml({ dados, saldo, progressoPct, resumoAtivo, resumoDia, rotasEmRota, rotasRecentes });
+        fxRedesenharComCarrossel('fx-ativas-car', () => { container.innerHTML = montarHomeEntregadorFxHtml({ dados, saldo, progressoPct, resumoAtivo, resumoDia, rotasEmRota, rotasRecentes }); });
         fxCarregarRotasPertoEntregador();
         if (window.fxCarrosselBanners) window.fxCarrosselBanners('banner-entregador-home', 'fx-ent-banner-dots');
     } else {
