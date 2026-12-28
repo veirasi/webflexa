@@ -407,7 +407,7 @@ const chipRota = (k, l, on = false) => `<button type="button" class="chip ${on ?
 screen({
   id: 'app-rotas-topo', group: 'app', title: 'App · rotas topo',
   html: () => `<div class="ab"><span class="ab-sp"></span><div class="ab-t"><h1>Rotas</h1></div><div class="ab-r"><button type="button" class="ab-btn" onclick="openModal()" aria-label="Nova rota" style="background:var(--brand);color:#fff;border:0">${ic('plus', 20)}</button></div></div><div style="display:none"><span id="local-coleta-cidade-uf">--</span></div>
-    <div class="seg" id="rotas-filter-row">${[['ATIVAS', 'Ativas'], ['BUSCANDO', 'Buscando'], ['CONCLUIDO', 'Concluídas'], ['CANCELADO', 'Canceladas']].map(([k, l], i) => `<button type="button" class="${i ? '' : 'active'}" data-rota-filter="${k}" onclick="selecionarFiltroRotas('${k}', this)">${l}</button>`).join('')}</div>
+    <div class="seg" id="rotas-filter-row">${[['ATIVAS', 'Ativas'], ['BUSCANDO', 'Buscando'], ['EM_ROTA', 'Em rota'], ['CONCLUIDO', 'Concluídas'], ['CANCELADO', 'Canceladas']].map(([k, l], i) => `<button type="button" class="${i ? '' : 'active'}" data-rota-filter="${k}" onclick="selecionarFiltroRotas('${k}', this)">${l}</button>`).join('')}</div>
     <div id="rotas-hero-card" class="card center mt16" role="button" tabindex="0" onclick="openModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openModal()}" aria-label="Criar rota" style="padding:28px 18px;cursor:pointer">
       <span style="width:56px;height:56px;border-radius:18px;margin:0 auto;display:grid;place-items:center;background:var(--brand);color:#fff;box-shadow:0 10px 24px -8px var(--brand)">${ic('plus', 26)}</span>
       <b style="display:block;font-size:17px;margin-top:14px">Crie sua primeira rota</b>

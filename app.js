@@ -10437,8 +10437,9 @@ ${xref}
       pac.devolucaoStatus = "DEVOLVIDO";
       pac.status = "PACOTE_NOVO";
       pac.statusRaw = "PACOTE_NOVO";
-      await finalizarRotaSeCompleta(rotaObj, rotaEntSheetPacotes);
+      const fim = await finalizarRotaSeCompleta(rotaObj, rotaEntSheetPacotes);
       renderSheetRotaEntregadorConteudo();
+      if (window.FX && fim?.todosPacotesConcluidos && fim.statusRota === "CONCLUIDO") fxMostrarRotaConcluida(rotaObj, rotaEntSheetPacotes, fim);
     } catch (err) {
       console.warn("Falha ao confirmar c\xF3digo de devolu\xE7\xE3o:", err);
       alert("N\xE3o foi poss\xEDvel confirmar a devolu\xE7\xE3o agora. Tente novamente.");
@@ -10954,13 +10955,54 @@ ${xref}
       fxMostrarRotaConcluida(rotaEntSheetRotaAtual, rotaEntSheetPacotes, resultadoPersist);
     } else if (resultadoPersist?.todosPacotesConcluidos && resultadoPersist?.creditado && Number(resultadoPersist?.valorCreditado || 0) > 0) {
       alert(`Entrega confirmada. Rota finalizada e ${precoParaMoeda(resultadoPersist.valorCreditado)} creditado na wallet.`);
-    } else {
+    } else if (!window.FX) {
       alert("Entrega confirmada.");
     }
     const proximoIndice = obterProximoIndicePacotePendente(rotaId, rotaEntSheetPacotes, rotaEntSheetIndex + 1);
     if (proximoIndice >= 0) rotaEntSheetIndex = proximoIndice;
     renderSheetRotaEntregadorConteudo();
+    if (window.FX && !resultadoPersist?.todosPacotesConcluidos) fxMostrarEntregaFeita(rotaEntSheetRotaAtual, rotaEntSheetPacotes, pac);
   }
+  function fxConfeteHtml() {
+    const cores = ["#ffb020", "#8b5cf6", "#34d399", "#ff6b8b", "#5c9dff"];
+    const confete = Array.from({ length: 22 }, (_, i) => `<i style="left:${i * 37 % 100}%;background:${cores[i % 5]};animation-delay:${i * 0.23 % 3}s;animation-duration:${2.4 + i % 4 * 0.5}s"></i>`).join("");
+    return `<div class="confetti" style="position:absolute;inset:0;overflow:hidden;pointer-events:none">${confete}</div>`;
+  }
+  function fxMostrarEntregaFeita(rotaObj, pacotes, pac) {
+    document.getElementById("fx-rota-concluida")?.remove();
+    const total = pacotes.length;
+    const desfecho = (p, i) => obterDesfechoPacoteNoSheet(rotaObj?.id, p, i);
+    const entregues = pacotes.filter((p, i) => desfecho(p, i) === "entregue").length;
+    const devolver = pacotes.filter((p, i) => desfecho(p, i) === "pendente" && p.devolucaoStatus).length;
+    const livre = pacotes.findIndex((p, i) => desfecho(p, i) === "pendente" && !p.devolucaoStatus);
+    const linha = (rotulo, valor) => `<div class="kv" style="color:#fff"><span style="color:#a9a3c2">${rotulo}</span><b>${valor}</b></div>`;
+    const el = document.createElement("div");
+    el.id = "fx-rota-concluida";
+    el.className = "fxs fx-concluida-tela";
+    el.innerHTML = `<div class="scr scr-dark fx-concluida-in">
+      ${fxConfeteHtml()}
+      <div class="body pad-top no-tab" style="display:flex;flex-direction:column;position:relative">
+        <div class="big-check mt24">${FX.ic("check", 60)}</div>
+        <h1 class="h-xl center mt24" style="color:#fff">Pedido entregue!</h1>
+        <p class="lead center" style="color:#a9a3c2">${fxEsc(obterNomeDestinatarioPacote(pac, rotaObj))}</p>
+        <div class="glass mt24" style="padding:18px">
+          ${linha("Entregas feitas", `${entregues} de ${total}`)}
+          ${devolver ? linha("Para devolver \xE0 loja", devolver) : ""}
+        </div>
+        <div style="margin-top:auto;padding:20px 0 10px;display:flex;flex-direction:column;gap:10px">
+          <button type="button" class="btn btn-amber" onclick="fxFecharEntregaFeita(${livre})">${livre >= 0 ? "Pr\xF3xima parada" : "Ver devolu\xE7\xE3o"}</button>
+          <button type="button" class="btn btn-glass" onclick="fxFecharRotaConcluida('inicio')">Voltar ao in\xEDcio</button>
+        </div>
+      </div>
+    </div>`;
+    document.body.appendChild(el);
+  }
+  function fxFecharEntregaFeita(indice) {
+    document.getElementById("fx-rota-concluida")?.remove();
+    if (indice >= 0 && rotaEntSheetPacotes[indice]) rotaEntSheetIndex = indice;
+    renderSheetRotaEntregadorConteudo();
+  }
+  window.fxFecharEntregaFeita = fxFecharEntregaFeita;
   function fxMostrarRotaConcluida(rotaObj, pacotes, resultado) {
     document.getElementById("fx-rota-concluida")?.remove();
     const total = pacotes.length;
@@ -10974,13 +11016,11 @@ ${xref}
       return acc + (e.esperaStatus === "pago" ? Number(e.valorEsperaPago || 0) : 0) + (e.subirStatus === "pago" ? TAXA_SUBIR_FIXA : 0);
     }, 0);
     const recebe = (resultado?.creditado && Number(resultado?.valorCreditado) > 0 ? Number(resultado.valorCreditado) : repasse) + taxasPix - Number(resultado?.abatimentoDivida || 0);
-    const cores = ["#ffb020", "#8b5cf6", "#34d399", "#ff6b8b", "#5c9dff"];
-    const confete = Array.from({ length: 22 }, (_, i) => `<i style="left:${i * 37 % 100}%;background:${cores[i % 5]};animation-delay:${i * 0.23 % 3}s;animation-duration:${2.4 + i % 4 * 0.5}s"></i>`).join("");
     const el = document.createElement("div");
     el.id = "fx-rota-concluida";
     el.className = "fxs fx-concluida-tela";
     el.innerHTML = `<div class="scr scr-dark fx-concluida-in">
-      <div class="confetti" style="position:absolute;inset:0;overflow:hidden;pointer-events:none">${confete}</div>
+      ${fxConfeteHtml()}
       <div class="body pad-top no-tab" style="display:flex;flex-direction:column;position:relative">
         <div class="big-check mt24">${FX.ic("check", 60)}</div>
         <h1 class="h-xl center mt24" style="color:#fff">Rota conclu\xEDda!</h1>
@@ -12765,7 +12805,7 @@ ${xref}
       return `<div class="row" style="cursor:pointer" onclick="handleRotaCardClick(event, '${fxAspas(r.id)}')">${FX.tile("check", "ok")}<div class="row-m"><b>#${fxEsc(r.id)} \xB7 ${qtdR} ${qtdR === 1 ? "pacote" : "pacotes"}</b><small>${fxEsc(entCurto)}${ini && fim ? ` \xB7 ${ini} \u2192 ${fim}` : ""}</small></div><span class="row-r num">${FX.brl(Number(r?.totalFrete || 0))}</span></div>`;
     }).join("")}</div>` : "";
     if (!rotasFiltradas.length) {
-      container.innerHTML = (filtroRotasAtivo === "ATIVAS" ? '<div class="rota-main-empty">Nenhuma rota ativa agora.</div>' : '<div class="rota-main-empty">Nenhuma rota neste filtro.</div>') + blocoConcluidasHoje;
+      container.innerHTML = (filtroRotasAtivo === "ATIVAS" ? '<div class="rota-main-empty">Nenhuma rota ativa agora.</div>' : filtroRotasAtivo === "EM_ROTA" ? '<div class="rota-main-empty">Nenhuma rota com entregador agora.</div>' : '<div class="rota-main-empty">Nenhuma rota neste filtro.</div>') + blocoConcluidasHoje;
       if (link) link.style.display = "none";
       return;
     }
@@ -12819,6 +12859,7 @@ ${xref}
       });
     }
     if (btn && btn.classList) btn.classList.add("active");
+    row?.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "center" });
     mostrarTodasRotasHome = false;
     renderRotasTelaPrincipal();
   }

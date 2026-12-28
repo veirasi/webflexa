@@ -56,6 +56,9 @@ const GLUE = `
 #main-nav #fx-barra-entrega>b{flex:1;text-align:left;font-weight:650}
 #main-nav #fx-barra-entrega>span{display:flex;align-items:center;gap:4px;color:#fff;font-size:14px}
 body.fx-com-barra .view.active{padding-bottom:180px}
+.fxs #rotas-filter-row{overflow-x:auto;scrollbar-width:none;margin-left:-12px;margin-right:-12px}
+.fxs #rotas-filter-row::-webkit-scrollbar{display:none}
+.fxs #rotas-filter-row button{flex:1 0 auto;padding:0 4px;font-size:12.5px;letter-spacing:-.01em}
 body #main-nav{position:fixed;left:0;right:0;margin:0 auto;width:calc(100% - 28px);max-width:402px;bottom:calc(22px + env(safe-area-inset-bottom,0px));height:70px;border-radius:26px;align-items:center;justify-content:space-around;padding:0 6px;background:color-mix(in srgb,#15121e 92%,transparent);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 18px 40px -14px #15121e99,inset 0 1px 0 #ffffff14;border:0;z-index:50;font-family:'Geist',system-ui,sans-serif}
 body #main-nav #nav-active-indicator{display:none}
 body #main-nav .nav-item{flex:1;height:56px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:#8d88a3;text-decoration:none;background:none;transition:color .2s}
