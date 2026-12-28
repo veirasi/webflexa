@@ -295,7 +295,7 @@ Object.assign(ICONS, {
   dumbbell: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/>',
   shirt: '<path d="M20.4 6.6 16 4a4 4 0 0 1-8 0L3.6 6.6l1.6 4.2 2.8-1V20h8V9.8l2.8 1z"/>',
 });
-const coin = (s = 16) => `<svg class="coin-ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="cg${s}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".55" stop-color="#ffb020"/><stop offset="1" stop-color="#e08600"/></linearGradient></defs><circle cx="12" cy="12" r="11" fill="url(#cg${s})" stroke="#b86e00" stroke-width="1"/><circle cx="12" cy="12" r="8" fill="none" stroke="#fff5" stroke-width="1.3"/><path d="M8.6 8 14.6 15.4" stroke="#7a4500" stroke-width="2.2" stroke-linecap="round"/><path d="M12.4 15.8h2.6v-2.6" stroke="#7a4500" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const coin = (s = 16) => `<svg class="coin-ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="cg${s}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".55" stop-color="#ffb020"/><stop offset="1" stop-color="#e08600"/></linearGradient></defs><circle cx="12" cy="12" r="11" fill="url(#cg${s})" stroke="#b86e00" stroke-width="1"/><circle cx="12" cy="12" r="8" fill="none" stroke="#fff5" stroke-width="1.3"/><path d="M12 6.4v11.2M14.9 8.6h-4.1a1.7 1.7 0 0 0 0 3.4h2.4a1.7 1.7 0 0 1 0 3.4H9" stroke="#7a4500" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 
 return { ic, logoMark, av, badge, st, STATUS, fld, seg, toggle, steps, sheet, row, tile, brl, mapSVG, spark, bars, area, donut, ring, tabBar, coin, ICONS };
