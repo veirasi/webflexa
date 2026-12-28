@@ -9463,7 +9463,7 @@ async function confirmarCheguei() {
     const longe = await fxEntLongeDoEndereco(pac);
     const confirmou = await fxConfirmar('', {
         titulo: longe ? `Você parece estar a ${fxMktKm(longe)} do endereço` : `Você está no endereço ${pac.tipoFluxo === 'coleta_reversa' ? 'da loja' : 'do cliente'}?`,
-        botaoOk: 'Já cheguei', botaoCancelar: 'Ainda não', tom: longe ? 'amber' : 'brand', icone: 'pin'
+        botaoOk: 'Cheguei', botaoCancelar: 'Não', tom: longe ? 'amber' : 'brand', icone: 'pin'
     });
     const atual = rotaEntSheetPacotes[rotaEntSheetIndex];
     if (!confirmou || String(rotaEntSheetRotaAtual?.id) !== String(rotaId) || !atual || String(obterIdPacoteConfirmacao(atual)) !== String(envioId)) return;

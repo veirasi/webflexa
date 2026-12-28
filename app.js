@@ -10874,8 +10874,8 @@ ${xref}
     const longe = await fxEntLongeDoEndereco(pac);
     const confirmou = await fxConfirmar("", {
       titulo: longe ? `Voc\xEA parece estar a ${fxMktKm(longe)} do endere\xE7o` : `Voc\xEA est\xE1 no endere\xE7o ${pac.tipoFluxo === "coleta_reversa" ? "da loja" : "do cliente"}?`,
-      botaoOk: "J\xE1 cheguei",
-      botaoCancelar: "Ainda n\xE3o",
+      botaoOk: "Cheguei",
+      botaoCancelar: "N\xE3o",
       tom: longe ? "amber" : "brand",
       icone: "pin"
     });
