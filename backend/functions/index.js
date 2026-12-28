@@ -113,18 +113,15 @@ async function routeGoogleDistanceMatrix(origin, destination, apiKey) {
 // valor que o servidor de fato grava.
 const TAXA_ESPERA_GRACE_MIN = 5;
 const TAXA_ESPERA_POR_MIN = 1;
-// Tempo de espera que conta para a taxa (dono, 28/12). Começa no "Cheguei" e desconta as pausas:
-// "Estou aqui" e ver o código pausam 3 minutos, uma vez cada; "Cliente chegou" para tudo até o entregador
-// desfazer. A MESMA conta existe no app e no servidor: mude nos dois.
-const ESPERA_PAUSA_MS = 3 * 60 * 1000;
+// Tempo de espera que conta para a taxa (dono, 28/12): começa no "Cheguei", 5 minutos grátis e depois corre
+// direto. Só "Cliente chegou" para, até o entregador desfazer. A MESMA conta existe no app e no servidor.
 function esperaContadaMs(espera, agora) {
   const n = (v) => Number(v) || 0;
   const e = espera || {};
   const inicio = n(e.chegouEm);
   if (!inicio) return 0;
   const fim = n(e.paradaEm) ? Math.min(n(e.paradaEm), agora) : agora;
-  const faixas = [e.pausaAquiEm, e.pausaCodigoEm].map(n).filter(Boolean).map((de) => [de, de + ESPERA_PAUSA_MS])
-    .concat(Object.entries(e.paradas || {}).map(([k, ate]) => [n(k.slice(1)), n(ate)]))
+  const faixas = Object.entries(e.paradas || {}).map(([k, ate]) => [n(k.slice(1)), n(ate)])
     .sort((a, b) => a[0] - b[0]);
   let pausado = 0;
   let ate = inicio;
@@ -930,6 +927,35 @@ async function resolverRastreioTokenServer(token) {
 // R$3); quando a loja já confia em cobrar o produto em espécie, estender
 // essa mesma confiança pro total combinado (produto + taxas, tudo na mesma
 // entrega em mãos) é razoável.
+// Depois do tempo grátis o código antigo não vale mais: pagar a taxa de espera gera outro (dono, 28/12).
+// A transação guarda um só código por pagamento, mesmo com duas conferências do Pix ao mesmo tempo.
+async function novoCodigoEntregaServer(envioPath, pacote) {
+  if (!envioPath || !pacote?.codigoConfirmacaoEntrega || pacote.tipoFluxo === 'coleta_reversa') return '';
+  let novo = '';
+  do { novo = String(crypto.randomInt(1000, 10000)); } while (novo === String(pacote.codigoConfirmacaoEntrega));
+  const r = await db.ref(`${envioPath}/esperaEntrega/codigoNovo`).transaction((v) => v || novo);
+  return String(r.snapshot.val() || novo);
+}
+// O código novo vai para a loja e para o cliente ao mesmo tempo.
+async function avisarCodigoNovoServer(lojistaUid, rotaId, pacoteId, pacote, codigo) {
+  if (!codigo || (await db.ref('recursosConfig/codigoEntrega').once('value')).val() === false) return;
+  const nome = textoLimpo(pacote.destinatario || 'Cliente', 60);
+  await db.ref(`usuarios/${lojistaUid}/notificacoes`).push({
+    tipo: 'codigo_novo', titulo: 'Código novo de entrega',
+    mensagem: `${nome} pagou a taxa de espera. O código do pedido agora é ${codigo}. O anterior não vale mais.`,
+    rotaId, pacoteId, lida: false, criadoEm: Date.now()
+  }).catch(() => {});
+  await avisarClienteServer(pacote, {
+    tipo: 'codigo_novo', titulo: 'Seu código mudou',
+    mensagem: `Diga ${codigo} ao entregador para receber o pedido. O código anterior não vale mais.`, rotaId, pacoteId
+  });
+}
+async function avisarClienteServer(pacote, aviso) {
+  let fone = normalizarWhatsappServer(pacote.whatsapp || pacote.destinatarioWhatsapp);
+  if (/^55\d{10,11}$/.test(fone)) fone = fone.slice(2);
+  const uid = fone ? String((await db.ref(`clientesGlobais/${fone}/uid`).once('value')).val() || '') : '';
+  if (uid) await db.ref(`usuarios/${uid}/notificacoes`).push({ ...aviso, lida: false, criadoEm: Date.now() }).catch(() => {});
+}
 async function calcularPendenciasCliente(lojistaUid, pacoteId) {
   const { dados: pacote, path: pacotePath } = await resolverEnvioLojista(lojistaUid, pacoteId);
   if (!pacote) return null;
@@ -962,7 +988,9 @@ async function calcularPendenciasCliente(lojistaUid, pacoteId) {
     valorCobranca = cobrancaPendente ? Number(cobranca.valorCongelado || 0) : 0;
   } else {
     const minutosEspera = esperaMinutosTaxa(espera, Date.now());
-    valorEspera = espera.esperaStatus === 'pago' ? 0 : Number((minutosEspera * TAXA_ESPERA_POR_MIN).toFixed(2));
+    // Um pagamento já fechou a conta (ex.: dinheiro recebido na porta): a espera não volta a correr.
+    const quitada = espera.esperaStatus === 'pago' || espera.subirStatus === 'pago' || (Boolean(cobranca?.ativa) && cobranca.status === 'pago');
+    valorEspera = quitada ? 0 : Number((minutosEspera * TAXA_ESPERA_POR_MIN).toFixed(2));
     valorSubida = espera.subirStatus === 'aceito' ? TAXA_SUBIR_FIXA : 0;
     valorCobranca = cobrancaPendente ? (Number(cobranca.valor) || 0) : 0;
   }
@@ -1161,6 +1189,8 @@ async function checarPagamentoPendenciasCliente(req, res) {
         if (!marcadorTaxasSnap.val()) {
           await marcadorTaxasRef.set(Date.now());
           const updatesTaxas = {};
+          const codigoNovo = Number(registro.valorEspera) > 0 && !pacote.esperaEntrega?.finalizada ? await novoCodigoEntregaServer(envioPath, pacote) : '';
+          if (codigoNovo) updatesTaxas.codigoConfirmacaoEntrega = codigoNovo;
           if (Number(registro.valorSubida) > 0) {
             updatesTaxas['esperaEntrega/subirStatus'] = 'pago';
             updatesTaxas['esperaEntrega/subidaPagoEm'] = Date.now();
@@ -1172,12 +1202,13 @@ async function checarPagamentoPendenciasCliente(req, res) {
           }
           await syncEnvioFields(lojistaUid, pacoteId, updatesTaxas);
 
-          const mirrorTaxas = {};
+          const mirrorTaxas = codigoNovo ? { codigoConfirmacaoEntrega: codigoNovo, codigoTrocadoEm: Date.now() } : {};
           if (Number(registro.valorSubida) > 0) mirrorTaxas.subirStatus = 'pago';
           if (Number(registro.valorEspera) > 0) mirrorTaxas.esperaStatus = 'pago';
           if (Object.keys(mirrorTaxas).length) {
             await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update(mirrorTaxas).catch(() => {});
           }
+          await avisarCodigoNovoServer(lojistaUid, rotaId, pacoteId, pacote, codigoNovo);
 
           // Caso raro: o Pix só aprova DEPOIS que a entrega já foi confirmada
           // — libera na hora, senão ficaria retido pra sempre.
@@ -2479,21 +2510,17 @@ async function presencaEntrega(req, res, requester) {
   const paradaEm = Number(espera.paradaEm) || 0;
   if (!requester) {
     if (body.acao === 'aqui') {
-      const pausar = !paradaEm && !Number(espera.pausaAquiEm);
-      await marcarEsperaServer(lojistaUid, rotaId, pacoteId, { aquiEm: agora, ...(pausar ? { pausaAquiEm: agora } : {}) });
-      return res.status(200).json({ ok: true, em: agora, pausou: pausar });
+      await marcarEsperaServer(lojistaUid, rotaId, pacoteId, { aquiEm: agora });
+      return res.status(200).json({ ok: true, em: agora });
     }
-    // Ver o código sem taxa pendente. soPausa: o código já abriu porque o cliente dispensou a porta.
+    // Ver o código no tempo grátis, sem nada pendente.
     if (body.acao === 'codigo') {
-      const soPausa = body.soPausa === true;
       const pend = await calcularPendenciasCliente(lojistaUid, pacoteId);
       if (!pend || pend.valorTotal > 0) return falha(409, 'taxa');
       const porta = await ler(`rastreioPublico/${rotaId}/pacotes/${pacoteId}/subirStatus`);
       if (['pendente', 'aceito'].includes(porta)) return falha(409, 'porta');
-      const pausar = !paradaEm && !Number(espera.pausaCodigoEm);
-      if (pausar) await marcarEsperaServer(lojistaUid, rotaId, pacoteId, { pausaCodigoEm: agora });
-      if (!soPausa) await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ codigoLiberado: true });
-      return res.status(200).json({ ok: true, em: agora, pausou: pausar });
+      await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ codigoLiberado: true });
+      return res.status(200).json({ ok: true, em: agora });
     }
     return falha(400, 'invalido');
   }
@@ -2512,16 +2539,10 @@ async function presencaEntrega(req, res, requester) {
   if (body.acao === 'avisar') {
     if (Number(espera.avisoEm)) return res.status(200).json({ ok: true, em: Number(espera.avisoEm) });
     await marcarPresencaServer(lojistaUid, rotaId, pacoteId, 'avisoEm', agora);
-    let fone = normalizarWhatsappServer(pacote.whatsapp || pacote.destinatarioWhatsapp);
-    if (/^55\d{10,11}$/.test(fone)) fone = fone.slice(2);
-    const clienteUid = fone ? String((await ler(`clientesGlobais/${fone}/uid`)) || '') : '';
-    if (clienteUid) {
-      await db.ref(`usuarios/${clienteUid}/notificacoes`).push({
-        tipo: 'entregador_na_porta', titulo: 'O entregador está na porta',
-        mensagem: 'Vá até ele e passe o código do pedido para receber.',
-        rotaId, pacoteId, lida: false, criadoEm: agora
-      }).catch(() => {});
-    }
+    await avisarClienteServer(pacote, {
+      tipo: 'entregador_na_porta', titulo: 'O entregador está na porta',
+      mensagem: 'Abra o pedido para ver o código e receber.', rotaId, pacoteId
+    });
     return res.status(200).json({ ok: true, em: agora });
   }
   if (body.acao === 'ligar') {
@@ -3076,7 +3097,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
     // sem passar por aqui. Se nunca foi paga (nem Pix nem dinheiro), o
     // entregador simplesmente não recebe por ela — sem dívida, sem pergunta.
     if (path === '/resolver-taxa-espera') {
-      const { tenantId, rotaId, envioId } = req.body || {};
+      const { tenantId, rotaId, envioId, codigo } = req.body || {};
       if (!tenantId || !rotaId || !envioId) {
         return res.status(400).json({ error: 'Missing required fields', required: ['tenantId', 'rotaId', 'envioId'] });
       }
@@ -3094,6 +3115,15 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       const { dados: pacote } = await resolverEnvioLojista(tenantId, envioId);
       if (!pacote) {
         return res.status(404).json({ error: 'Envio não encontrado' });
+      }
+
+      // Sem a taxa paga não há entrega, e o código que vale é o do servidor (dono, 28/12).
+      if (pacote.tipoFluxo !== 'coleta_reversa' && !pacote.esperaEntrega?.finalizada) {
+        const pend = await calcularPendenciasCliente(tenantId, envioId);
+        if (pend?.valorTotal > 0) return res.status(409).json({ error: 'taxa', motivo: 'taxa', valor: pend.valorTotal });
+        const semCodigo = (await db.ref('recursosConfig/codigoEntrega').once('value')).val() === false;
+        const limpo = (v) => String(v || '').trim().replace(/^#/, '').replace(/\s+/g, '').toLowerCase();
+        if (!semCodigo && pacote.codigoConfirmacaoEntrega && limpo(codigo) !== limpo(pacote.codigoConfirmacaoEntrega)) return res.status(409).json({ error: 'codigo', motivo: 'codigo' });
       }
 
       await liberarCreditoSubidaSeElegivel(tenantId, envioId, entregadorId, pacote);
@@ -3208,19 +3238,22 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         updates['cobrancaEntrega/valorPix'] = 0;
         updates['cobrancaEntrega/pagoEm'] = Date.now();
       }
+      const codigoNovo = pend.valorEspera > 0 ? await novoCodigoEntregaServer(pend.pacotePath, pend.pacote) : '';
+      if (codigoNovo) updates.codigoConfirmacaoEntrega = codigoNovo;
       await syncEnvioFields(tenantId, envioId, updates);
 
       // Espelha o desfecho pra tela do cliente — o entregador pode ter
       // resolvido direto com ele (cliente nunca abriu o link, ou abriu mas
       // não escolheu nada), mas a tela de rastreio, se o cliente olhar
       // depois, precisa saber que já foi pago.
-      const mirror = {};
+      const mirror = codigoNovo ? { codigoConfirmacaoEntrega: codigoNovo, codigoTrocadoEm: Date.now() } : {};
       if (pend.valorEspera > 0) mirror.esperaStatus = 'pago';
       if (pend.valorSubida > 0) mirror.subirStatus = 'pago';
       if (pend.cobrancaPendente) mirror.cobrancaStatus = 'pago';
       if (Object.keys(mirror).length) {
         await db.ref(`rastreioPublico/${rotaId}/pacotes/${envioId}`).update(mirror).catch(() => {});
       }
+      await avisarCodigoNovoServer(tenantId, rotaId, envioId, pend.pacote, codigoNovo);
 
       return res.status(200).json({ valor: pend.valorTotal, coberto: repasse?.coberto || 0, falta: repasse?.falta || 0 });
     }

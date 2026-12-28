@@ -4181,14 +4181,13 @@ ${xref}
   var TAXA_MINIMA = { Standard: 5, Flash: 9 };
   var TAXA_ESPERA_GRACE_MIN = 5;
   var TAXA_ESPERA_POR_MIN = 1;
-  var ESPERA_PAUSA_MS = 3 * 60 * 1e3;
   function esperaContadaMs(espera, agora) {
     const n = (v) => Number(v) || 0;
     const e = espera || {};
     const inicio = n(e.chegouEm);
     if (!inicio) return 0;
     const fim = n(e.paradaEm) ? Math.min(n(e.paradaEm), agora) : agora;
-    const faixas = [e.pausaAquiEm, e.pausaCodigoEm].map(n).filter(Boolean).map((de) => [de, de + ESPERA_PAUSA_MS]).concat(Object.entries(e.paradas || {}).map(([k, ate2]) => [n(k.slice(1)), n(ate2)])).sort((a, b) => a[0] - b[0]);
+    const faixas = Object.entries(e.paradas || {}).map(([k, ate2]) => [n(k.slice(1)), n(ate2)]).sort((a, b) => a[0] - b[0]);
     let pausado = 0;
     let ate = inicio;
     faixas.forEach(([de, fimFaixa]) => {
@@ -4222,16 +4221,13 @@ ${xref}
     const ms = esperaContadaMs(e, agora);
     const minutos = Math.round(ms / 6e4);
     const parada = Number(e.paradaEm || 0);
-    const fimPausa = Math.max(...[e.pausaAquiEm, e.pausaCodigoEm].map((v) => Number(v) ? Number(v) + ESPERA_PAUSA_MS : 0));
-    const pausaMs = parada || !Number(e.chegouEm) ? 0 : Math.max(0, fimPausa - agora);
     const cobrados = esperaMinutosTaxa(e, agora);
     const valor = Number((cobrados * TAXA_ESPERA_POR_MIN).toFixed(2));
     const taxa = valor > 0 ? `Taxa de ${precoParaMoeda(valor)}` : "Sem taxa";
-    const gratisMs = parada ? 0 : Math.max(0, TAXA_ESPERA_GRACE_MIN * 6e4 - ms);
-    const livreMs = gratisMs ? gratisMs + pausaMs : 0;
+    const livreMs = parada ? 0 : Math.max(0, TAXA_ESPERA_GRACE_MIN * 6e4 - ms);
     const fase = livreMs ? -1 : cobrados;
-    const texto = livreMs ? `Tempo gr\xE1tis: faltam ${fxMmSs(livreMs)}` : parada ? `Tempo parado \xB7 ${taxa}` : pausaMs ? `Tempo pausado por ${fxMmSs(pausaMs)} \xB7 ${taxa}` : cobrados > 0 ? `Aguardando h\xE1 ${minutos} min (${cobrados} min j\xE1 ${cobrados === 1 ? "gera" : "geram"} taxa)` : "O tempo gr\xE1tis terminou";
-    return { ms, minutos, parada, pausaMs, cobrados, valor, taxa, texto, livreMs, fase };
+    const texto = livreMs ? `Tempo gr\xE1tis: faltam ${fxMmSs(livreMs)}` : parada ? `Tempo parado \xB7 ${taxa}` : cobrados > 0 ? `Aguardando h\xE1 ${minutos} min (${cobrados} min j\xE1 ${cobrados === 1 ? "gera" : "geram"} taxa)` : "O tempo gr\xE1tis terminou";
+    return { ms, minutos, parada, cobrados, valor, taxa, texto, livreMs, fase };
   }
   var TAXA_SUBIR_FIXA = 6;
   var TAXA_POR_KM = { Standard: 1, Flash: 1.99 };
@@ -9624,11 +9620,11 @@ ${xref}
     const congelado = !!espera?.escolhaClienteCongeladoEm;
     const pago = espera?.esperaStatus === "pago";
     const valor = pago ? Number(espera?.valorEsperaPago || 0) : congelado ? Number(espera?.valorEsperaCongelado || 0) : x.valor;
-    const rotulo = pago ? "Taxa paga" : congelado ? "Pagamento em andamento" : x.parada ? "Cliente chegou" : x.livreMs ? "Tempo gr\xE1tis" : x.pausaMs ? "Tempo pausado" : dentro ? "Car\xEAncia" : "Taxa correndo";
+    const rotulo = pago ? "Taxa paga" : congelado ? "Pagamento em andamento" : x.parada ? "Cliente chegou" : x.livreMs ? "Tempo gr\xE1tis" : dentro ? "Car\xEAncia" : "Taxa correndo";
     const fixo = pago || congelado || !!x.parada;
-    const numero = fixo ? precoParaMoeda(valor) : x.livreMs ? fxMmSs(x.livreMs) : x.pausaMs ? fxMmSs(x.pausaMs) : mmss(mostra);
-    const rodape = fixo ? "tempo parado" : x.livreMs ? "para o cliente aparecer" : x.pausaMs ? "volta a contar depois" : dentro ? "de " + mmss(carenciaSeg) : precoParaMoeda(valor);
-    return FX.ring(x.livreMs && !fixo ? Math.min(1, x.livreMs / (TAXA_ESPERA_GRACE_MIN * 6e4)) : x.pausaMs && !fixo ? x.pausaMs / ESPERA_PAUSA_MS : dentro && !fixo ? passadoSeg / carenciaSeg : 1, 220, 14, "var(--amber)", `<div><small class="muted" style="font-size:13px">${rotulo}</small><div class="mono" style="font-size:${fixo ? 32 : 46}px;font-weight:700;color:var(--ink);letter-spacing:-.02em">${numero}</div><small class="muted tiny">${rodape}</small></div>`);
+    const numero = fixo ? precoParaMoeda(valor) : x.livreMs ? fxMmSs(x.livreMs) : mmss(mostra);
+    const rodape = fixo ? "tempo parado" : x.livreMs ? "para o cliente aparecer" : dentro ? "de " + mmss(carenciaSeg) : precoParaMoeda(valor);
+    return FX.ring(x.livreMs && !fixo ? Math.min(1, x.livreMs / (TAXA_ESPERA_GRACE_MIN * 6e4)) : dentro && !fixo ? passadoSeg / carenciaSeg : 1, 220, 14, "var(--amber)", `<div><small class="muted" style="font-size:13px">${rotulo}</small><div class="mono" style="font-size:${fixo ? 32 : 46}px;font-weight:700;color:var(--ink);letter-spacing:-.02em">${numero}</div><small class="muted tiny">${rodape}</small></div>`);
   }
   var fxEntPainel = null;
   var fxEntPainelTimer = null;
@@ -9654,7 +9650,7 @@ ${xref}
     const linha = (feito, t, sub, acao = "") => `<div class="row fx-tentativa${feito ? " on" : ""}"><span class="check">${FX.ic("check", 14)}</span><div class="row-m"><b>${t}</b><small>${sub}</small></div>${acao}</div>`;
     const btn = (t, f) => `<button type="button" class="btn btn-sm btn-line" onclick="${f}">${t}</button>`;
     const ligar = tel ? `<a class="btn btn-sm btn-line" href="tel:+${tel.length <= 11 ? "55" + tel : tel}" onclick="fxEntPresenca('ligar')">Ligar</a>` : btn("Ligar", "fxEntPresenca('ligar')");
-    const aviso = a.pausaMs ? `<div class="note mt16 fx-aus-aqui" role="status"><span>${FX.ic("user", 18)}</span><span><b>${primeiro} ${{ aqui: "avisou que est\xE1 a\xED", falou: "respondeu no chat", pagando: "est\xE1 pagando pelo app" }[a.sinal]}.</b> Espere mais <b class="mono">${fxMmSs(a.pausaMs)}</b>.${fxEspera(d.espera).pausaMs ? " A taxa est\xE1 pausada para dar tempo de descer." : ""}</span></div>` : "";
+    const aviso = a.pausaMs ? `<div class="note mt16 fx-aus-aqui" role="status"><span>${FX.ic("user", 18)}</span><span><b>${primeiro} ${{ aqui: "avisou que est\xE1 a\xED", falou: "respondeu no chat", pagando: "est\xE1 pagando pelo app" }[a.sinal]}.</b> Espere mais <b class="mono">${fxMmSs(a.pausaMs)}</b>.</span></div>` : "";
     return `${aviso}<div class="sec"><h2>Se o cliente n\xE3o aparecer</h2></div>
         <div class="list">${linha(a.avisoEm, "Aviso \u201CO entregador est\xE1 na porta\u201D", a.avisoEm ? `Enviado \xE0s ${fxHora(a.avisoEm)}` : "Ainda n\xE3o foi enviado", a.avisoEm ? "" : btn("Enviar", "fxEntPresenca('avisar')"))}
         ${linha(!a.faltaMs && a.avisoEm, "Esperar 10 minutos", a.faltaMs ? `Faltam <span class="mono">${fxMmSs(a.faltaMs)}</span>` : "Tempo completo")}
@@ -9731,7 +9727,7 @@ ${xref}
     const e = espera || {};
     if (!e.chegouEm || e.escolhaClienteCongeladoEm || e.esperaStatus === "pago" || e.subirStatus === "pago") return "";
     const x = fxEspera(e);
-    return `<div class="fx-ent-tempo${x.parada ? " ok" : ""}">${FX.ic(x.parada ? "check" : "clock", 17)}<span class="fx-espera-txt" id="ent-sheet-cronometro-texto">${x.texto}</span>${x.livreMs ? "" : x.parada ? '<button type="button" onclick="fxEntVoltarContar(this)">Voltar a contar</button>' : '<button type="button" class="on" onclick="fxEntClienteChegou(this)">Cliente chegou</button>'}</div>`;
+    return `<div class="fx-ent-tempo${x.parada ? " ok" : ""}">${FX.ic(x.parada ? "check" : "clock", 17)}<span class="fx-espera-txt" id="ent-sheet-cronometro-texto">${x.texto}</span>${x.parada ? '<button type="button" onclick="fxEntVoltarContar(this)">Voltar a contar</button>' : '<button type="button" class="on" onclick="fxEntClienteChegou(this)">Cliente chegou</button>'}</div>`;
   }
   Object.assign(window, { fxEntClienteChegou, fxEntVoltarContar });
   function fxEntPainelInfo() {
@@ -9743,17 +9739,20 @@ ${xref}
     const cob = pac.cobrancaEntrega;
     const cobrancaPendente = !retirada && !!cob?.ativa && !["pago", "pago_pix", "pago_dinheiro"].includes(cob.status);
     const ativo = rotaSheetBloqueada() && (retirada || !pac.devolucaoStatus) && !["CONCLUIDO", "CANCELADO"].includes(normalizarStatusRotaFiltro(rota.status || rota.pagamentoStatus || "CRIADA"));
+    const quitada = espera.subirStatus === "pago" || espera.esperaStatus === "pago" || !!cob?.ativa && !cobrancaPendente;
+    const taxaPendente = retirada || pac.tipoFluxo === "coleta_reversa" || espera.finalizada ? 0 : (quitada ? 0 : espera.escolhaClienteCongeladoEm ? Number(espera.valorEsperaCongelado || 0) : fxEspera(espera).valor) + (espera.subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0);
     return {
       rota,
       pac,
       retirada,
       espera,
       cobrancaPendente,
+      taxaPendente,
       chave: `${rota.id}|${getChavePacoteRota(rota.id, pac, rotaEntSheetIndex)}|${retirada ? "r" : "e"}`,
       nome: obterNomeDestinatarioPacote(pac, rota),
       daLoja: !retirada && pac.tipoFluxo === "coleta_reversa",
       esperado: retirada ? String(pac.codigoConfirmacaoRetirada || "").trim() : obterCodigoConfirmacaoEsperado(pac),
-      podeCodigo: ativo && (retirada || !!espera.chegouEm && !cobrancaPendente),
+      podeCodigo: ativo && (retirada || !!espera.chegouEm && !cobrancaPendente && !taxaPendente),
       podeEspera: ativo && !retirada && !!espera.chegouEm && !espera.finalizada
     };
   }
@@ -9763,6 +9762,7 @@ ${xref}
     if (tipo === "codigo" && !d.podeCodigo) {
       fxEntFecharPainel();
       if (d.cobrancaPendente) notificarErro("Receba a cobran\xE7a do pedido para liberar o c\xF3digo.");
+      else if (d.taxaPendente) notificarErro(`Falta o cliente pagar ${precoParaMoeda(d.taxaPendente)} de taxa. O c\xF3digo aparece para ele depois do pagamento.`);
       return;
     }
     if (tipo === "codigo" && fxSemCodigo(d.pac)) {
@@ -9831,7 +9831,7 @@ ${xref}
         <div class="note amber mt20"><span>${FX.ic("dollar", 18)}</span><span>Depois de ${TAXA_ESPERA_GRACE_MIN} min voc\xEA ganha <b>${precoParaMoeda(TAXA_ESPERA_POR_MIN)} por minuto</b> de espera.</span></div>
         <div id="fx-aus-lista"></div>
       </div>
-      <div class="foot">${d.espera.paradaEm ? `${d.podeCodigo ? `<button type="button" class="btn btn-ok" onclick="fxEntAbrirPainel('codigo')">Digitar c\xF3digo</button>` : ""}<button type="button" class="btn btn-md btn-ghost mt8" onclick="fxEntVoltarContar(this)">Voltar a contar</button>` : fxEspera(d.espera).livreMs ? d.podeCodigo ? `<button type="button" class="btn btn-ok" onclick="fxEntAbrirPainel('codigo')">Digitar c\xF3digo</button>` : "" : `<button type="button" class="btn btn-ok" onclick="fxEntClienteChegou(this)">Cliente chegou</button><button type="button" id="fx-aus-btn" class="btn btn-md mt8" style="color:var(--danger);background:none" onclick="fxEntAusente()">Registrar aus\xEAncia</button>`}</div>`;
+      <div class="foot">${d.espera.paradaEm ? `${d.podeCodigo ? `<button type="button" class="btn btn-ok" onclick="fxEntAbrirPainel('codigo')">Digitar c\xF3digo</button>` : ""}<button type="button" class="btn btn-md btn-ghost mt8" onclick="fxEntVoltarContar(this)">Voltar a contar</button>` : `<button type="button" class="btn btn-ok" onclick="fxEntClienteChegou(this)">Cliente chegou</button>${fxEspera(d.espera).livreMs ? "" : '<button type="button" id="fx-aus-btn" class="btn btn-md mt8" style="color:var(--danger);background:none" onclick="fxEntAusente()">Registrar aus\xEAncia</button>'}`}</div>`;
     base.appendChild(el);
     const pintarAusencia = (info) => {
       const html = info.espera.paradaEm || info.espera.avisoEm && fxEspera(info.espera).livreMs ? "" : fxAusenciaHtml(info);
@@ -9967,7 +9967,7 @@ ${xref}
       pararListenerEsperaPacote();
     }
     const ehColetaReversaLabel = pac?.tipoFluxo === "coleta_reversa";
-    const codeBox = !espera.chegouEm ? `<button type="button" class="flex-btn flex-btn-primary" onclick="confirmarCheguei()"><i data-lucide="map-pin" size="16"></i> Cheguei no local</button>` : cobrancaAtiva && !cobrancaResolvida ? `${blocoEspera}<p class="ent-sheet-cobranca-pendente-aviso">Resolva a cobran\xE7a acima para liberar a confirma\xE7\xE3o da entrega.</p>` : window.FX ? `${blocoEspera}
+    const codeBox = !espera.chegouEm ? `<button type="button" class="flex-btn flex-btn-primary" onclick="confirmarCheguei()"><i data-lucide="map-pin" size="16"></i> Cheguei no local</button>` : cobrancaAtiva && !cobrancaResolvida ? `${blocoEspera}<p class="ent-sheet-cobranca-pendente-aviso">Resolva a cobran\xE7a acima para liberar a confirma\xE7\xE3o da entrega.</p>` : window.FX && fxEntPainelInfo()?.taxaPendente ? `${blocoEspera}<p class="ent-sheet-cobranca-pendente-aviso">O cliente paga a taxa pelo app dele. O c\xF3digo aparece para ele depois do pagamento.</p>` : window.FX ? `${blocoEspera}
             <button type="button" class="flex-btn flex-btn-primary" onclick="fxEntAbrirPainel('codigo')">${ehColetaReversaLabel ? "Digitar c\xF3digo da loja" : fxSemCodigo(pac) ? "Confirmar entrega" : "Digitar c\xF3digo do cliente"}</button>
             <button type="button" class="flex-btn flex-btn-secondary cinza" onclick="cancelarCorridaPacoteAtual()">Cancelar corrida</button>` : `
         <div class="ent-sheet-code-box">
@@ -10106,7 +10106,7 @@ ${xref}
   function renderSheetMotivoDevolucao(pac) {
     const content = document.getElementById("rotas-entregador-sheet-content");
     if (!content) return;
-    const podeClienteNaoPagou = pac?.cobrancaEntrega?.ativa && pac.cobrancaEntrega.status === "pendente";
+    const podeClienteNaoPagou = pac?.cobrancaEntrega?.ativa && pac.cobrancaEntrega.status === "pendente" || fxEntPainelInfo()?.taxaPendente > 0;
     content.innerHTML = `
     <div class="sheet-buscar modal-ent-sheet" style="background:#fff; border-radius:22px 22px 0 0; padding:18px 18px 20px 18px; box-shadow: 0 18px 36px rgba(0,0,0,0.20); width:100%;">
         <div class="ent-sheet-handle"></div>
@@ -10687,9 +10687,12 @@ ${xref}
       return;
     }
     try {
-      await resolverTaxaEsperaSubidaAntesDeEntregar(rotaEntSheetRotaAtual, pac);
+      await resolverTaxaEsperaSubidaAntesDeEntregar(rotaEntSheetRotaAtual, pac, codigo);
     } catch (err) {
-      console.warn("Falha ao resolver taxa de espera/subida:", err);
+      console.warn("Entrega n\xE3o liberada:", err);
+      alert({ taxa: "Falta o cliente pagar a taxa de espera. Depois do pagamento, ele recebe um c\xF3digo novo.", codigo: "Este c\xF3digo n\xE3o vale mais. Pe\xE7a ao cliente o c\xF3digo que est\xE1 na tela dele." }[err?.motivo] || "N\xE3o foi poss\xEDvel confirmar a entrega agora. Tente novamente.");
+      renderSheetRotaEntregadorConteudo();
+      return;
     }
     let resultadoPersist = null;
     try {
@@ -10820,8 +10823,6 @@ ${xref}
         aquiEm: null,
         clienteFalouEm: null,
         paradaEm: null,
-        pausaAquiEm: null,
-        pausaCodigoEm: null,
         paradas: null,
         subirStatus: null,
         esperaStatus: null,
@@ -10923,8 +10924,13 @@ ${xref}
       }
       const aqui = Number(dados.aquiEm || 0);
       if (aqui > Number(pacAtual.esperaEntrega?.aquiEm || 0) && fxAgora() - aqui < 6e4) notificarSucesso(`${String(obterNomeDestinatarioPacote(pacAtual, rotaEntSheetRotaAtual)).split(" ")[0]} avisou: "Estou aqui".`);
-      if (dados.chegouEm && ["pausaAquiEm", "pausaCodigoEm"].some((k) => Number(dados[k] || 0) !== Number(pacAtual.esperaEntrega?.[k] || 0))) mudou = true;
-      if (dados.chegouEm) ["avisoEm", "chatEm", "ligouEm", "aquiEm", "clienteFalouEm", "pausaAquiEm", "pausaCodigoEm"].forEach((k) => {
+      if (dados.codigoTrocadoEm && dados.codigoConfirmacaoEntrega && String(dados.codigoConfirmacaoEntrega) !== obterCodigoConfirmacaoEsperado(pacAtual)) {
+        pacAtual.codigoConfirmacaoEntrega = String(dados.codigoConfirmacaoEntrega);
+        atualizarCodigoConfirmacaoAtual("");
+        notificarSucesso("Taxa paga. Pe\xE7a o c\xF3digo novo ao cliente.");
+        mudou = true;
+      }
+      if (dados.chegouEm) ["avisoEm", "chatEm", "ligouEm", "aquiEm", "clienteFalouEm"].forEach((k) => {
         if (Number(dados[k] || 0) > Number(pacAtual.esperaEntrega?.[k] || 0)) pacAtual.esperaEntrega = { ...pacAtual.esperaEntrega || {}, [k]: Number(dados[k]) };
       });
       if (mudou) renderSheetRotaEntregadorConteudo();
@@ -10995,19 +11001,14 @@ ${xref}
     }
     rotaEntSheetEsperaListenerChave = "";
   }
-  async function resolverTaxaEsperaSubidaAntesDeEntregar(rotaObj, pac) {
+  async function resolverTaxaEsperaSubidaAntesDeEntregar(rotaObj, pac, codigo) {
     const espera = pac?.esperaEntrega || {};
-    if (espera.finalizada) return;
     const lojistaUid = obterLojistaUidDaRota(rotaObj, pac);
     const envioId = obterIdPacoteConfirmacao(pac);
     const rotaId = rotaObj?.id;
     if (!lojistaUid || !envioId || !rotaId) return;
     if (!espera.chegouEm) return;
-    try {
-      await chamarPaymentsProxy("/resolver-taxa-espera", { tenantId: lojistaUid, rotaId, envioId });
-    } catch (err) {
-      console.warn("Falha ao resolver taxa de espera/entrega na porta:", err);
-    }
+    await chamarPaymentsProxy("/resolver-taxa-espera", { tenantId: lojistaUid, rotaId, envioId, codigo });
   }
   function fxProblemasDaRota(rota) {
     return Object.values(rota?.problemasReportados || {}).filter((p) => p && p.descricao).sort((a, b) => Number(b.criadoEm || 0) - Number(a.criadoEm || 0));
@@ -19302,11 +19303,11 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     return { min: null, antes };
   }
   var fxHora = (ts) => Number(ts) > 0 ? new Date(Number(ts)).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
-  function fxCodigoCartao(codigo, retirada) {
+  function fxCodigoCartao(codigo, retirada, novo) {
     const c = String(codigo || "");
     return `<div class="card mt16 center fx-cod" data-codigo style="padding:22px 14px"><small class="muted">Diga este c\xF3digo ao entregador</small>
       <div class="otp big fx-ent-otp mt16" role="img" aria-label="C\xF3digo ${fxEsc(c.split("").join(" "))}">${c.split("").map((n) => `<span>${fxEsc(n)}</span>`).join("")}</div>
-      <div class="flex mt16 fx-cod-aviso">${FX.ic("shield", 15)} ${retirada ? "S\xF3 passe o c\xF3digo ao entregar o pacote" : "S\xF3 passe o c\xF3digo com o pacote na m\xE3o"}</div></div>`;
+      <div class="flex mt16 fx-cod-aviso">${FX.ic("shield", 15)} ${retirada ? "S\xF3 passe o c\xF3digo ao entregar o pacote" : novo ? "C\xF3digo novo. O anterior n\xE3o vale mais" : "S\xF3 passe o c\xF3digo com o pacote na m\xE3o"}</div></div>`;
   }
   function fxRecebiPedido() {
     fxDialogo({ titulo: "J\xE1 est\xE1 com o pacote?", texto: `A entrega termina quando o entregador ${fxRec.codigoEntrega ? "digita o seu c\xF3digo" : "confirma no app dele"}. Assim que isso acontecer, esta tela muda sozinha.`, botaoOk: "Entendi", tom: "brand", icone: "box" });
@@ -19596,7 +19597,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         ${chegou ? "" : '<div class="grab"></div>'}
         <div class="flex" style="gap:12px">${FX.av(fxIniciais(loja), fxHue(loja), 44)}<div class="grow"><small class="tiny muted">Pedido de ${fxEsc(loja)}</small><b style="display:block;font-size:15px">${d.codigoPedido ? `<span class="mono">#${fxEsc(d.codigoPedido)}</span> \xB7 ` : ""}Ol\xE1, ${fxEsc(String(d.destinatario).split(" ")[0])}!</b></div></div>
         ${chegou ? `<div class="center mt16"><span class="tile tile-ok" style="width:72px;height:72px;border-radius:24px;margin:0 auto">${ic("moto", 34)}</span><h1 class="h-lg mt16">${fxEsc(d.entregador ? d.entregador.split(" ")[0] : "O entregador")} chegou!</h1><p class="lead" style="margin-top:4px">${d.endereco ? "Ele est\xE1 em " + fxEsc(d.endereco) + "." : "Ele est\xE1 no seu endere\xE7o."}</p></div>` : `<div class="card-flat mt16 fx-rastreio-eta"><small class="muted">${d.etaMin ? d.ehColeta ? "Busca em" : "Chega em" : "Status"}</small><div class="fx-rastreio-grande">${fxEsc(grande)}</div><small class="muted">${fxEsc(sub || d.statusTexto || "")}</small></div>`}
-        ${chegou && !d.cancelado ? `<div class="fx-aqui mt16">${d.aquiEm ? `<span>${ic("check", 18)}</span><p><b>Voc\xEA avisou \xE0s ${fxHora(d.aquiEm)}.</b> V\xE1 at\xE9 a porta e passe o c\xF3digo.</p>${d.tempoParado ? "" : '<button type="button" class="link" onclick="fxEstouAqui(this)">Avisar de novo</button>'}` : `<p>${d.tempoParado ? "<b>O entregador j\xE1 viu voc\xEA.</b> O tempo de espera parou. Passe o c\xF3digo para receber.</p>" : d.tempoGratis ? "<b>O entregador est\xE1 na porta.</b> V\xE1 at\xE9 ele e passe o c\xF3digo para receber.</p>" : '<b>O entregador est\xE1 na porta.</b> Avise que voc\xEA vai receber e ganhe mais 3 minutos sem taxa.</p><button type="button" class="btn btn-md btn-ok" onclick="fxEstouAqui(this)">Estou aqui</button>'}`}</div>` : ""}
+        ${chegou && !d.cancelado ? `<div class="fx-aqui mt16">${d.aquiEm ? `<span>${ic("check", 18)}</span><p><b>Voc\xEA avisou \xE0s ${fxHora(d.aquiEm)}.</b> ${d.taxaPendente ? "Pague a taxa para ver o c\xF3digo novo." : "V\xE1 at\xE9 a porta e passe o c\xF3digo."}</p>${d.tempoParado ? "" : '<button type="button" class="link" onclick="fxEstouAqui(this)">Avisar de novo</button>'}` : `<p>${d.tempoParado ? "<b>O entregador j\xE1 viu voc\xEA.</b> O tempo de espera parou. " + (d.taxaPendente ? "Pague a taxa para ver o c\xF3digo novo." : "Passe o c\xF3digo para receber.") + "</p>" : d.tempoGratis ? "<b>O entregador est\xE1 na porta.</b><br>C\xF3digo para receber seu pedido.</p>" : '<b>O entregador est\xE1 na porta.</b> Avise que voc\xEA j\xE1 est\xE1 indo.</p><button type="button" class="btn btn-md btn-ok" onclick="fxEstouAqui(this)">Estou aqui</button>'}`}</div>` : ""}
         ${d.naoReconhecidoEm && !d.cancelado ? `<div class="note amber mt12"><span>Voc\xEA avisou a loja que n\xE3o fez este pedido.</span></div>` : ""}
         ${d.legado ? `<div class="fx-rastreio-legado mt12">${d.legado}</div>` : ""}
         ${!chegou && !d.ehColeta && !d.cancelado ? `<div class="card mt12 flex" style="gap:12px;align-items:center">${FX.tile("lock", "brand")}<div class="grow"><b style="font-size:14.5px">Seu c\xF3digo de entrega</b><div class="tiny muted">Aparece aqui quando o entregador chegar</div></div></div>` : ""}
@@ -19811,7 +19812,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const durTxt = dados.duracaoMin ? formatarDuracao(Number(dados.duracaoMin)) : "";
     const entregadorPresenteParaTaxas = pacoteInfo.entregadorChegou && pacoteInfo.status !== "ENTREGUE" && pacoteInfo.status !== "DEVOLVIDO";
     const jaPagouAlgo = pacoteInfo.subirStatus === "pago" || pacoteInfo.esperaStatus === "pago" || !!pacoteInfo.cobrancaAtiva && pacoteInfo.cobrancaStatus === "pago";
-    const esperaAvisoHtml = entregadorPresenteParaTaxas && !jaPagouAlgo && !pacoteInfo.paradaEm ? `<div class="rastreio-pub-subir"><p><i data-lucide="clock" size="16"></i> O entregador chegou e vai te aguardar por at\xE9 5 minutos, sem nenhum custo. Depois desse tempo, cada minuto extra de espera passa a gerar uma taxa de ${precoParaMoeda(TAXA_ESPERA_POR_MIN)}.</p></div>` : "";
+    const esperaAvisoHtml = entregadorPresenteParaTaxas && !jaPagouAlgo && !pacoteInfo.paradaEm ? `<div class="rastreio-pub-subir"><p><i data-lucide="clock" size="16"></i> O entregador chegou e vai te aguardar por at\xE9 ${TAXA_ESPERA_GRACE_MIN} minutos, sem nenhum custo. Depois desse tempo, cada minuto extra de espera passa a gerar uma taxa de ${precoParaMoeda(TAXA_ESPERA_POR_MIN)}.</p></div>` : "";
     const subirStatus = pacoteInfo.subirStatus || null;
     const esperaStatus = pacoteInfo.esperaStatus || null;
     const esperaCli = fxEspera(pacoteInfo);
@@ -19829,8 +19830,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const valorExibidoPendencia = pendenciaCongeladaCliente ? valorTotalCongeladoMirror : valorTotalEstimado;
     const cronometroClienteHtml = entregadorPresenteParaTaxas && !entregaQuitada ? pendenciaCongeladaCliente ? `<div class="rastreio-pub-cronometro"><i data-lucide="clock" size="14"></i> <span>Aguardando confirma\xE7\xE3o do pagamento</span></div>` : `<div class="rastreio-pub-cronometro"><i data-lucide="clock" size="14"></i> <span id="rastreio-pub-cronometro-texto">${esperaCli.texto}</span></div>` : "";
     const subidaComprometida = subirStatus === "pendente" || subirStatus === "aceito";
-    const subidaResolvida = pacoteInfo.codigoLiberado || !!subirStatus && subirStatus !== "pendente";
-    const codigoAbertoHtml = fxCodigoCartao(pacoteInfo.codigoConfirmacaoEntrega);
+    const semPorta = !subirStatus && (!!pacoteInfo.paradaEm || entregaQuitada);
+    const subidaResolvida = semPorta || pacoteInfo.codigoLiberado || !!subirStatus && subirStatus !== "pendente";
+    const codigoAbertoHtml = fxCodigoCartao(pacoteInfo.codigoConfirmacaoEntrega, false, !!pacoteInfo.codigoTrocadoEm);
     let codigoHtml = "";
     if (ehColetaReversaTexto) {
       if (pacoteInfo.codigoConfirmacaoRetirada && !pacoteInfo.retiradaConfirmada) {
@@ -19844,7 +19846,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         codigoHtml = codigoAbertoHtml;
       } else if (subidaComprometida) {
         codigoHtml = `<div class="rastreio-pub-codigo rastreio-pub-codigo-bloqueado"><span>C\xF3digo de confirma\xE7\xE3o</span><i data-lucide="lock" size="26"></i><small>Seu c\xF3digo aparece aqui assim que a entrega na porta for confirmada</small></div>`;
-      } else if (subirStatus) {
+      } else if (subirStatus || semPorta) {
         codigoHtml = codigoAbertoHtml;
       } else {
         codigoHtml = `<div class="rastreio-pub-codigo rastreio-pub-codigo-bloqueado"><span>C\xF3digo de confirma\xE7\xE3o</span><i data-lucide="key-round" size="26"></i><small>Ainda dentro do tempo de car\xEAncia \u2014 se gerar o c\xF3digo agora, n\xE3o vai mais poder pedir entrega na porta depois</small><button type="button" class="flex-btn flex-btn-primary" onclick="liberarCodigoSemTaxaCliente('${escaparHtmlMarketplace(rotaId)}', '${escaparHtmlMarketplace(pacoteId)}', this)">Gerar c\xF3digo</button></div>`;
@@ -19852,7 +19854,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     }
     let subirHtml = "";
     if (rotaId && entregadorPresenteParaTaxas) {
-      if (!subirStatus && !pacoteInfo.codigoLiberado) {
+      if (!subirStatus && !semPorta && !pacoteInfo.codigoLiberado) {
         subirHtml += `
                 <div class="rastreio-pub-subir">
                     <p>O entregador chegou! Precisa que ele entregue at\xE9 a porta do seu apartamento?</p>
@@ -19937,6 +19939,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         token: tokenOverride,
         naoEntregueEm: Number(pacoteInfo.naoEntregueEm || 0),
         tempoParado: !!pacoteInfo.paradaEm,
+        taxaPendente: valorEsperaEstimado > 0,
         tempoGratis: !!esperaCli.livreMs,
         aquiEm: Number(pacoteInfo.aquiEm || 0),
         naoReconhecidoEm: Number(pacoteInfo.naoReconhecidoEm || 0),
@@ -20039,9 +20042,6 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (outroBtn) outroBtn.disabled = true;
     db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({
       subirStatus: "dispensado"
-    }).then(() => {
-      chamarPaymentsProxyPublico("/presenca-entrega", { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: "codigo", soPausa: true }).catch(() => {
-      });
     }).catch(() => {
       alert("N\xE3o foi poss\xEDvel registrar agora. Tente de novo.");
       if (btn) btn.disabled = false;
