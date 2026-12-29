@@ -77,6 +77,8 @@ body #main-nav .nav-center-plus span{display:none}
 .fxs .list .fx-swipe+.fx-swipe .row{border-top:1px solid var(--line)}
 .fxs .fx-swipe-del{position:absolute;top:0;bottom:0;right:-16px;width:108px;padding-left:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--danger);color:#fff;font-size:12px;font-weight:600;border:0;cursor:pointer}
 .fxs .fx-swipe-c{position:relative;z-index:1;background:var(--surface);cursor:pointer}
+.fxs .fx-swipe:not(:has(>.fx-swipe-c[style*='translateX(-']))>:is(.fx-swipe-del,.fx-swipe-acts){opacity:0;transition:opacity 0s .22s}
+.fxs #perfil-entregador-insta-display.is-empty{display:none}
 .fxs.fx-sheet-wrap{position:fixed;inset:0;z-index:80}
 .fxs.fx-sheet-wrap .sheet{max-width:430px;margin:0 auto}
 .fxs.fx-sheet-wrap .dialog{left:50%;right:auto;width:min(390px,calc(100% - 40px));translate:-50% -50%}

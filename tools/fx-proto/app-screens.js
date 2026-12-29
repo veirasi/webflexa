@@ -474,7 +474,7 @@ screen({
       <section id="rota-flow-step-3" class="hidden center" style="padding-top:12px">
         <div class="map-wrap" style="height:190px">${mapSVG({ h: 190, pts: [{ x: 195, y: 95, t: 'store' }], radar: [195, 95], many: [[90, 60, 'r'], [300, 70, 'r'], [250, 160, 'r'], [110, 150, 'g']], seed: 7 })}</div>
         <h1 class="h-lg mt20">Rota publicada!</h1>
-        <p class="lead">Os entregadores perto da sua loja já estão vendo a rota.</p>
+        <p class="lead">Avisamos os entregadores por perto.</p>
         <div class="card mt16"><small class="muted">ID da rota</small><div class="mono" id="rota-created-id" style="font-size:24px;font-weight:700;letter-spacing:.06em">R00000000</div></div>
       </section>
     </div>
@@ -535,7 +535,7 @@ screen({
         <small class="muted">Observações para o entregador</small><p id="envio-detalhe-observacoes" style="margin:4px 0 0;font-size:14.5px">--</p>
       </div>
       <div style="display:none"><span id="envio-detalhe-descricao"></span><span id="envio-detalhe-origem"></span><span id="envio-detalhe-destino"></span><a id="envio-detalhe-link-mapa"></a></div>
-      <div class="note mt12"><span>${ic('lock', 18)}</span><span>O cliente recebe o <b>código de entrega</b> pelo WhatsApp só quando o entregador chega. Ninguém mais vê esse código.</span></div>
+      <div class="note mt12"><span>${ic('lock', 18)}</span><span>Só o cliente vê o <b>código de entrega</b>, quando o entregador chega.</span></div>
     </div>
     <div class="foot"><div class="btns"><button type="button" id="fx-detalhe-cancelar" class="btn btn-md btn-danger" onclick="excluirEnvioAtualNoModal()">Cancelar</button><button type="button" id="fx-detalhe-avisar" class="btn btn-md btn-primary" style="flex:2" onclick="fxEnviarRastreioDetalhe()">${ic('share', 17)} Enviar rastreio</button></div></div>
   </div>`,
@@ -585,7 +585,6 @@ screen({
 screen({
   id: 'app-chat-lista', group: 'app', title: 'App · chat lista',
   html: () => `<div class="ab"><button type="button" class="ab-btn" onclick="fxChatVoltar()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1>Chat</h1><small id="chat-active-count">0 ativos</small></div><div class="ab-r"><span class="ab-sp"></span></div></div>
-    <p class="tiny muted" style="margin:0 2px 12px">Conversas das suas rotas em andamento.</p>
     <div class="list" id="chat-list"></div>`,
 });
 screen({
@@ -649,7 +648,7 @@ screen({
     </div>
     <div class="list mt12">
       <div class="row fx-acc" onclick="abrirPainelNotificacoes()">${tile('bell', 'brand')}<div class="row-m"><b>Notificações</b><small>Rotas, pagamentos e avisos</small></div>${ic('chevR', 18)}</div>
-      <div class="row">${tile('moon', 'ink')}<div class="row-m"><b>Tema escuro</b><small>Telas novas no modo noturno</small></div><span class="tg" id="fx-tema-toggle" onclick="fxAlternarTema()"><i></i></span></div>
+      <div class="row">${tile('moon', 'ink')}<div class="row-m"><b>Tema escuro</b><small>Mapa noturno e telas escuras</small></div><span class="tg" id="fx-tema-toggle" onclick="fxAlternarTema()"><i></i></span></div>
       <div class="row fx-acc" onclick="fxAlternarAjudaLoja()">${tile('help', 'blue')}<div class="row-m"><b>Ajuda e suporte</b><small>Respondemos em minutos</small></div><span class="fx-acc-seta" id="fx-ajuda-seta">${ic('chevR', 18)}</span></div>
       <div id="fx-ajuda-grupo" class="hidden" style="padding-left:12px">
       ${accRow('acc-ajuda-header', 'alternarAccordionAjuda()', 'help', 'blue', 'Central de ajuda', 'Dúvidas frequentes')}
