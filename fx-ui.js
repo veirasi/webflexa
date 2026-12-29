@@ -1220,3 +1220,33 @@ document.addEventListener('click', (e) => {
   const pag = document.getElementById('modal-pagamento');
   if (pag && (pag.classList.contains('is-open') || pag.dataset.abrir === '1') && typeof window.fecharModalPagamento === 'function') window.fecharModalPagamento();
 }, true);
+
+/* Boas-vindas em carrossel: troca sozinho a cada 5 s, ao deslizar ou ao tocar nos pontinhos. */
+(function () {
+  const tela = document.querySelector('.fx-bv');
+  if (!tela) return;
+  const lista = (sel) => [...tela.querySelectorAll(sel)];
+  const total = lista('.fx-bv-slide').length;
+  const calmo = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let atual = 0, relogio = null, x0 = null, y0 = 0, deslizou = 0;
+  const agendar = () => {
+    clearInterval(relogio);
+    if (!calmo) relogio = setInterval(() => { if (!document.hidden && x0 === null && tela.getClientRects().length) mostrar(atual + 1); }, 5000);
+  };
+  function mostrar(n) {
+    atual = (n + total) % total;
+    lista('.fx-bv-slide').forEach((el, i) => { el.classList.toggle('on', i === atual); el.setAttribute('aria-hidden', String(i !== atual)); });
+    ['.fx-bv-cards', '.fx-bv-pts button'].forEach((sel) => lista(sel).forEach((el, i) => el.classList.toggle('on', i === atual)));
+  }
+  window.fxBvIr = (n) => { mostrar(n); agendar(); };
+  tela.addEventListener('pointerdown', (e) => { x0 = e.clientX; y0 = e.clientY; });
+  window.addEventListener('pointerup', (e) => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { deslizou = Date.now(); window.fxBvIr(atual + (dx < 0 ? 1 : -1)); }
+  });
+  // Deslizar começando em cima de um botão não conta como toque nele.
+  tela.addEventListener('click', (e) => { if (Date.now() - deslizou < 300) { e.preventDefault(); e.stopPropagation(); } }, true);
+  window.addEventListener('pointercancel', () => { x0 = null; });
+  agendar();
+})();

@@ -1757,6 +1757,17 @@ body.modo-rastreio-publico .container:has(#view-rastreio-publico.active){padding
 .fxs .fx-bv{overflow-y:auto;scrollbar-width:none}
 .fxs .fx-bv::-webkit-scrollbar{display:none}
 .fxs .fx-bv-mapa{position:relative;flex:1 1 500px;min-height:150px;overflow:hidden}
+.fxs .fx-bv{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.fxs .fx-bv-cards{display:none}
+.fxs .fx-bv-cards.on{display:block}
+.fxs .fx-bv-slides{display:grid}
+.fxs .fx-bv-slide{grid-area:1/1;opacity:0;visibility:hidden;transform:translateX(18px);transition:opacity .12s,visibility .12s}
+.fxs .fx-bv-slide.on{opacity:1;visibility:visible;transform:none;transition:opacity .3s .12s,transform .3s .12s,visibility 0s .12s}
+.fxs .fx-bv-pts{display:flex;margin:6px 0 10px -3px}
+.fxs .fx-bv-pts button{height:26px;padding:0 3px;border:0;background:none;display:flex;align-items:center;cursor:pointer}
+.fxs .fx-bv-pts i{display:block;width:6px;height:6px;border-radius:9px;background:#ffffff33;transition:width .3s,background .3s}
+.fxs .fx-bv-pts .on i{width:22px;background:var(--amber)}
+@media (prefers-reduced-motion:reduce){.fxs .fx-bv-slide,.fxs .fx-bv-slide.on,.fxs .fx-bv-pts i{transition:none}}
 .fxs .fx-bv-txt{flex:none;padding-bottom:env(safe-area-inset-bottom,0px)!important}
 @media (max-height:700px){.fxs .fx-bv .h-xl{font-size:29px}.fxs .fx-bv .lead{font-size:14px;line-height:1.4}.fxs .fx-bv .btn{height:48px}}
 @media (max-height:600px){.fxs .fx-bv-2{display:none!important}}
@@ -1784,6 +1795,22 @@ console.log('fx-ui.js gerado');
 
 /* ---------- HTML: renderiza telas do protótipo ---------- */
 // Para cada tela: destino do protótipo → função real do app
+// Boas-vindas em carrossel (dono, 28/12): loja, entregador e cliente. A troca fica em app-glue.js.
+function boasVindasCarrossel(html, ic) {
+  const troca = (de, para) => { if (!de.test(html)) throw new Error('boas-vindas: trecho não encontrado ' + de); html = html.replace(de, para); };
+  const card = (pos, extra, bola, t, sub, atraso) => `<div class="glass${extra}" style="position:absolute;${pos};padding:11px 13px;display:flex;gap:10px;align-items:center;animation:pop .6s ${atraso}s both">${bola}<div><b style="font-size:14px">${t}</b><div class="tiny" style="color:#bdb6d6">${sub}</div></div></div>`;
+  const tile = (tom, icone) => `<span class="tile tile-${tom}" style="width:36px;height:36px;border-radius:12px">${ic(icone, 18)}</span>`;
+  const par = (a, b) => card('left:20px;top:22%', '', ...a, .1) + card('right:18px;top:60%', ' fx-bv-2', ...b, .3);
+  troca(/(<div class="glass" style="position:absolute;left:20px[\s\S]*?)(\n\s*<\/div>\n\s*<div class="fx-bv-txt")/, (m, cards, fim) => `<div class="fx-bv-cards on">${cards}</div>
+      <div class="fx-bv-cards">${par([tile('amber', 'route'), 'Nova rota perto de você', '4 entregas · Pinheiros'], [tile('ok', 'wallet'), 'Saque enviado', 'Pix na sua conta'])}</div>
+      <div class="fx-bv-cards">${par([tile('brand', 'pin'), 'Chega em 8 min', 'Acompanhe no mapa'], [tile('ok', 'lock'), 'Código de entrega', 'Só você recebe'])}</div>${fim}`);
+  const slide = (l1, l2, dest, texto) => `<div class="fx-bv-slide" aria-hidden="true"><h1 class="h-xl" style="color:#fff">${l1}<br>${l2}<span style="color:var(--amber)">${dest}</span></h1><p class="lead" style="color:#a9a3c2">${texto}</p></div>`;
+  troca(/(<h1 class="h-xl"[\s\S]*?<\/p>)\s*<div style="display:flex;gap:6px;margin:16px 0 20px">[\s\S]*?<\/div>/, (m, loja) => `<div class="fx-bv-slides"><div class="fx-bv-slide on">${loja}</div>
+      ${slide('Rotas perto de você', 'no ', 'seu horário.', 'Escolha as entregas, conclua a rota e receba seus ganhos por Pix.')}
+      ${slide('Sua encomenda', 'sempre ', 'à vista.', 'Acompanhe o entregador ao vivo, fale com ele e receba com código.')}</div>
+      <div class="fx-bv-pts">${['Para lojas', 'Para entregadores', 'Para quem recebe'].map((r, k) => `<button type="button" class="${k ? '' : 'on'}" aria-label="${r}" onclick="fxBvIr(${k})"><i></i></button>`).join('')}</div>`);
+  return html;
+}
 const ACTIONS = {
   'boas-vindas': { 'cadastro-tipo': "alternarAuth('cadastrar')", 'login': "alternarAuth('entrar')" },
 };
@@ -1811,6 +1838,7 @@ if (ids.length) {
       .replace('class="glass" style="position:absolute;left:20px;top:110px;', 'class="glass" style="position:absolute;left:20px;top:22%;')
       .replace('class="glass" style="position:absolute;right:18px;top:300px;', 'class="glass fx-bv-2" style="position:absolute;right:18px;top:60%;')
       .replace('<div style="padding:0 24px;margin-top:-24px;position:relative;flex:1;', '<div class="fx-bv-txt" style="padding:0 24px;margin-top:-24px;position:relative;');
+    if (id === 'boas-vindas') html = boasVindasCarrossel(html, (n, t) => vm.runInContext(`ic(${JSON.stringify(n)}, ${t})`, ctx));
     fs.writeFileSync(path.join(__dirname, 'out', id + '.html'), html);
     const re = new RegExp(`(<!-- fx:${id} -->)[\\s\\S]*?(<!-- /fx:${id} -->)`);
     if (re.test(index_app)) { index_app = index_app.replace(re, (m, a, b) => a + '\n' + html + '\n' + b); console.log('injetado em index.html:', id); }
