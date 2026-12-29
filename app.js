@@ -5727,25 +5727,30 @@ ${xref}
     initClienteSearch();
     initClientes();
   });
-  var FX_SPLASH_INICIO = Date.now() - (window.performance && performance.now ? performance.now() : 0);
-  var FX_SPLASH_LIMITE_MS = 2e3;
-  var FX_SPLASH_ANIMACAO_MS = 1500;
+  var FX_SPLASH_ANIMACAO_MS = 1300;
+  var FX_SPLASH_ABRIR_MS = 420;
   function finalizarSplash(elemento) {
     if (!elemento || elemento.dataset.fechando === "1") return;
-    const esconder = () => {
-      elemento.dataset.fechando = "1";
-      elemento.style.opacity = "0";
-      setTimeout(() => {
-        elemento.style.display = "none";
-      }, 500);
+    elemento.dataset.fechando = "1";
+    const sumir = () => {
+      elemento.style.display = "none";
     };
-    const reduzMovimento = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const resta = Math.min(FX_SPLASH_ANIMACAO_MS, FX_SPLASH_LIMITE_MS) - (Date.now() - FX_SPLASH_INICIO);
-    if (reduzMovimento || resta <= 0) {
-      esconder();
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      sumir();
       return;
     }
-    setTimeout(esconder, resta);
+    const flecha = elemento.querySelector(".sp-flecha");
+    const voo = flecha && flecha.getAnimations ? flecha.getAnimations()[0] : null;
+    const passou = voo ? Number(voo.currentTime) || 0 : window.performance ? performance.now() : FX_SPLASH_ANIMACAO_MS;
+    setTimeout(() => {
+      const cena = elemento.querySelector(".sp-cena");
+      if (cena) {
+        elemento.style.setProperty("--cx", cena.offsetLeft + cena.offsetWidth * 0.693 + "px");
+        elemento.style.setProperty("--cy", cena.offsetTop + cena.offsetHeight * 0.812 + "px");
+      }
+      elemento.classList.add("abre");
+      setTimeout(sumir, FX_SPLASH_ABRIR_MS);
+    }, Math.max(0, FX_SPLASH_ANIMACAO_MS - passou));
   }
   function fxHue(txt) {
     let h = 0;

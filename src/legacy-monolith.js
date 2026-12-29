@@ -3759,26 +3759,26 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 
-// Função suave para esconder o splash
-// Abertura animada (SVG em index.html, #flech-splash-anim): espera a animação terminar antes de sumir,
-// mas nunca segura a entrada por mais de FX_SPLASH_LIMITE_MS desde que a página abriu.
-const FX_SPLASH_INICIO = Date.now() - (window.performance && performance.now ? performance.now() : 0); // início da página (quando a animação começou)
-const FX_SPLASH_LIMITE_MS = 2000;
-const FX_SPLASH_ANIMACAO_MS = 1500;
+// Fecha a abertura: espera a flecha cravar (FX_SPLASH_ANIMACAO_MS) e abre o app a partir do alvo.
+const FX_SPLASH_ANIMACAO_MS = 1300;
+const FX_SPLASH_ABRIR_MS = 420;
 function finalizarSplash(elemento) {
     if (!elemento || elemento.dataset.fechando === '1') return;
-    const esconder = () => {
-        elemento.dataset.fechando = '1';
-        elemento.style.opacity = '0';
-        setTimeout(() => {
-            elemento.style.display = 'none';
-        }, 500); // Tempo da transição CSS
-    };
-    // A animação (SVG, #flech-splash-anim) dura FX_SPLASH_ANIMACAO_MS; espera ela terminar.
-    const reduzMovimento = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const resta = Math.min(FX_SPLASH_ANIMACAO_MS, FX_SPLASH_LIMITE_MS) - (Date.now() - FX_SPLASH_INICIO);
-    if (reduzMovimento || resta <= 0) { esconder(); return; }
-    setTimeout(esconder, resta);
+    elemento.dataset.fechando = '1';
+    const sumir = () => { elemento.style.display = 'none'; };
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { sumir(); return; }
+    const flecha = elemento.querySelector('.sp-flecha');
+    const voo = flecha && flecha.getAnimations ? flecha.getAnimations()[0] : null;
+    const passou = voo ? Number(voo.currentTime) || 0 : (window.performance ? performance.now() : FX_SPLASH_ANIMACAO_MS);
+    setTimeout(() => {
+        const cena = elemento.querySelector('.sp-cena');
+        if (cena) {
+            elemento.style.setProperty('--cx', (cena.offsetLeft + cena.offsetWidth * 0.693) + 'px');
+            elemento.style.setProperty('--cy', (cena.offsetTop + cena.offsetHeight * 0.812) + 'px');
+        }
+        elemento.classList.add('abre');
+        setTimeout(sumir, FX_SPLASH_ABRIR_MS);
+    }, Math.max(0, FX_SPLASH_ANIMACAO_MS - passou));
 }
 
 

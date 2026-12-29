@@ -1567,28 +1567,33 @@ body:not(.usuario-entregador) #modal-pagamento .fx-so-ent{display:none!important
 .fxs .fx-rastreio-legado .ent-sheet-pix-copia{display:block;width:100%;min-height:64px;border-radius:12px;border:1px solid var(--line);font:12px ui-monospace,monospace;padding:8px}
 .fxs .fx-rastreio-legado .ent-sheet-pix-status{display:block;margin-top:8px;font-size:13px;color:var(--muted)}
 body:has(#splash-screen:not([style*="display: none"])) #fx-demo-btn{display:none!important}
-/* Abertura animada (SVG) v5: feixes na cor da marca + flecha sólida que se monta no centro; fundo liso; ~1,3 s */
-#splash-screen{background:#0e0a1c!important;overflow:hidden;display:flex;align-items:center;justify-content:center}
-#splash-screen::before{content:"";position:absolute;inset:-20%;background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px);background-size:34px 34px;transform:perspective(500px) rotateX(55deg) translateY(30%);-webkit-mask-image:radial-gradient(closest-side,#000,transparent);mask-image:radial-gradient(closest-side,#000,transparent);pointer-events:none}
-#splash-screen .flech-splash-centro{position:relative;z-index:1;display:flex;align-items:center;justify-content:center}
-#splash-screen #flech-splash-anim{width:72px;max-width:none;height:auto;overflow:visible;display:block;margin:0}
-#flech-splash-anim .sp-feixe{stroke-dasharray:28 100;stroke-dashoffset:0;opacity:0;animation:spFeixe .45s cubic-bezier(.4,0,.2,1) var(--d,0s) forwards}
-@keyframes spFeixe{0%{stroke-dashoffset:0;opacity:0}12%{opacity:1}80%{opacity:1}100%{stroke-dashoffset:-72;opacity:0}}
-#flech-splash-anim .sp-alvo{stroke-dasharray:100;stroke-dashoffset:100;animation:spDesenha .3s ease-out .28s forwards}
-#flech-splash-anim .sp-haste{stroke-dasharray:100;stroke-dashoffset:100;animation:spDesenha .28s cubic-bezier(.5,0,.2,1) .38s forwards}
-@keyframes spDesenha{to{stroke-dashoffset:0}}
-#flech-splash-anim .sp-pena{opacity:0;transform-box:fill-box;transform-origin:center;animation:spPena .26s cubic-bezier(.2,.9,.3,1.4) calc(.58s + var(--d,0s)) forwards}
-@keyframes spPena{0%{opacity:0;transform:scale(.3)}100%{opacity:1;transform:scale(1)}}
-#flech-splash-anim .sp-ponto{opacity:0;transform-box:fill-box;transform-origin:center;animation:spPena .2s ease-out .64s forwards}
-#flech-splash-anim .sp-flecha{transform-origin:70px 80px;animation:spBatida .3s ease-out .66s}
-@keyframes spBatida{0%{transform:scale(1)}35%{transform:scale(1.06) rotate(-2deg)}70%{transform:scale(.98) rotate(1deg)}100%{transform:none}}
-#flech-splash-anim .sp-onda{opacity:0;transform-origin:70px 80px;animation:spOnda .55s ease-out .66s forwards}
-@keyframes spOnda{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(2.6)}}
-#flech-splash-anim .sp-raio{stroke-dasharray:22 100;stroke-dashoffset:0;opacity:0;animation:spRaio .42s ease-out .68s forwards}
-@keyframes spRaio{0%{stroke-dashoffset:-30;opacity:0}15%{opacity:1}100%{stroke-dashoffset:-95;opacity:0}}
-#splash-screen .flech-splash-versao{position:absolute;bottom:calc(48px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;font-family:"Geist",ui-sans-serif,system-ui,sans-serif;font-size:12.5px;color:#8f86b8;z-index:1;opacity:0;animation:spTexto .35s ease .8s forwards}
-@keyframes spTexto{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){#flech-splash-anim *,#flech-splash-anim .sp-flecha,#splash-screen .flech-splash-versao{animation:none!important}#flech-splash-anim .sp-pena,#flech-splash-anim .sp-ponto,#splash-screen .flech-splash-versao{opacity:1}#flech-splash-anim .sp-alvo,#flech-splash-anim .sp-haste{stroke-dashoffset:0}#flech-splash-anim .sp-feixe,#flech-splash-anim .sp-onda,#flech-splash-anim .sp-raio{opacity:0}}
+/* Abertura (dono, 28/12: opção B "noite que acende"): alvo, vento, a flecha crava, o roxo toma a tela e o app se abre a partir do alvo. */
+@property --sp-r{syntax:'<length>';inherits:false;initial-value:0px}
+#splash-screen{--sp-a:#0e0a1c;--sp-b:#6a3df0;display:block;overflow:hidden;background:var(--sp-a)!important;transition:none}
+#splash-screen *{box-sizing:border-box}
+#splash-screen .sp-cena{--w:clamp(120px,40vw,168px);position:absolute;left:50%;top:50%;width:var(--w);height:var(--w);margin:calc(var(--w)/-2) 0 0 calc(var(--w)/-2)}
+#splash-screen .sp-cena svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#splash-screen .sp-cor{position:absolute;left:69.3%;top:81.2%;width:260vmax;height:260vmax;margin:-130vmax 0 0 -130vmax;border-radius:50%;background:var(--sp-b);transform:scale(0);animation:spCor .6s cubic-bezier(.2,.7,.2,1) .46s forwards}
+#splash-screen .sp-vento{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(51.3deg)}
+#splash-screen .sp-vento i{position:absolute;left:0;top:var(--y);width:var(--l);height:var(--h,3px);border-radius:9px;background:linear-gradient(90deg,transparent,var(--c,#ffffff66));transform:translateX(-130vmax);animation:spVento .42s linear var(--d,0s) both}
+#splash-screen .sp-alvo{transform-origin:69.3% 81.2%;animation:spAlvo .26s cubic-bezier(.2,.9,.3,1.5) both,spGolpe .34s ease-out .46s}
+#splash-screen .sp-flecha{position:absolute;inset:0;transform-origin:70.3% 82.4%;animation:spVoo .3s cubic-bezier(.5,.1,.85,.75) .16s both,spTreme .55s ease-out .46s}
+#splash-screen .sp-rastro{position:absolute;right:29.7%;top:82.4%;width:130vmax;height:5.4%;margin-top:-2.7%;border-radius:99px;background:linear-gradient(90deg,transparent 20%,#ffb02000 40%,#ffb020aa 75%,#fff);transform-origin:100% 50%;transform:rotate(51.3deg);animation:spRastro .28s ease-out .46s forwards}
+#splash-screen .sp-onda{position:absolute;left:69.3%;top:81.2%;width:44%;height:15%;margin:-7.5% 0 0 -22%;border-radius:50%;border:3px solid var(--o,#ffb020);opacity:0;animation:spOnda .7s ease-out var(--d,.46s)}
+#splash-screen .sp-onda.carrega{animation:spOnda 1.3s ease-out 1.25s infinite}
+#splash-screen .sp-lasca{position:absolute;left:69.3%;top:81.2%;width:13%;height:2.6%;margin-top:-1.3%;border-radius:9px;background:var(--c,#ffb020);opacity:0;transform-origin:0 50%;animation:spLasca .42s ease-out .46s}
+@keyframes spCor{to{transform:scale(1)}}
+@keyframes spVento{from{transform:translateX(-130vmax)}to{transform:translateX(90vmax)}}
+@keyframes spAlvo{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes spGolpe{0%{transform:scale(1)}25%{transform:scale(1.28,.72)}60%{transform:scale(.94,1.08)}100%{transform:scale(1)}}
+@keyframes spVoo{from{transform:translate(-62.5vmax,-78.1vmax)}to{transform:translate(0,0)}}
+@keyframes spTreme{0%{transform:translate(2.6%,3.2%) rotate(0)}14%{transform:rotate(-8deg)}30%{transform:rotate(6deg)}46%{transform:rotate(-4deg)}62%{transform:rotate(2.4deg)}80%{transform:rotate(-1deg)}100%{transform:none}}
+@keyframes spRastro{to{transform:rotate(51.3deg) scaleX(0);opacity:.2}}
+@keyframes spOnda{0%{opacity:.95;transform:scale(.8)}100%{opacity:0;transform:scale(4.6)}}
+@keyframes spLasca{0%{opacity:1;transform:rotate(var(--a)) translateX(60%) scaleX(.3)}45%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateX(430%) scaleX(1)}}
+#splash-screen.abre{pointer-events:none;-webkit-mask:radial-gradient(circle at var(--cx,50%) var(--cy,50%),#0000 var(--sp-r),#000 calc(var(--sp-r) + 2px));mask:radial-gradient(circle at var(--cx,50%) var(--cy,50%),#0000 var(--sp-r),#000 calc(var(--sp-r) + 2px));animation:spAbre .42s cubic-bezier(.6,0,.4,1) forwards}
+@keyframes spAbre{to{--sp-r:125vmax}}
+@media (prefers-reduced-motion:reduce){#splash-screen *{animation:none!important}#splash-screen{background:var(--sp-b)!important}#splash-screen .sp-vento,#splash-screen .sp-rastro,#splash-screen.abre{display:none!important}}
 /* Cliente · minhas encomendas (protótipo cli-pedidos) */
 .fxs.fx-cli-pedidos{display:block;padding:calc(env(safe-area-inset-top,0px) + 8px) 0 120px;background:none}
 .fxs .fx-cli-topo{margin:8px 0 18px;align-items:center}
