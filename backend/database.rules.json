@@ -26,23 +26,27 @@
         // etc) — master também, via ".read" do nível acima (regras do
         // Firebase concedem leitura se QUALQUER nível no caminho permitir).
         ".read": "$uid === auth.uid",
-        ".write": "$uid === auth.uid && data.child('status').val() !== 'suspenso'",
+        // Permissão dada aqui valeria para tudo o que está abaixo, inclusive o dinheiro. Por isso só
+        // vale no cadastro (conta que ainda não existe, sem saldo); depois cada campo tem a sua regra
+        // e o que não está na lista cai em "$campo" (segurança 1, 28/12/2026).
+        ".write": "$uid === auth.uid && !data.child('tipo').exists() && !data.child('status').exists() && newData.child('tipo').exists() && !data.child('financeiro').exists() && !data.child('saques').exists() && !newData.child('saques').exists() && !newData.child('documentos').exists() && !newData.child('status').exists() && (!newData.child('financeiro').exists() || (newData.child('financeiro').child('saldo').val() === 0 && !newData.child('financeiro').child('transacoes').exists() && !newData.child('financeiro').child('divida').exists()))",
+        "$campo": { ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
 
         // Perfil "público" do app: nome/loja/foto/tipo/status/endereço
         // precisam ser legíveis por qualquer usuário autenticado porque o
         // marketplace, o chat e o cálculo de rota dependem de ver o perfil de
         // OUTRO usuário. Não inclui financeiro nem clientes.
-        "nome": { ".read": "auth != null" },
-        "loja": { ".read": "auth != null" },
-        "foto": { ".read": "auth != null" },
-        "logo": { ".read": "auth != null" },
+        "nome": { ".read": "auth != null", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
+        "loja": { ".read": "auth != null", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
+        "foto": { ".read": "auth != null", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
+        "logo": { ".read": "auth != null", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
 
         // Mesmo nível de exposição que já existia (não é regressão nova):
         // o card de "entregador ativo" numa rota em andamento mostra o botão
         // de ligar/WhatsApp pro lojista, então precisa ler o whatsapp de
         // OUTRO usuário (o entregador) — ver renderCardEntregadorAtivoRota
         // (linha ~13751 do frontend).
-        "whatsapp": { ".read": "auth != null" },
+        "whatsapp": { ".read": "auth != null", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
 
         // FALHA CORRIGIDA 2026-09-27 (a mais grave encontrada até hoje): antes
         // "tipo" só herdava a regra genérica do $uid ("dono escreve o que
@@ -69,7 +73,7 @@
         // Firebase), nunca por uma escrita comum autorizada por regra.
         "tipo": {
           ".read": "auth != null",
-          ".write": "$uid === auth.uid",
+          ".write": "$uid === auth.uid && !data.exists() && newData.exists()",
           ".validate": "newData.val() === data.val() || (!data.exists() && newData.val() !== 'master' && newData.val() !== 'admin')"
         },
         // Só o administrador suspende e reativa. Conta suspensa não grava no próprio cadastro (ver
@@ -79,18 +83,16 @@
           ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
           ".validate": "newData.val() === 'ativo' || newData.val() === 'suspenso' || newData.val() === data.val()"
         },
-        "endereco": { ".read": "auth != null" },
+        "endereco": { ".read": "auth != null", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
 
-        // Dinheiro é a parte mais sensível do app. Dono lê/escreve; master/admin
-        // também lê e ESCREVE (necessário: marcarSaqueComoPago debita o saldo
-        // de OUTRO usuário quando o master confirma o pagamento do saque —
-        // sem isso a escrita caía em PERMISSION_DENIED e o saque nunca saía
-        // de "solicitado", mesmo o master confirmando. BUG CORRIGIDO
-        // 2026-09-19, mesma política que 'saques' logo abaixo). Cloud
-        // Functions usam o Admin SDK e ignoram estas regras de qualquer forma.
+        // Saldo, dívida e extrato: o dono e o administrador leem, só o servidor grava. O app grava
+        // apenas a conta de recebimento e o marcador de avisos já vistos.
         "financeiro": {
           ".read": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
-          ".write": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
+          "banco": { ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
+          "pix": { ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
+          "atualizadoEm": { ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
+          "avisosFinanceirosAte": { ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" }
         },
 
         // Dados pessoais dos clientes finais do lojista (nome, telefone,
@@ -153,29 +155,14 @@
         "metaDiaHistorico": { ".read": "$uid === auth.uid", ".write": "$uid === auth.uid" },
         "entregadorMetaDia": { ".read": "$uid === auth.uid", ".write": "$uid === auth.uid" },
 
-        // Pedidos de saque (solicitação manual via Pix, ver solicitarSaque no
-        // app). O dono cria/lê os próprios; um master também precisa poder ler
-        // e ATUALIZAR (marcar como pago) o saque de OUTRO usuário — por isso a
-        // escrita não é só do dono aqui, ao contrário do resto do node.
+        // Pedidos de saque: só o servidor cria (/solicitar-saque) e marca como pago (/pagar-saque).
         "saques": {
-          ".read": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
-          ".write": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
+          ".read": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
         },
 
-        // Taxa de espera/subida (2026-09-25, ver criarDividaLojistaEntregador):
-        // o ENTREGADOR grava aqui (na conta do LOJISTA) quando o cliente não
-        // paga a taxa em dinheiro na hora — por isso não pode ser só o dono
-        // escrevendo, igual pacotes/rotas logo abaixo.
-        "dividasEntregador": {
-          ".read": "auth != null",
-          ".write": "auth != null"
-        },
-        // Espelho do lado do entregador — ele mesmo cria (ao gerar a dívida
-        // acima) e confirma quando recebe (ver confirmarRecebimentoTaxaEntregador).
-        "taxasAReceber": {
-          ".read": "auth != null",
-          ".write": "auth != null"
-        },
+        // Registros antigos de taxa de espera: só o servidor grava.
+        "dividasEntregador": { ".read": "auth != null" },
+        "taxasAReceber": { ".read": "auth != null" },
 
         // Chamados de suporte (2026-09-29): dono cria/lê os próprios; master
         // também precisa ler e ATUALIZAR (responder/fechar) o chamado de
@@ -203,7 +190,8 @@
               ".write": "(root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || ($uid === auth.uid && newData.val() === 'pendente')"
             },
             "analisadoEm": { ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))", ".validate": "newData.isNumber()" },
-            "motivoRejeicao": { ".write": "(root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))" }
+            "motivoRejeicao": { ".write": "(root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || ($uid === auth.uid && !newData.exists())" },
+            "reanalise": { ".write": "$uid === auth.uid" }
           }
         }
       }
@@ -243,6 +231,7 @@
     // Só os Cloud Functions tocam aqui via Admin SDK, que ignora estas regras
     // — isto bloqueia qualquer acesso direto do cliente, inclusive leitura.
     "mp_payments": {
+      ".indexOn": ["criadoEm"],
       ".read": false,
       ".write": false
     },
@@ -414,16 +403,10 @@
       }
     },
     // ===== [COMPROVANTE DE SAQUE] (2026-12-26) =====
-    // Prova de pagamento: só o master lê e só cria. Depois de criado ninguém
-    // altera nem apaga pelo app, nem o próprio master (!data.exists()).
+    // Prova de pagamento: só o master lê e só o servidor cria (/pagar-saque). Ninguém
+    // altera nem apaga pelo app, nem o próprio master.
     "saquesControle": {
-      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
-      "$uid": {
-        "$saqueId": {
-          ".write": "auth != null && !data.exists() && newData.exists() && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
-          ".validate": "newData.hasChildren(['protocolo', 'e2e', 'valor', 'pagoEm', 'registradoEm', 'registradoUid', 'anexo']) && newData.child('registradoUid').val() === auth.uid && newData.child('e2e').val().matches(/^E[0-9]{20}[A-Za-z0-9]{11}$/) && newData.child('valor').isNumber()"
-        }
-      }
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
     },
     // Dinheiro recebido na entrega: o que cada loja tem a receber e o que cada entregador deve. Só o servidor grava.
     "repassesLoja": {
@@ -433,14 +416,10 @@
       "$uid": { ".read": "auth != null && (auth.uid === $uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)))" }
     },
 
-    // Cópia do comprovante para o próprio usuário (sem o anexo do banco). Nasce junto com o registro travado.
+    // Cópia do comprovante para o próprio usuário (sem o anexo do banco). Nasce junto com o registro travado, no servidor.
     "saquesRecibos": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)))",
-        "$saqueId": {
-          ".write": "auth != null && !data.exists() && newData.exists() && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
-          ".validate": "newData.hasChildren(['protocolo', 'e2e', 'valor', 'pagoEm']) && newData.child('e2e').val() === newData.parent().parent().parent().child('saquesControle').child($uid).child($saqueId).child('e2e').val() && newData.child('valor').val() === newData.parent().parent().parent().child('saquesControle').child($uid).child($saqueId).child('valor').val()"
-        }
+        ".read": "auth != null && (auth.uid === $uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)))"
       }
     },
     // Dados de quem paga os saques (aparecem no comprovante).
@@ -458,6 +437,10 @@
     "avaliacoesResumo": {
       ".read": "auth != null"
     },
+    // Taxas e regras do console: todos leem (o rastreio abre sem login), só o servidor grava (/salvar-regras).
+    "regrasPublicas": { ".read": true },
+    "regrasHistorico": { ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))", ".indexOn": ["em"] },
+    "reembolsos": { ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))" },
     // Chaves "Recursos" do console. Leitura aberta: o rastreio do cliente abre sem login.
     "recursosConfig": {
       ".read": true,

@@ -4296,8 +4296,7 @@ body.lojista-desktop-mode .rota-pix-qr-img {
     box-shadow: 0 6px 12px rgba(0,0,0,0.12);
 }
 
-.envio-filter-row .chip.active,
-#rotas-filter-row [data-rota-filter].active {
+.envio-filter-row .chip.active {
     background: linear-gradient(145deg, #131c2c 0%, #0f172a 50%, #1f2937 100%);
     color: #ffffff;
     border-color: rgba(255,255,255,0.14);

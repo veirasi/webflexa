@@ -403,11 +403,12 @@ screen({
 
 
 /* ---------- Rotas do lojista (topo; a lista é montada em runtime por renderRotasTelaPrincipal) ---------- */
-const chipRota = (k, l, on = false) => `<button type="button" class="chip ${on ? 'active' : ''}" data-rota-filter="${k}" onclick="selecionarFiltroRotas('${k}', this)">${l}</button>`;
+const chipRota = (k, l, on = false) => `<button type="button" class="chip ${on ? 'active' : ''}" data-rota-filter="${k}" onclick="selecionarFiltroRotas('${k}', this)">${l} <em></em></button>`;
 screen({
   id: 'app-rotas-topo', group: 'app', title: 'App · rotas topo',
-  html: () => `<div class="ab"><span class="ab-sp"></span><div class="ab-t"><h1>Rotas</h1></div><div class="ab-r"><button type="button" class="ab-btn" onclick="openModal()" aria-label="Nova rota" style="background:var(--brand);color:#fff;border:0">${ic('plus', 20)}</button></div></div><div style="display:none"><span id="local-coleta-cidade-uf">--</span></div>
-    <div class="seg" id="rotas-filter-row">${[['ATIVAS', 'Ativas'], ['BUSCANDO', 'Buscando'], ['EM_ROTA', 'Em rota'], ['CONCLUIDO', 'Concluídas'], ['CANCELADO', 'Canceladas']].map(([k, l], i) => `<button type="button" class="${i ? '' : 'active'}" data-rota-filter="${k}" onclick="selecionarFiltroRotas('${k}', this)">${l}</button>`).join('')}</div>
+  html: () => `<div class="ab"><span class="ab-sp" style="width:92px"></span><div class="ab-t"><h1>Rotas</h1></div><div class="ab-r"><button type="button" class="ab-btn" id="fx-btn-filtro-rotas" onclick="fxAbrirFiltroRotas()" aria-label="Filtrar">${ic('filter', 20)}</button><button type="button" class="ab-btn" onclick="openModal()" aria-label="Nova rota" style="background:var(--brand);color:#fff;border:0">${ic('plus', 20)}</button></div></div><div style="display:none"><span id="local-coleta-cidade-uf">--</span></div>
+    <label class="search">${ic('search', 18)}<input type="text" id="fx-busca-rotas" placeholder="Buscar rota, cliente ou entregador" autocomplete="off" oninput="fxFiltrarRotas()" style="flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:15px;color:var(--ink)"></label>
+    <div class="chips mt12" id="rotas-filter-row">${chipRota('ATIVAS', 'Ativas', true)}${chipRota('BUSCANDO', 'Buscando')}${chipRota('EM_ROTA', 'Em rota')}${chipRota('CONCLUIDO', 'Concluídas')}${chipRota('CANCELADO', 'Canceladas')}</div>
     <div id="rotas-hero-card" class="card center mt16" role="button" tabindex="0" onclick="openModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openModal()}" aria-label="Criar rota" style="padding:28px 18px;cursor:pointer">
       <span style="width:56px;height:56px;border-radius:18px;margin:0 auto;display:grid;place-items:center;background:var(--brand);color:#fff;box-shadow:0 10px 24px -8px var(--brand)">${ic('plus', 26)}</span>
       <b style="display:block;font-size:17px;margin-top:14px">Crie sua primeira rota</b>
@@ -846,7 +847,10 @@ screen({
     <!-- Visual do protótipo "Rota ao vivo" (loja-rota-andamento): mapa de fundo em meia tela + folha por cima.
          ESTÁTICO — backend pendente: o mapa é ilustrativo; o mapa real com o entregador fica na Rota ao vivo (botão "Ao vivo").
          Entregador, progresso, paradas, link de rastreio, WhatsApp e resumo são reais. -->
-    <div class="map-full" style="height:52%">
+    <div class="map-full fx-rd-mapa-vazio" style="height:52%">
+      ${mapSVG({ h: 440, seed: 8 })}
+    </div>
+    <div class="map-full fx-rd-mapa" style="height:52%">
       ${mapSVG({ h: 440, route: 'M50 380 C 80 330, 110 310, 150 290 S 210 250, 220 230', ahead: 'M220 230 C 250 200, 280 190, 300 175 S 330 140, 320 125', pts: [{ x: 50, y: 380, t: 'store' }, { x: 165, y: 280, n: 1 }, { x: 300, y: 175, n: 2 }, { x: 320, y: 125, n: 3 }], seed: 8 })}
     </div>
     <div class="ab ab-float"><button type="button" class="ab-btn" onclick="fecharModalDetalheRota()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"></div><div class="ab-r"><span class="ab-sp"></span></div></div>
@@ -857,7 +861,7 @@ screen({
       <div id="rota-detalhe-coleta-aviso" class="note amber mt12" style="display:none;align-items:center;justify-content:space-between;gap:10px"><span>Informe este código ao entregador para liberar a retirada:</span><b class="mono" id="rota-detalhe-codigo-coleta" style="font-size:22px;letter-spacing:.12em">----</b></div>
       <div id="fx-rd-problemas"></div>
       <div id="fx-rd-prog"></div>
-      <div class="sec"><h2>Paradas</h2><span class="tiny muted" id="rota-detalhe-page-info">0</span></div>
+      <div class="sec"><h2 id="fx-rd-lista-titulo">Paradas</h2><span class="tiny muted" id="rota-detalhe-page-info">0</span></div>
       <div id="rota-detalhe-page-wrap"></div>
       <div style="display:none"><span id="rota-detalhe-dots"></span><button type="button" id="rota-detalhe-prev"></button><button type="button" id="rota-detalhe-next"></button></div>
       <!-- Resumo da rota (redesign 2026-12-12): um card só; o cabeçalho mostra o total e abre os números. Dados reais. -->

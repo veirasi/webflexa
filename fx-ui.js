@@ -538,7 +538,7 @@ window.fxMontarOrdemRota = function () {
     const icEl = document.getElementById('fx-rota-veiculo-ic');
     if (icEl && window.FX) icEl.innerHTML = FX.tile(icone(lista[0] || 'Moto'), 'brand');
   }
-  const loc = document.getElementById('fx-rota-coleta-local'); const uf = document.getElementById('local-coleta-cidade-uf'); if (loc && uf && uf.textContent.trim() && uf.textContent.trim() !== '--') loc.textContent = uf.textContent.trim();
+  const loc = document.getElementById('fx-rota-coleta-local'); const uf = document.getElementById('local-coleta-cidade-uf'); if (loc && uf && uf.textContent.trim() && uf.textContent.trim() !== '--') loc.textContent = window.fxColetaTexto?.() || uf.textContent.trim();
 };
 // Rodapé do criar rota: a soma ("5 pacotes selecionados · R$ 64,50") só no passo 1, como no protótipo.
 function fxRotaRodape() {
@@ -551,7 +551,6 @@ function fxRotaRodape() {
   if (b && passo1) b.innerHTML = `Continuar ${window.FX ? FX.ic('arrowR', 18) : ''}`;
 }
 window.fxRotaRodape = fxRotaRodape;
-window.fxTrocarColetaRota = function () { fxEmBreve('Trocar o local de coleta'); }; // ESTÁTICO — backend pendente: coleta em outro endereço (hoje é sempre o endereço da loja).
 // "Expira em 29:59" do Pix da rota: o Pix vale 30 min a partir de quando o código aparece.
 (function () {
   let fim = 0, timer = null;

@@ -111,8 +111,8 @@ async function routeGoogleDistanceMatrix(origin, destination, apiKey) {
 // TAXA_ESPERA_GRACE_MIN/TAXA_ESPERA_POR_MIN/TAXA_SUBIR_FIXA) — precisam ficar
 // iguais nos dois lados, senão o valor mostrado antes de confirmar diverge do
 // valor que o servidor de fato grava.
-const TAXA_ESPERA_GRACE_MIN = 5;
-const TAXA_ESPERA_POR_MIN = 1;
+let TAXA_ESPERA_GRACE_MIN = 5;
+let TAXA_ESPERA_POR_MIN = 1;
 // Tempo de espera que conta para a taxa (dono, 28/12): começa no "Cheguei", 5 minutos grátis e depois corre
 // direto. Só "Cliente chegou" para, até o entregador desfazer. A MESMA conta existe no app e no servidor.
 function esperaContadaMs(espera, agora) {
@@ -137,7 +137,7 @@ function esperaMinutosTaxa(espera, agora) {
   const extra = esperaContadaMs(espera, agora) - TAXA_ESPERA_GRACE_MIN * 60000;
   return extra < 0 ? 0 : Math.floor(extra / 60000) + 1;
 }
-const TAXA_SUBIR_FIXA = 6;
+let TAXA_SUBIR_FIXA = 6;
 
 // Este app grava envio em DOIS modelos de dados dependendo de qual fluxo criou
 // ele: usuarios/{uid}/pacotes/{id} (modelo novo) ou usuarios/{uid}/clientes/{c}/historico[]
@@ -222,15 +222,14 @@ async function criarDividaLojistaEntregador({ lojistaUid, uidEntregador, entrega
   return registro;
 }
 
-// Mesma lógica de ajustarDividaUsuario no frontend (lê, soma, grava — sem
-// .transaction() pelo mesmo motivo documentado lá: .transaction() nesse
-// projeto às vezes recebe null mesmo com valor real já gravado).
+// Transação: dois acertos ao mesmo tempo não se perdem.
 async function ajustarDividaUsuarioServer(uid, delta) {
-  const dividaRef = db.ref(`usuarios/${uid}/financeiro/divida`);
-  const snap = await dividaRef.once('value');
-  const dividaAntes = Number(snap.val() || 0);
-  const dividaDepois = Math.max(0, Number((dividaAntes + delta).toFixed(2)));
-  await dividaRef.set(dividaDepois);
+  let dividaAntes = 0;
+  const r = await db.ref(`usuarios/${uid}/financeiro/divida`).transaction((v) => {
+    dividaAntes = Number(v) || 0;
+    return Math.max(0, reais(dividaAntes + delta));
+  });
+  const dividaDepois = Number(r.snapshot.val()) || 0;
   const dividaDesdeRef = db.ref(`usuarios/${uid}/financeiro/dividaDesde`);
   if (dividaAntes <= 0 && dividaDepois > 0) {
     await dividaDesdeRef.set(Date.now());
@@ -240,14 +239,9 @@ async function ajustarDividaUsuarioServer(uid, delta) {
   return { dividaAntes, dividaDepois };
 }
 
-// Mesma lógica de ajustarSaldoUsuario no frontend (lê, soma, grava).
 async function ajustarSaldoUsuarioServer(uid, delta) {
-  const saldoRef = db.ref(`usuarios/${uid}/financeiro/saldo`);
-  const snap = await saldoRef.once('value');
-  const saldoAntes = Number(snap.val() || 0);
-  const saldoDepois = Number((saldoAntes + delta).toFixed(2));
-  await saldoRef.set(saldoDepois);
-  return { saldoAntes, saldoDepois };
+  const r = await db.ref(`usuarios/${uid}/financeiro/saldo`).transaction((v) => reais((Number(v) || 0) + delta));
+  return { saldoDepois: Number(r.snapshot.val()) || 0 };
 }
 
 // ===== [DINHEIRO RECEBIDO NA ENTREGA] (regra do dono, 28/12/2026) =====
@@ -345,101 +339,60 @@ async function abaterDividaServer(entregadorUid, valor) {
   }
 }
 
-// Taxa de entrega na porta — crédito RETIDO (pedido do dono, 2026-10-04): o
-// Pix do cliente aprova e marca esperaEntrega.subirStatus:'pago', mas o
-// valor só vira saldo gastável do entregador quando a entrega é de fato
-// CONFIRMADA (código de confirmação validado) — nunca antes. Sem isso, um
-// entregador podia aceitar, embolsar o Pix assim que aprovasse, e nunca
-// subir. Chamada de dois lugares: dentro de /resolver-taxa-espera (o
-// caminho normal — só roda depois que confirmarEntregaPacoteAtual já
-// validou o código, ver comentário lá) e dentro de /checar-pagamento-pendencias-cliente, pro
-// caso raro do Pix aprovar DEPOIS que a entrega já foi confirmada (usa
-// esperaEntrega.finalizada, que /resolver-taxa-espera grava ao terminar,
-// como sinal de "já rodou e não vai rodar de novo pra essa entrega" — sem
-// isso o crédito ficaria retido pra sempre). Se a entrega virar devolução/
-// "não consegui entregar" em vez de confirmada, esta função nunca é
-// chamada — o valor fica retido, pra alguém decidir manualmente depois.
-async function liberarCreditoSubidaSeElegivel(tenantId, envioId, entregadorId, pacote) {
-  const espera = pacote?.esperaEntrega || {};
-  if (espera.subirStatus !== 'pago' || espera.subidaCreditoLiberadoEm) return false;
-
-  await ajustarSaldoUsuarioServer(entregadorId, TAXA_SUBIR_FIXA);
-  await db.ref(`usuarios/${entregadorId}/financeiro/transacoes`).push({
-    protocolo: gerarProtocoloTransacaoServer(),
-    tipo: 'CREDITO',
-    metodo: 'pix',
-    valor: TAXA_SUBIR_FIXA,
-    descricao: `Taxa de entrega na porta liberada (pedido #${envioId})`,
-    remetente: 'Cliente (Pix)',
-    destinatario: 'Você (entregador)',
-    criadoEm: Date.now()
-  });
-  await syncEnvioFields(tenantId, envioId, { 'esperaEntrega/subidaCreditoLiberadoEm': Date.now() });
-  return true;
+// Comissão da plataforma por faixa do frete (mesma tabela do app, ver componentesFreteServer).
+const TAXA_PLATAFORMA_FAIXAS = [5, 15, 25, Infinity];
+// ===== [REGRAS EDITÁVEIS NO CONSOLE] (28/12/2026) =====
+// regrasPublicas/ guarda só o que foi mudado; o resto vale o padrão. O app lê as mesmas chaves (fxRegrasAplicar).
+//   chave: [padrão, mínimo, máximo, inteiro]
+const REGRAS_DEF = {
+  comissao0: [1, 0, 50], comissao1: [1.5, 0, 50], comissao2: [2, 0, 50], comissao3: [2.5, 0, 50],
+  taxaEntregador: [2, 0, 30], esperaPorMin: [1, 0, 10], esperaGratis: [5, 0, 60, true], kmStandard: [1, 0.1, 20], kmFlash: [1.99, 0.1, 30],
+  porta: [6, 0, 50], prazoColeta: [20, 5, 180, true], ofertaSeg: [20, 10, 120, true], cidadesMax: [3, 1, 10, true], pacotesMax: [30, 1, 60, true]
+};
+const REGRAS_PRECO = ['comissao0', 'comissao1', 'comissao2', 'comissao3', 'taxaEntregador', 'kmStandard', 'kmFlash'];
+const regraNumero = (v, [padrao, min, max, inteiro]) => (typeof v === 'number' && v >= min && v <= max && (!inteiro || Number.isInteger(v)) ? v : padrao);
+const completarRegras = (r) => Object.fromEntries(Object.entries(REGRAS_DEF).map(([k, def]) => [k, regraNumero(r?.[k], def)]));
+let REGRAS = completarRegras(null);
+let REGRAS_ANTIGAS = [];
+let CIDADES_ATENDIDAS = [];
+let regrasEm = 0;
+const normCidade = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split('/')[0].replace(/\s+/g, ' ').trim();
+async function carregarRegras(agora = false) {
+  if (!agora && Date.now() - regrasEm < 30000) return;
+  const [atual, hist] = await Promise.all([db.ref('regrasPublicas').once('value'), db.ref('regrasHistorico').orderByChild('em').startAt(Date.now() - 30 * 86400000).once('value')]);
+  const v = atual.val() || {};
+  REGRAS = completarRegras(v);
+  // Pedido criado antes da mudança continua valendo pelo preço que a loja viu, por 30 dias.
+  REGRAS_ANTIGAS = Object.values(hist.val() || {}).filter((h) => h?.antes && Number(h.em) > Date.now() - 30 * 86400000 && REGRAS_PRECO.includes(h.chave)).map((h) => completarRegras(h.antes));
+  CIDADES_ATENDIDAS = Object.values(v.cidades || {}).map(normCidade).filter(Boolean);
+  TAXA_ESPERA_POR_MIN = REGRAS.esperaPorMin; TAXA_ESPERA_GRACE_MIN = REGRAS.esperaGratis; TAXA_SUBIR_FIXA = REGRAS.porta;
+  PRAZO_COLETA_MS = REGRAS.prazoColeta * 60000; CARGA_MAX_PEDIDOS = REGRAS.pacotesMax;
+  regrasEm = Date.now();
 }
-
-// Mesma lógica de liberarCreditoSubidaSeElegivel, pra taxa de ESPERA (tempo
-// parado) — pedido do dono, 2026-10-04: essa taxa deixou de ter fallback de
-// dinheiro/dívida (gerava dúvida sobre o que foi ou não recebido), agora só
-// existe via Pix combinado em /create-pix-taxas. valorEsperaPago é gravado
-// por /check-pix-taxas no momento da aprovação (o valor correto, já
-// recalculado lá — nunca confia em nada vindo daqui).
-async function liberarCreditoEsperaSeElegivel(tenantId, envioId, entregadorId, pacote) {
-  const espera = pacote?.esperaEntrega || {};
-  const valor = Number(espera.valorEsperaPago || 0);
-  if (espera.esperaStatus !== 'pago' || valor <= 0 || espera.esperaCreditoLiberadoEm) return false;
-
-  await ajustarSaldoUsuarioServer(entregadorId, valor);
-  await db.ref(`usuarios/${entregadorId}/financeiro/transacoes`).push({
-    protocolo: gerarProtocoloTransacaoServer(),
-    tipo: 'CREDITO',
-    metodo: 'pix',
-    valor,
-    descricao: `Taxa de espera liberada (pedido #${envioId})`,
-    remetente: 'Cliente (Pix)',
-    destinatario: 'Você (entregador)',
-    criadoEm: Date.now()
-  });
-  await syncEnvioFields(tenantId, envioId, { 'esperaEntrega/esperaCreditoLiberadoEm': Date.now() });
-  return true;
+async function salvarRegraServer(requester, body) {
+  const chave = String(body.chave || '');
+  let valor = body.valor;
+  if (chave === 'cidades') {
+    if (!Array.isArray(valor) || valor.length > 200) throw erroDinheiro('invalido');
+    const vistas = new Set();
+    valor = valor.map((c) => textoLimpo(c, 60)).filter((c) => { const n = normCidade(c); return n && !vistas.has(n) && vistas.add(n); });
+  } else {
+    const def = Object.hasOwn(REGRAS_DEF, chave) ? REGRAS_DEF[chave] : null;
+    if (!def || typeof valor !== 'number' || !(valor >= def[1] && valor <= def[2]) || (def[3] && !Number.isInteger(valor))) throw erroDinheiro('valor', def ? { min: def[1], max: def[2] } : {});
+    valor = reais(valor);
+  }
+  await carregarRegras(true);
+  const antes = { ...REGRAS };
+  const de = chave === 'cidades' ? ((await db.ref('regrasPublicas/cidades').once('value')).val() || []) : antes[chave];
+  await db.ref('regrasHistorico').push({ chave, de, para: valor, antes, em: Date.now(), adminUid: requester.uid });
+  await db.ref(`regrasPublicas/${chave}`).set(valor);
+  await carregarRegras(true);
+  return { ok: true, valor };
 }
-
-// MUDANÇA DE MODELO (2026-10-09, espelha o comentário [COMISSÃO DA
-// PLATAFORMA] em src/legacy-monolith.js): a comissão deixou de ser
-// descontada do entregador (com piso por km) e virou aditiva, paga pelo
-// lojista/cliente por cima do frete — ver calcularComponentesFrete no
-// frontend. As funções abaixo ficam só como FALLBACK pra creditar rotas
-// aceitas/criadas ANTES dessa mudança (sem o campo totalRepasseEntregador
-// gravado) — não usar em lógica nova.
-const TAXA_PLATAFORMA_FAIXAS = [
-  { ate: 5, taxa: 1.00 },
-  { ate: 15, taxa: 1.50 },
-  { ate: 25, taxa: 2.00 },
-  { ate: Infinity, taxa: 2.50 }
-];
-const PISO_KM_ENTREGADOR = 1.00;
-
-function calcularTaxaPlataformaAlvo(valorFrete) {
+function calcularTaxaPlataformaAlvo(valorFrete, r = REGRAS) {
   const v = Number(valorFrete || 0);
-  const faixa = TAXA_PLATAFORMA_FAIXAS.find((f) => v <= f.ate) || TAXA_PLATAFORMA_FAIXAS[TAXA_PLATAFORMA_FAIXAS.length - 1];
-  return faixa.taxa;
-}
-
-function calcularTaxaPlataformaRota(valorFrete, distanciaKm) {
-  const v = Number(valorFrete || 0);
-  if (v <= 0) return 0;
-  const alvo = calcularTaxaPlataformaAlvo(v);
-  const km = Number(distanciaKm);
-  if (!Number.isFinite(km) || km <= 0) return Number(alvo.toFixed(2));
-  const taxaMaxSemFurarPiso = Math.max(0, v - km * PISO_KM_ENTREGADOR);
-  return Number(Math.min(alvo, taxaMaxSemFurarPiso).toFixed(2));
-}
-
-function calcularValorRepasseEntregador(valorFrete, distanciaKm) {
-  const v = Number(valorFrete || 0);
-  if (v <= 0) return 0;
-  const taxa = calcularTaxaPlataformaRota(v, distanciaKm);
-  return Number(Math.max(0, v - taxa).toFixed(2));
+  const i = TAXA_PLATAFORMA_FAIXAS.findIndex((ate) => v <= ate);
+  return r[`comissao${i}`];
 }
 
 // ===================== [ÍNDICE PÚBLICO DO MARKETPLACE] (plano de segurança
@@ -472,14 +425,14 @@ const ALLOWLIST_CLIENTE_ENDERECO = ['cidade', 'estado', 'uf', 'endereco', 'cep',
 // modelo aditivo novo (totalRepasseEntregador é o valor cheio, sem desconto
 // — comissaoPlataforma NÃO entra aqui de propósito, é informação só da
 // plataforma/lojista).
-const ALLOWLIST_ROTA_MARKETPLACE = ['status', 'pagamentoStatus', 'totalFrete', 'totalRepasseEntregador', 'distanciaTotal', 'duracaoTotal', 'pacoteIds', 'pacotes', 'quantidade', 'entregadorId', 'aceitoPor', 'criadoEm', 'aceitoEm', 'coletaConfirmada', 'coletaEm'];
+const ALLOWLIST_ROTA_MARKETPLACE = ['status', 'pagamentoStatus', 'totalFrete', 'totalRepasseEntregador', 'distanciaTotal', 'duracaoTotal', 'pacoteIds', 'pacotes', 'quantidade', 'entregadorId', 'aceitoPor', 'criadoEm', 'aceitoEm', 'coletaConfirmada', 'coletaEm', 'coletaLocal'];
 
 // Prazo pra confirmar a coleta na loja depois de aceitar a rota (pedido do
 // dono 2026-10-09, prevenção contra entregador "travar" uma rota sem nunca
 // aparecer): passou disso sem confirmar, a rota volta a ficar disponível
 // pra qualquer outro entregador — ver o uso dentro de /aceitar-rota-marketplace
 // (aceite atrasado) e liberarRotasAtrasadasServer (limpeza proativa).
-const PRAZO_COLETA_MS = 20 * 60 * 1000;
+let PRAZO_COLETA_MS = 20 * 60 * 1000;
 
 // Coleta marcada pela loja (rota.coletaEm, 2026-12-23): o prazo conta do
 // horário marcado ou do aceite, o que vier depois. Quem grava coletaEm é o
@@ -541,7 +494,9 @@ async function montarMarketplacePublicoDoLojista(uid) {
   }
 
   const rotasNo = usuario.rotas || {};
-  const rotaIds = Object.keys(rotasNo);
+  const livros = (await db.ref(`rotasPagas/${uid}`).once('value')).val() || {};
+  // Rota sem pagamento registrado pelo servidor não aparece para os entregadores.
+  const rotaIds = Object.keys(rotasNo).filter((rid) => livros[rid]?.pago === true || normalizarStatusRotaServer(rotasNo[rid]?.status || rotasNo[rid]?.pagamentoStatus) !== 'BUSCANDO');
   if (!rotaIds.length) {
     await marketplaceRef.remove();
     return;
@@ -550,6 +505,10 @@ async function montarMarketplacePublicoDoLojista(uid) {
   const rotasFiltradas = {};
   rotaIds.forEach((rid) => {
     rotasFiltradas[rid] = filtrarCampos(rotasNo[rid], ALLOWLIST_ROTA_MARKETPLACE);
+    if (livros[rid]?.pago === true) {
+      const { totalFrete, totalRepasseEntregador } = totaisLivro(livros[rid]);
+      Object.assign(rotasFiltradas[rid], { totalFrete, totalRepasseEntregador });
+    }
   });
 
   const clientesNo = usuario.clientes || {};
@@ -919,7 +878,7 @@ async function consumirLoginCliente(req, res) {
 // entregador assim que aprovado — o cliente nesta tela não está logado em
 // nada (mesma situação de /consumir-login-cliente), então a identidade aqui
 // é provada pelo mesmo rastreioToken que já governa o link de rastreio
-// (ver criarLinksRastreioParaRota no frontend: rastreioToken/{token} ->
+// (ver prepararPedidosDaRota: rastreioToken/{token} ->
 // {rotaId, pacoteId, lojistaUid}), nunca pelo Bearer normal.
 async function resolverRastreioTokenServer(token) {
   const tokenStr = String(token || '').trim();
@@ -1173,6 +1132,126 @@ async function criarPagamentoPendenciasCliente(req, res) {
   });
 }
 
+// ===== [CONFIRMAÇÃO DO PIX] (28/12/2026) =====
+// Três caminhos chegam aqui: a tela aberta, o aviso do Mercado Pago (/aviso-pix) e a conferência de 10 em 10
+// minutos (conferirPix). Cada tipo tem sua trava em mp_payments, então o mesmo Pix credita uma vez só.
+async function confirmarPendenciasPix(paymentId, registro) {
+  const lojistaUid = String(registro.tenantId);
+  const rotaId = String(registro.rotaId);
+  const pacoteId = String(registro.envioId);
+  const { path: envioPath, dados: pacote } = await resolverEnvioLojista(lojistaUid, pacoteId);
+  if (envioPath && pacote) {
+    // Taxas (espera + entrega na porta): ficam retidas no livro da rota até a entrega ser confirmada.
+    // Os marcadores ficam em mp_payments, que o app não alcança: cada Pix credita uma vez só.
+    const primeiraVez = async (campo) => (await db.ref(`mp_payments/${paymentId}/${campo}`).transaction((v) => (v ? undefined : Date.now()))).committed;
+    if ((Number(registro.valorEspera) > 0 || Number(registro.valorSubida) > 0) && await primeiraVez('taxasEm')) {
+      await guardarTaxasServer(lojistaUid, rotaId, pacoteId, { espera: Number(registro.valorEspera) || 0, porta: Number(registro.valorSubida) || 0 });
+      const updatesTaxas = {};
+      const codigoNovo = Number(registro.valorEspera) > 0 && !pacote.esperaEntrega?.finalizada ? await novoCodigoEntregaServer(envioPath, pacote) : '';
+      if (codigoNovo) updatesTaxas.codigoConfirmacaoEntrega = codigoNovo;
+      if (Number(registro.valorSubida) > 0) {
+        updatesTaxas['esperaEntrega/subirStatus'] = 'pago';
+        updatesTaxas['esperaEntrega/valorSubidaPago'] = Number(registro.valorSubida);
+        updatesTaxas['esperaEntrega/subidaPagoEm'] = Date.now();
+      }
+      if (Number(registro.valorEspera) > 0) {
+        updatesTaxas['esperaEntrega/esperaStatus'] = 'pago';
+        updatesTaxas['esperaEntrega/valorEsperaPago'] = registro.valorEspera;
+        updatesTaxas['esperaEntrega/esperaPagoEm'] = Date.now();
+      }
+      await syncEnvioFields(lojistaUid, pacoteId, updatesTaxas);
+
+      const mirrorTaxas = codigoNovo ? { codigoConfirmacaoEntrega: codigoNovo, codigoTrocadoEm: Date.now() } : {};
+      if (Number(registro.valorSubida) > 0) mirrorTaxas.subirStatus = 'pago';
+      if (Number(registro.valorEspera) > 0) mirrorTaxas.esperaStatus = 'pago';
+      await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update(mirrorTaxas).catch(() => {});
+      await avisarCodigoNovoServer(lojistaUid, rotaId, pacoteId, pacote, codigoNovo);
+
+      // Caso raro: o Pix aprova depois que a entrega já foi confirmada. Libera na hora.
+      const livro = await lerLivro(lojistaUid, rotaId);
+      if (livro?.pacotes?.[pacoteId]?.estado === 'entregue' && livro.entregadorId) await liberarTaxasServer(lojistaUid, rotaId, pacoteId, livro.entregadorId);
+    }
+
+    // Cobrança do pedido (produto): vira saldo da LOJA, nunca passa pelo entregador nem gera dívida.
+    if (Number(registro.valorCobranca) > 0 && await primeiraVez('cobrancaEm')) {
+      await ajustarSaldoUsuarioServer(lojistaUid, Number(registro.valorCobranca));
+      await db.ref(`usuarios/${lojistaUid}/financeiro/transacoes`).push({
+        protocolo: gerarProtocoloTransacaoServer(),
+        tipo: 'CREDITO',
+        metodo: 'pix',
+        valor: registro.valorCobranca,
+        descricao: `Cobrança na entrega recebida via Pix (pedido #${pacoteId})`,
+        remetente: 'Cliente (Pix)',
+        destinatario: 'Carteira da loja',
+        paymentIdMp: String(paymentId),
+        criadoEm: Date.now()
+      });
+      await syncEnvioFields(lojistaUid, pacoteId, { 'cobrancaEntrega/status': 'pago', 'cobrancaEntrega/pagoEm': Date.now(), 'cobrancaEntrega/creditoEfetuadoEm': Date.now() });
+      await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ cobrancaStatus: 'pago' }).catch(() => {});
+    }
+  }
+}
+async function confirmarVoltaPix(paymentId, registro, simulado = false) {
+  const lojaUid = String(registro.tenantId);
+  // O Pix pago credita o entregador e libera o código que a loja passa quando ele voltar.
+  const envioId = String(registro.envioId);
+  const trava = await db.ref(`mp_payments/${paymentId}/creditoEfetuadoEm`).transaction((v) => (v ? undefined : Date.now()));
+  const volta = await pagarVoltaServer(lojaUid, String(registro.rotaId), envioId, reais(registro.total), !simulado, String(paymentId));
+  const codigo = volta?.codigo || '';
+  // Pago duas vezes (dois Pix, ou Pix e saldo): o segundo volta para o saldo da loja.
+  if (trava.committed && !volta?.novo && !simulado) {
+    await ajustarSaldoUsuarioServer(lojaUid, reais(registro.total));
+    await extratoServer(lojaUid, { tipo: 'CREDITO', metodo: 'pix', valor: reais(registro.total), descricao: `Frete de volta pago em dobro (pedido #${envioId})` });
+  }
+  return codigo;
+}
+async function confirmarQuitacaoPix(paymentId, registro) {
+  const trava = await db.ref(`mp_payments/${paymentId}/creditoEfetuadoEm`).transaction((v) => (v ? undefined : Date.now()));
+  if (trava.committed) {
+    const dividaAtual = Number((await db.ref(`usuarios/${registro.entregadorId}/financeiro/divida`).once('value')).val() || 0);
+    await abaterDividaServer(registro.entregadorId, reais(registro.total));
+    // Uma rota pode ter abatido parte da dívida enquanto o Pix era pago: a sobra é dele.
+    const sobra = reais(registro.total - dividaAtual);
+    if (sobra > 0) {
+      await ajustarSaldoUsuarioServer(registro.entregadorId, sobra);
+      await extratoServer(registro.entregadorId, { tipo: 'CREDITO', valor: sobra, descricao: 'Sobra do Pix de quitação' });
+    }
+    await db.ref(`usuarios/${registro.entregadorId}/financeiro/transacoes`).push({
+      protocolo: gerarProtocoloTransacaoServer(),
+      tipo: 'DEBITO_DIVIDA',
+      metodo: 'pix',
+      valor: registro.total,
+      descricao: 'Dívida quitada via Pix',
+      remetente: 'Você (Pix)',
+      destinatario: 'Flech (quitação de dívida)',
+      paymentIdMp: String(paymentId),
+      criadoEm: Date.now()
+    });
+  }
+}
+async function confirmarPixServer(paymentId, registro) {
+  if (registro.tipo === 'pendencias_entrega_cliente') return confirmarPendenciasPix(paymentId, registro);
+  if (registro.tipo === 'devolucao_frete') return confirmarVoltaPix(paymentId, registro);
+  if (registro.tipo === 'quitacao_divida') return confirmarQuitacaoPix(paymentId, registro);
+  return registro.tipo ? null : publicarRotaPixServer(paymentId, registro);
+}
+// Nunca acredita no aviso: pergunta ao Mercado Pago se aquele Pix, criado aqui, foi mesmo pago.
+async function conferirPixServer(token, paymentId) {
+  const registro = (await db.ref(`mp_payments/${paymentId}`).once('value')).val();
+  if (!registro || registro.fimEm) return 'nada';
+  const status = (await consultarPagamentoPixMp(token, paymentId))?.status || 'pending';
+  if (status === 'approved') await confirmarPixServer(paymentId, registro);
+  if (['approved', 'cancelled', 'rejected', 'refunded', 'charged_back'].includes(status)) await db.ref(`mp_payments/${paymentId}/fimEm`).set(Date.now());
+  return status;
+}
+async function avisoPix(req, res) {
+  const tipo = String(req.query?.type || req.query?.topic || req.body?.type || '');
+  const paymentId = String(req.query?.['data.id'] || req.query?.id || req.body?.data?.id || '');
+  if (tipo !== 'payment' || !/^\d{1,20}$/.test(paymentId)) return res.status(200).json({ ok: true });
+  await conferirPixServer(MP_ACCESS_TOKEN.value(), paymentId);
+  return res.status(200).json({ ok: true });
+}
+
 async function checarPagamentoPendenciasCliente(req, res) {
   const body = req.body || {};
   const resolvido = await resolverRastreioTokenServer(body.rastreioToken);
@@ -1196,88 +1275,7 @@ async function checarPagamentoPendenciasCliente(req, res) {
   const data = await consultarPagamentoPixMp(token, paymentId);
   const statusPagamento = data?.status || 'pending';
 
-  if (statusPagamento === 'approved') {
-    const { path: envioPath, dados: pacote } = await resolverEnvioLojista(lojistaUid, pacoteId);
-    if (envioPath && pacote) {
-      // Taxas (espera + entrega na porta) — retidas até a entrega ser de
-      // fato confirmada, igual sempre foi (ver liberarCreditoSubidaSeElegivel/
-      // liberarCreditoEsperaSeElegivel, chamadas em confirmarEntregaPacoteAtual).
-      if (Number(registro.valorEspera) > 0 || Number(registro.valorSubida) > 0) {
-        const marcadorTaxasRef = db.ref(`${envioPath}/esperaEntrega/taxasCreditoEfetuadoEm`);
-        const marcadorTaxasSnap = await marcadorTaxasRef.once('value');
-        if (!marcadorTaxasSnap.val()) {
-          await marcadorTaxasRef.set(Date.now());
-          const updatesTaxas = {};
-          const codigoNovo = Number(registro.valorEspera) > 0 && !pacote.esperaEntrega?.finalizada ? await novoCodigoEntregaServer(envioPath, pacote) : '';
-          if (codigoNovo) updatesTaxas.codigoConfirmacaoEntrega = codigoNovo;
-          if (Number(registro.valorSubida) > 0) {
-            updatesTaxas['esperaEntrega/subirStatus'] = 'pago';
-            updatesTaxas['esperaEntrega/subidaPagoEm'] = Date.now();
-          }
-          if (Number(registro.valorEspera) > 0) {
-            updatesTaxas['esperaEntrega/esperaStatus'] = 'pago';
-            updatesTaxas['esperaEntrega/valorEsperaPago'] = registro.valorEspera;
-            updatesTaxas['esperaEntrega/esperaPagoEm'] = Date.now();
-          }
-          await syncEnvioFields(lojistaUid, pacoteId, updatesTaxas);
-
-          const mirrorTaxas = codigoNovo ? { codigoConfirmacaoEntrega: codigoNovo, codigoTrocadoEm: Date.now() } : {};
-          if (Number(registro.valorSubida) > 0) mirrorTaxas.subirStatus = 'pago';
-          if (Number(registro.valorEspera) > 0) mirrorTaxas.esperaStatus = 'pago';
-          if (Object.keys(mirrorTaxas).length) {
-            await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update(mirrorTaxas).catch(() => {});
-          }
-          await avisarCodigoNovoServer(lojistaUid, rotaId, pacoteId, pacote, codigoNovo);
-
-          // Caso raro: o Pix só aprova DEPOIS que a entrega já foi confirmada
-          // — libera na hora, senão ficaria retido pra sempre.
-          const esperaAtual = pacote.esperaEntrega || {};
-          if (esperaAtual.finalizada) {
-            const pacoteAtualizado = {
-              ...pacote,
-              esperaEntrega: {
-                ...esperaAtual,
-                subirStatus: Number(registro.valorSubida) > 0 ? 'pago' : esperaAtual.subirStatus,
-                esperaStatus: Number(registro.valorEspera) > 0 ? 'pago' : esperaAtual.esperaStatus,
-                valorEsperaPago: Number(registro.valorEspera) > 0 ? registro.valorEspera : esperaAtual.valorEsperaPago
-              }
-            };
-            await liberarCreditoSubidaSeElegivel(lojistaUid, pacoteId, registro.entregadorId, pacoteAtualizado);
-            await liberarCreditoEsperaSeElegivel(lojistaUid, pacoteId, registro.entregadorId, pacoteAtualizado);
-          }
-        }
-      }
-
-      // Cobrança do pedido (produto) — vira crédito direto na carteira da
-      // LOJA, nunca passa pelo entregador nem gera dívida (ele só
-      // intermediou a cobrança). Marcador próprio, independente do das taxas.
-      if (Number(registro.valorCobranca) > 0) {
-        const marcadorCobrancaRef = db.ref(`${envioPath}/cobrancaEntrega/creditoEfetuadoEm`);
-        const marcadorCobrancaSnap = await marcadorCobrancaRef.once('value');
-        if (!marcadorCobrancaSnap.val()) {
-          const saldoRef = db.ref(`usuarios/${lojistaUid}/financeiro/saldo`);
-          const saldoSnap = await saldoRef.once('value');
-          const saldoAntes = Number(saldoSnap.val() || 0);
-          const saldoDepois = Number((saldoAntes + registro.valorCobranca).toFixed(2));
-          await saldoRef.set(saldoDepois);
-          await marcadorCobrancaRef.set(Date.now());
-          await db.ref(`usuarios/${lojistaUid}/financeiro/transacoes`).push({
-            protocolo: gerarProtocoloTransacaoServer(),
-            tipo: 'CREDITO',
-            metodo: 'pix',
-            valor: registro.valorCobranca,
-            descricao: `Cobrança na entrega recebida via Pix (pedido #${pacoteId})`,
-            remetente: 'Cliente (Pix)',
-            destinatario: 'Carteira da loja',
-            paymentIdMp: String(paymentId),
-            criadoEm: Date.now()
-          });
-          await db.ref(`${envioPath}/cobrancaEntrega`).update({ status: 'pago', pagoEm: Date.now() });
-          await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ cobrancaStatus: 'pago' }).catch(() => {});
-        }
-      }
-    }
-  }
+  if (statusPagamento === 'approved') await confirmarPendenciasPix(paymentId, registro);
 
   return res.status(200).json({
     paymentId,
@@ -1450,7 +1448,7 @@ function pacoteEhFlashServer(pacote) {
 // pendentes OU 8 h estimadas, o que chegar primeiro. O tempo é o trajeto que
 // falta mais 5 min por parada (endereços iguais contam uma vez). Só entra o que
 // ainda não foi entregue. Os mesmos números estão no app (FX_CARGA).
-const CARGA_MAX_PEDIDOS = 30;
+let CARGA_MAX_PEDIDOS = 30;
 const CARGA_MAX_MIN = 8 * 60;
 const CARGA_MIN_PARADA = 5;
 const CARGA_MIN_TRAJETO_PADRAO = 10; // por pedido, quando a rota não tem duração gravada
@@ -1583,6 +1581,7 @@ async function liberarRotasAtrasadasServer() {
       if (!tx.committed || !entregadorRevertidoId) continue;
 
       liberadas.push({ lojistaUid, rotaId, entregadorId: entregadorRevertidoId });
+      await livroRef(lojistaUid, rotaId, 'entregadorId').remove();
       await db.ref(`usuarios/${entregadorRevertidoId}/rotas/${rotaId}`).remove().catch(() => {});
       // Entra na taxa de conclusão do entregador (ver fxTaxaConclusao no app).
       await db.ref(`usuarios/${entregadorRevertidoId}/rotasNaoConcluidas/${rotaId}`).set({ motivo: 'prazo', em: agora }).catch(() => {});
@@ -1644,6 +1643,510 @@ function gerarProtocoloTransacaoServer() {
   const ts = Date.now().toString(36).toUpperCase();
   const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
   return `TX-${ts}-${rand}`;
+}
+
+// ===== [LIVRO-CAIXA DAS ROTAS] (segurança 1, 28/12/2026) =====
+// Todo pagamento, estorno e repasse de rota sai daqui, nunca do que o app grava em "rotas" ou "pacotes".
+//   rotasPagas/{loja}/{rota}      o que foi pago, quem está com a rota e o desfecho de cada pedido
+//   pedidosPagos/{loja}/{pedido}  a rota paga em que o pedido está, até ele ter desfecho
+// Os dois ficam sem regra no banco: só o servidor lê e grava.
+const TAXA_CANCELAMENTO_ENVIO = 5;
+const idValido = (v) => typeof v === 'string' && v.length > 0 && v.length <= 128 && !/[.#$/[\]\u0000-\u001f\u007f]/.test(v);
+const livroRef = (lojaUid, rotaId, resto = '') => db.ref(`rotasPagas/${lojaUid}/${rotaId}${resto ? `/${resto}` : ''}`);
+async function lerLivro(lojaUid, rotaId) {
+  if (!idValido(String(lojaUid || '')) || !idValido(String(rotaId || ''))) return null;
+  const livro = (await livroRef(lojaUid, rotaId).once('value')).val();
+  return livro?.pago === true ? livro : null;
+}
+function erroDinheiro(motivo, extra = {}) {
+  return Object.assign(new Error(motivo), { motivo, extra });
+}
+
+// Mesma tabela de preço do app (calcularComponentesFrete): se mudar lá, muda aqui.
+const FRETE_MINIMO = { Standard: 5, Flash: 9 };
+const FRETE_KM_MINIMO = 4;
+const FRETE_VEICULO = {
+  Standard: { Patinete: -0.8, Bicicleta: -0.6, Moto: 0, Carro: 5, Van: 8 },
+  Flash: { Patinete: 0, Bicicleta: 0, Moto: 0, Carro: 8, Van: 12 }
+};
+function componentesFreteServer(servicoRaw, veiculo, km, r = REGRAS) {
+  const servico = FRETE_MINIMO[servicoRaw] ? servicoRaw : 'Standard';
+  const base = km <= FRETE_KM_MINIMO ? FRETE_MINIMO[servico] : reais(km * r[`km${servico}`]);
+  const bruto = reais(Math.max(FRETE_MINIMO[servico], base + (FRETE_VEICULO[servico][veiculo] || 0)));
+  const taxaEntregador = reais(bruto * r.taxaEntregador / 100);
+  const comissao = reais(calcularTaxaPlataformaAlvo(bruto, r));
+  const subtotal = reais(bruto + comissao);
+  return { frete: reais(subtotal + reais(subtotal * 0.0099)), repasse: reais(bruto - taxaEntregador), comissao, taxaEntregador };
+}
+// O preço gravado no pedido vem do app da loja: aqui ele é conferido antes de receber o pagamento.
+function conferirPrecoServer(pacote, precoLivre) {
+  const frete = reais(pacote.valorFrete);
+  if (!(frete > 0) || frete > 9999) return null;
+  const repasse = pacote.repasseEntregador === undefined || pacote.repasseEntregador === null ? null : reais(pacote.repasseEntregador);
+  if (precoLivre && (repasse === null || repasse === frete)) return { frete, repasse: frete, comissao: 0, taxaEntregador: 0 };
+  const km = Math.max(0, Number(pacote.distanciaKm) || 0);
+  // A distância é gravada com duas casas: testa as pontas do arredondamento.
+  for (const r of [REGRAS, ...REGRAS_ANTIGAS]) {
+    for (const d of [km, km - 0.005, km + 0.005]) {
+      const c = componentesFreteServer(pacote.servico, pacote.veiculo, Math.max(0, d), r);
+      if (Math.abs(c.frete - frete) <= 0.05 && (repasse === null || Math.abs(c.repasse - repasse) <= 0.05)) return { ...c, frete };
+    }
+  }
+  return null;
+}
+
+// Confere os pedidos e monta o que a loja vai pagar. Nada do valor vem do app.
+async function prepararRotaServer(lojaUid, body) {
+  const rotaId = String(body?.rotaId || '');
+  const ids = Array.isArray(body?.envioIds) ? body.envioIds.map(String) : [];
+  if (!idValido(rotaId) || !ids.length || ids.some((v) => !idValido(v)) || new Set(ids).size !== ids.length) throw erroDinheiro('invalido');
+  const [status, livre, existe] = await Promise.all([`usuarios/${lojaUid}/status`, `lojasPrecoLivre/${lojaUid}`, `usuarios/${lojaUid}/rotas/${rotaId}`]
+    .map(async (c) => (await db.ref(c).once('value')).val()));
+  if (status === 'suspenso') throw erroDinheiro('suspensa');
+  if (existe) throw erroDinheiro('ja_paga');
+  const itens = {};
+  const locais = {};
+  await carregarRegras(true);
+  if (ids.length > CARGA_MAX_PEDIDOS) throw erroDinheiro('limite');
+  await Promise.all(ids.map(async (id) => {
+    const [pacote, ponteiro] = await Promise.all([db.ref(`usuarios/${lojaUid}/pacotes/${id}`).once('value'), db.ref(`pedidosPagos/${lojaUid}/${id}`).once('value')]);
+    const p = pacote.val();
+    if (!p) throw erroDinheiro('pedido', { envioId: id });
+    // Rota paga que não chegou a ser publicada (o servidor caiu no meio): publica agora.
+    if (ponteiro.exists()) await publicarRotaServer(lojaUid, String(ponteiro.val()));
+    if (ponteiro.exists() || ['ENTREGUE', 'CONCLUIDO', 'CANCELADO', 'EM_ROTA'].includes(String(p.statusRaw || p.status || '').toUpperCase())) throw erroDinheiro('ja_em_rota', { envioId: id });
+    if (CIDADES_ATENDIDAS.length && !CIDADES_ATENDIDAS.includes(normCidade(p.cidadeDestino || p.cidade))) throw erroDinheiro('cidade', { envioId: id });
+    // Coleta em outro endereço: vale para a rota inteira, com a localização aproximada para os entregadores.
+    locais[id] = p.coletaOutro ? JSON.stringify({ bairro: textoLimpo(p.coletaOutro.bairro, 80), cidade: textoLimpo(p.coletaOutro.cidade, 80), geo: geoAproximada(p.origemGeo) }) : '';
+    const preco = conferirPrecoServer(p, livre === true);
+    if (!preco) throw erroDinheiro('preco', { envioId: id });
+    itens[id] = preco;
+  }));
+  if (new Set(Object.values(locais)).size > 1) throw erroDinheiro('coleta');
+  const num = (v, max) => Math.min(max, Math.max(0, Number(v) || 0));
+  const coletaEm = Number(body?.coletaEm) || 0;
+  return {
+    rotaId, ids, itens,
+    total: reais(ids.reduce((t, id) => t + itens[id].frete, 0)),
+    distanciaTotal: num(body?.distanciaTotal, 5000), duracaoTotal: num(body?.duracaoTotal, 10000),
+    coletaEm: coletaEm > Date.now() && coletaEm - Date.now() <= COLETA_MAX_FUTURO_MS ? coletaEm : null,
+    coletaLocal: locais[ids[0]] ? JSON.parse(locais[ids[0]]) : null
+  };
+}
+function totaisLivro(livro) {
+  const vivos = Object.values(livro.pacotes || {}).filter((p) => p.estado !== 'cancelado');
+  const soma = (campo) => reais(vivos.reduce((t, p) => t + (Number(p[campo]) || 0), 0));
+  return { totalFrete: soma('frete'), totalRepasseEntregador: soma('repasse'), comissaoPlataforma: soma('comissao'), taxaPlataformaEntregador: soma('taxaEntregador') };
+}
+async function soltarPedidos(lojaUid, rotaId, ids) {
+  await Promise.all(ids.map((id) => db.ref(`pedidosPagos/${lojaUid}/${id}`).transaction((v) => (v === null || v === rotaId ? null : undefined))));
+}
+// Um pedido só entra em uma rota paga por vez, mesmo com dois pagamentos ao mesmo tempo.
+async function reservarPedidos(lojaUid, rotaId, ids) {
+  const r = await Promise.all(ids.map((id) => db.ref(`pedidosPagos/${lojaUid}/${id}`).transaction((v) => (v === null || v === rotaId ? rotaId : undefined))));
+  if (r.every((x) => x.committed)) return true;
+  await soltarPedidos(lojaUid, rotaId, ids.filter((_, i) => r[i].committed));
+  return false;
+}
+function novoLivro(prep, forma, paymentId, pago) {
+  return {
+    pago, forma, paymentId, total: prep.total, criadoEm: Date.now(), ids: prep.ids,
+    pacotes: Object.fromEntries(prep.ids.map((id) => [id, prep.itens[id]])),
+    distanciaTotal: prep.distanciaTotal, duracaoTotal: prep.duracaoTotal, coletaEm: prep.coletaEm || null, coletaLocal: prep.coletaLocal || null
+  };
+}
+// Campos da viagem anterior que não podem seguir para a rota nova (mesma lista do app: FX_CAMPOS_DEVOLUCAO).
+const CAMPOS_DEVOLUCAO = ['devolucaoStatus', 'motivoDevolucao', 'motivoDevolucaoDetalhe', 'registroAusencia', 'devolucaoSolicitadaEm', 'devolucaoConfirmadaEm', 'codigoConfirmacaoDevolucao', 'devolucaoFretePagoEm', 'devolucaoPixPaymentId', 'devolucaoCreditoEfetuadoEm', 'devolvidoEm', 'corridaIniciadaEm'];
+// Link de rastreio de cada pedido e limpeza da viagem anterior. Fica aqui, e não no app, porque o Pix pode cair
+// com o app da loja fechado: sem isto o cliente ficaria sem link.
+async function prepararPedidosDaRota(lojaUid, rotaId, livro, agora) {
+  const [perfil, tokensR] = await Promise.all([
+    Promise.all(['loja', 'nome'].map(async (c) => (await db.ref(`usuarios/${lojaUid}/${c}`).once('value')).val())),
+    // Duas confirmações ao mesmo tempo usam os mesmos links.
+    livroRef(lojaUid, rotaId, 'tokens').transaction((v) => v || Object.fromEntries(livro.ids.map((id) => [id, crypto.randomUUID().replace(/-/g, '')])))
+  ]);
+  const tokens = tokensR.snapshot.val() || {};
+  const lojaNome = String(perfil[0] || perfil[1] || 'Loja');
+  const updates = {};
+  const pacotes = {};
+  let tipoFluxo = 'entrega';
+  await Promise.all(livro.ids.map(async (id, idx) => {
+    const base = `usuarios/${lojaUid}/pacotes/${id}`;
+    const p = (await db.ref(base).once('value')).val() || {};
+    const reversa = p.tipoFluxo === 'coleta_reversa';
+    if (reversa) tipoFluxo = 'coleta_reversa';
+    Object.assign(updates, { [`${base}/status`]: 'BUSCANDO', [`${base}/statusRaw`]: 'BUSCANDO', [`${base}/rotaId`]: rotaId, [`${base}/atualizadoEm`]: agora, [`${base}/tokenRastreio`]: tokens[id] });
+    CAMPOS_DEVOLUCAO.forEach((k) => { updates[`${base}/${k}`] = null; });
+    if (p.devolucaoStatus) {
+      updates[`${base}/ultimaDevolucao`] = { status: p.devolucaoStatus, motivo: p.motivoDevolucao || null, rotaId: p.rotaId || null };
+      updates[`${base}/naoReconhecidoEm`] = null;
+      if (p.cobrancaEntrega && p.cobrancaEntrega.status !== 'pago') ['escolhaCliente', 'valorCongelado'].forEach((k) => { updates[`${base}/cobrancaEntrega/${k}`] = null; });
+    }
+    if (p.esperaEntrega && p.esperaEntrega.esperaStatus !== 'pago' && p.esperaEntrega.subirStatus !== 'pago') updates[`${base}/esperaEntrega`] = null;
+
+    let enderecoDestino = null;
+    if (!reversa && idValido(String(p.clienteId || ''))) {
+      const c = (await db.ref(`usuarios/${lojaUid}/clientes/${p.clienteId}`).once('value')).val() || {};
+      enderecoDestino = {
+        cep: c.cep || p.cepDestino || '', rua: c.rua || '', num: c.num || p.numero || '', bairro: c.bairro || p.bairroDestino || '',
+        cidade: c.cidade || p.cidadeDestino || '', uf: c.uf || '', comp: c.comp || p.complemento || ''
+      };
+    }
+    // Pedidos para o mesmo endereço contam como uma parada só. Na coleta reversa o que varia é a origem.
+    const endereco = String((reversa ? p.origemCompleta || p.origemEndereco : p.destinoCompleto || p.destinoEndereco) || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const cobranca = p.cobrancaEntrega;
+    pacotes[id] = {
+      destinatario: String(p.destinatario || 'Cliente'), destinoChave: endereco || id, status: 'BUSCANDO', ordem: idx + 1, criadoEm: agora,
+      codigoConfirmacaoEntrega: String(p.codigoConfirmacaoEntrega || ''), codigoConfirmacaoRetirada: String(p.codigoConfirmacaoRetirada || ''),
+      geo: (reversa ? p.origemGeo : p.destinoGeo) || null, enderecoDestino,
+      ...(cobranca?.ativa ? { cobrancaAtiva: true, cobrancaValor: Number(cobranca.valor) || 0, cobrancaFormas: Array.isArray(cobranca.formasAceitas) ? cobranca.formasAceitas : [] } : {})
+    };
+    updates[`rastreioToken/${tokens[id]}`] = { rotaId, pacoteId: id, lojistaUid: lojaUid };
+    const whatsapp = normalizarWhatsappServer(p.whatsapp);
+    if (whatsapp) updates[`pedidosPorCliente/${whatsapp}/${tokens[id]}`] = { lojistaNome: lojaNome, criadoEm: agora, lojistaUid: lojaUid, rotaId, pacoteId: id };
+  }));
+  updates[`rastreioPublico/${rotaId}`] = {
+    lojaNome, statusRota: 'BUSCANDO', tipoFluxo, coletaConfirmada: false, entregadorNome: null, entregadorGeo: null,
+    distanciaKm: Number(livro.distanciaTotal) || null, duracaoMin: Number(livro.duracaoTotal) || null, totalParadas: livro.ids.length, atualizadoEm: agora, pacotes
+  };
+  return { tokens, updates };
+}
+async function publicarRotaServer(lojaUid, rotaId) {
+  const livro = await lerLivro(lojaUid, rotaId);
+  const rotaRef = db.ref(`usuarios/${lojaUid}/rotas/${rotaId}`);
+  if (!livro || livro.publicadaEm || (await rotaRef.once('value')).exists()) return;
+  const agora = Date.now();
+  const saldo = livro.forma === 'saldo';
+  const pedidos = await prepararPedidosDaRota(lojaUid, rotaId, livro, agora);
+  const updates = {
+    ...pedidos.updates,
+    [`usuarios/${lojaUid}/rotas/${rotaId}`]: {
+      id: rotaId, pacoteIds: livro.ids, quantidade: livro.ids.length, ...totaisLivro(livro),
+      distanciaTotal: livro.distanciaTotal || 0, duracaoTotal: livro.duracaoTotal || 0,
+      pagamento: 'APROVADO', status: 'BUSCANDO', criadoEm: livro.criadoEm, coletaEm: livro.coletaEm || null, coletaLocal: livro.coletaLocal || null, atualizadoEm: agora,
+      pagamentoProvider: saldo ? 'saldo-interno' : 'mercadopago', pagamentoId: livro.paymentId, pagamentoStatus: 'approved',
+      creditoCarteiraAplicado: saldo ? livro.total : 0, valorPixPago: saldo ? 0 : livro.total,
+      tokensRastreio: pedidos.tokens
+    }
+  };
+  await db.ref().update(updates);
+  await livroRef(lojaUid, rotaId, 'publicadaEm').set(agora);
+}
+async function pagarRotaSaldoServer(lojaUid, body) {
+  const prep = await prepararRotaServer(lojaUid, body);
+  if (!(await reservarPedidos(lojaUid, prep.rotaId, prep.ids))) throw erroDinheiro('ja_em_rota');
+  // "pago" só vira true depois do débito: até lá o livro não vale para aceite nem para estorno.
+  const trava = await livroRef(lojaUid, prep.rotaId).transaction((v) => (v ? undefined : novoLivro(prep, 'saldo', `saldo_${Date.now()}`, false)));
+  if (!trava.committed) throw erroDinheiro('ja_paga');
+  const saiu = await debitarSaldoLivreServer(lojaUid, prep.total, true);
+  if (saiu < prep.total) {
+    await livroRef(lojaUid, prep.rotaId).remove();
+    await soltarPedidos(lojaUid, prep.rotaId, prep.ids);
+    const saldo = Number((await db.ref(`usuarios/${lojaUid}/financeiro/saldo`).once('value')).val() || 0);
+    throw erroDinheiro('saldo', { livre: Math.max(0, reais(saldo - await saquesPendentesServer(lojaUid))), valor: prep.total });
+  }
+  await livroRef(lojaUid, prep.rotaId, 'pago').set(true);
+  await extratoServer(lojaUid, { tipo: 'DEBITO', valor: prep.total, descricao: `Pagamento da rota ${prep.rotaId} com saldo` });
+  await publicarRotaServer(lojaUid, prep.rotaId);
+  return { ok: true, total: prep.total };
+}
+// Pix aprovado: publica a rota uma vez só. Se um pedido já saiu por outro pagamento, o valor vira saldo da loja.
+async function publicarRotaPixServer(paymentId, registro) {
+  const lojaUid = String(registro.tenantId);
+  const rotaId = String(registro.rotaId);
+  const virarSaldo = async () => {
+    const trava = await db.ref(`mp_payments/${paymentId}/viraSaldoEm`).transaction((v) => (v ? undefined : Date.now()));
+    if (trava.committed) {
+      await ajustarSaldoUsuarioServer(lojaUid, reais(registro.total));
+      await extratoServer(lojaUid, { tipo: 'CREDITO', metodo: 'pix', valor: reais(registro.total), descricao: `Pix da rota ${rotaId} devolvido ao saldo`, paymentIdMp: String(paymentId) });
+    }
+    return { publicada: false, viraSaldo: true };
+  };
+  if (registro.viraSaldoEm) return { publicada: false, viraSaldo: true };
+  let livro = await lerLivro(lojaUid, rotaId);
+  if (livro && livro.paymentId !== String(paymentId)) return virarSaldo();
+  if (!livro) {
+    let prep = registro.prep;
+    if (!prep) {
+      try { prep = await prepararRotaServer(lojaUid, registro); } catch (err) { if (err.motivo) return virarSaldo(); throw err; }
+    }
+    const vivos = await Promise.all(prep.ids.map(async (id) => (await db.ref(`usuarios/${lojaUid}/pacotes/${id}/valorFrete`).once('value')).exists()));
+    if (vivos.includes(false) || !(await reservarPedidos(lojaUid, rotaId, prep.ids))) return virarSaldo();
+    const trava = await livroRef(lojaUid, rotaId).transaction((v) => (v ? undefined : { ...novoLivro(prep, 'pix', String(paymentId), true), ...(registro.simulado ? { simulado: true } : {}) }));
+    if (!trava.committed) {
+      livro = (await livroRef(lojaUid, rotaId).once('value')).val();
+      if (livro?.paymentId !== String(paymentId)) return virarSaldo();
+    }
+  }
+  await publicarRotaServer(lojaUid, rotaId);
+  return { publicada: true };
+}
+
+// Registra o desfecho uma vez só. Devolve true para quem registrou.
+async function fecharPedidoLivro(lojaUid, rotaId, envioId, estado) {
+  const r = await livroRef(lojaUid, rotaId, `pacotes/${envioId}`).transaction((p) => {
+    if (p === null) return null;
+    return p.estado ? undefined : { ...p, estado, estadoEm: Date.now() };
+  });
+  if (!r.committed || !r.snapshot.exists()) return false;
+  await soltarPedidos(lojaUid, rotaId, [envioId]);
+  return true;
+}
+async function estornarPedidoServer(lojaUid, rotaId, envioId, taxa) {
+  const livro = await lerLivro(lojaUid, rotaId);
+  const item = livro?.pacotes?.[envioId];
+  if (!item || !(await fecharPedidoLivro(lojaUid, rotaId, envioId, 'cancelado'))) return null;
+  await ajustarSaldoUsuarioServer(lojaUid, reais(item.frete - taxa));
+  await extratoServer(lojaUid, { tipo: 'CREDITO', valor: item.frete, descricao: `Estorno do pedido #${envioId} cancelado (rota #${rotaId})` });
+  if (taxa > 0) await extratoServer(lojaUid, { tipo: 'DEBITO', valor: taxa, descricao: `Taxa de cancelamento: pedido #${envioId} (rota #${rotaId})` });
+  return { estorno: item.frete, taxa };
+}
+async function cancelarPedidoServer(lojaUid, envioId, motivo = '') {
+  const rotaId = String((await db.ref(`pedidosPagos/${lojaUid}/${envioId}`).once('value')).val() || '');
+  if (!rotaId) return { estorno: 0, taxa: 0 };
+  const { dados: pacote } = await resolverEnvioLojista(lojaUid, envioId);
+  // O pacote está com o entregador e a ida já foi feita: a devolução termina primeiro.
+  if (['DEVOLUCAO_SOLICITADA', 'DEVOLUCAO_CONFIRMADA', 'DEVOLUCAO_PIX_PAGO'].includes(String(pacote?.devolucaoStatus || ''))) throw erroDinheiro('devolucao');
+  const r = await estornarPedidoServer(lojaUid, rotaId, envioId, Number(pacote?.corridaIniciadaEm) > 0 ? TAXA_CANCELAMENTO_ENVIO : 0);
+  if (!r) return { estorno: 0, taxa: 0 };
+
+  const livro = await lerLivro(lojaUid, rotaId);
+  const agora = Date.now();
+  const restantes = livro.ids.filter((id) => livro.pacotes[id]?.estado !== 'cancelado');
+  const entregadorId = String(livro.entregadorId || '');
+  const updates = {
+    [`usuarios/${lojaUid}/pacotes/${envioId}`]: null,
+    // O pedido some: isto é o que a rota cancelada e o console mostram depois.
+    [`usuarios/${lojaUid}/cancelamentos/${envioId}`]: {
+      motivo: motivo || 'Outro motivo', destinatario: textoLimpo(pacote?.destinatario, 120), bairro: textoLimpo(pacote?.bairroDestino || pacote?.cidadeDestino, 80),
+      rotaId, entregadorId, valorFrete: r.estorno, estorno: r.estorno, taxa: r.taxa, em: agora
+    }
+  };
+  const rotaLoja = `usuarios/${lojaUid}/rotas/${rotaId}`;
+  if ((await db.ref(rotaLoja).once('value')).exists()) {
+    const campos = { ...totaisLivro(livro), pacoteIds: restantes, quantidade: restantes.length, atualizadoEm: agora, ...(restantes.length ? {} : { status: 'CANCELADA', pagamentoStatus: 'CANCELADA' }) };
+    const copias = [rotaLoja];
+    if (entregadorId && (await db.ref(`usuarios/${entregadorId}/rotas/${rotaId}`).once('value')).exists()) copias.push(`usuarios/${entregadorId}/rotas/${rotaId}`);
+    copias.forEach((base) => Object.keys(campos).forEach((k) => { updates[`${base}/${k}`] = campos[k]; }));
+  }
+  await db.ref().update(updates);
+  // Era o último pedido em aberto e os outros já foram entregues: a rota fecha e o entregador recebe.
+  if (entregadorId && restantes.length && restantes.every((id) => livro.pacotes[id]?.estado)) {
+    const fim = {};
+    [rotaLoja, `usuarios/${entregadorId}/rotas/${rotaId}`].forEach((base) => {
+      Object.assign(fim, { [`${base}/status`]: 'CONCLUIDO', [`${base}/pagamentoStatus`]: 'CONCLUIDO', [`${base}/concluidaEm`]: agora });
+    });
+    fim[`rastreioPublico/${rotaId}/statusRota`] = 'CONCLUIDO';
+    await db.ref().update(fim);
+    await creditarRotaServer(lojaUid, rotaId, entregadorId);
+  }
+  return r;
+}
+async function creditarRotaServer(lojaUid, rotaId, entregadorId) {
+  const livro = await lerLivro(lojaUid, rotaId);
+  const saldoAgora = async () => Number((await db.ref(`usuarios/${entregadorId}/financeiro/saldo`).once('value')).val() || 0);
+  if (!livro || String(livro.entregadorId || '') !== entregadorId) return { creditado: false, motivo: 'sem_pagamento', saldoAtualizado: await saldoAgora(), valorCreditado: 0 };
+  if (livro.creditadoEm) return { creditado: false, jaCreditado: true, saldoAtualizado: await saldoAgora() };
+  // Devolução conta como viagem feita (regra do dono, 23/12). Só paga com a rota inteira resolvida.
+  let valor = 0;
+  for (const id of livro.ids) {
+    const p = livro.pacotes[id] || {};
+    if (!p.estado && (await resolverEnvioLojista(lojaUid, id)).dados) return { creditado: false, saldoAtualizado: await saldoAgora(), valorCreditado: 0 };
+    if (['entregue', 'devolvido'].includes(p.estado)) valor = reais(valor + Number(p.repasse));
+  }
+  if (valor <= 0) return { creditado: false, saldoAtualizado: await saldoAgora(), valorCreditado: 0 };
+  const trava = await livroRef(lojaUid, rotaId, 'creditadoEm').transaction((v) => (v ? undefined : Date.now()));
+  if (!trava.committed) return { creditado: false, jaCreditado: true, saldoAtualizado: await saldoAgora() };
+
+  // Primeiro abate a dívida em dinheiro; só o que sobra vira saldo livre.
+  const divida = Number((await db.ref(`usuarios/${entregadorId}/financeiro/divida`).once('value')).val() || 0);
+  const abatimentoDivida = reais(Math.min(valor, Math.max(0, divida)));
+  if (abatimentoDivida > 0) await abaterDividaServer(entregadorId, abatimentoDivida);
+  const livre = reais(valor - abatimentoDivida);
+  if (livre > 0) await ajustarSaldoUsuarioServer(entregadorId, livre);
+
+  const agora = Date.now();
+  const updates = { [`usuarios/${entregadorId}/financeiro/atualizadoEm`]: agora };
+  for (const base of [`usuarios/${entregadorId}/rotas/${rotaId}`, `usuarios/${lojaUid}/rotas/${rotaId}`]) {
+    if (!(await db.ref(base).once('value')).exists()) continue;
+    Object.assign(updates, { [`${base}/creditoEntregadorValor`]: valor, [`${base}/creditoEntregadorEfetuadoEm`]: agora, [`${base}/atualizadoEm`]: agora });
+    if (base.startsWith(`usuarios/${entregadorId}/`)) updates[`${base}/creditoEntregadorAbatimentoDivida`] = abatimentoDivida;
+  }
+  await db.ref().update(updates);
+  await extratoServer(entregadorId, { tipo: 'CREDITO', valor, descricao: `Rota ${rotaId} finalizada`, criadoEm: agora });
+  // O desconto da dívida também entra no extrato, senão a soma não bate com o saldo.
+  if (abatimentoDivida > 0) await extratoServer(entregadorId, { tipo: 'DEBITO', valor: abatimentoDivida, descricao: `Desconto do dinheiro recebido em entregas (rota ${rotaId})`, criadoEm: agora + 1 });
+  return { creditado: true, saldoAtualizado: await saldoAgora(), valorCreditado: valor, abatimentoDivida };
+}
+// Taxa paga por Pix fica guardada no livro até a entrega ser confirmada com o código.
+async function guardarTaxasServer(lojaUid, rotaId, envioId, taxas) {
+  await livroRef(lojaUid, rotaId, `pacotes/${envioId}`).transaction((p) => (p === null ? null
+    : { ...p, taxaEspera: reais((Number(p.taxaEspera) || 0) + taxas.espera), taxaPorta: reais((Number(p.taxaPorta) || 0) + taxas.porta) }));
+}
+async function liberarTaxasServer(lojaUid, rotaId, envioId, entregadorId) {
+  for (const [campo, flag, texto] of [['taxaPorta', 'subidaCreditoLiberadoEm', 'Taxa de entrega na porta liberada'], ['taxaEspera', 'esperaCreditoLiberadoEm', 'Taxa de espera liberada']]) {
+    let valor = 0;
+    const r = await livroRef(lojaUid, rotaId, `pacotes/${envioId}/${campo}`).transaction((v) => { valor = reais(v); return v === null ? null : 0; });
+    if (!r.committed || valor <= 0) continue;
+    await ajustarSaldoUsuarioServer(entregadorId, valor);
+    await extratoServer(entregadorId, { tipo: 'CREDITO', metodo: 'pix', valor, descricao: `${texto} (pedido #${envioId})`, remetente: 'Cliente (Pix)', destinatario: 'Você (entregador)' });
+    await syncEnvioFields(lojaUid, envioId, { [`esperaEntrega/${flag}`]: Date.now() });
+  }
+}
+// Frete de volta pago: credita o entregador e libera o código, uma vez só.
+async function pagarVoltaServer(lojaUid, rotaId, envioId, valor, creditar, paymentId = '') {
+  const livro = await lerLivro(lojaUid, rotaId);
+  if (!livro?.entregadorId || !livro.pacotes?.[envioId]) return null;
+  const codigo = String(crypto.randomInt(1000, 10000));
+  const r = await livroRef(lojaUid, rotaId, `pacotes/${envioId}/volta`).transaction((v) => (v ? undefined : { codigo, em: Date.now(), valor, paymentId }));
+  // O aviso do Mercado Pago e a tela podem chegar juntos: o mesmo Pix não conta como pago em dobro.
+  if (!r.committed) return { codigo: String(r.snapshot.val()?.codigo || ''), novo: Boolean(paymentId) && r.snapshot.val()?.paymentId === paymentId };
+  if (creditar) {
+    await ajustarSaldoUsuarioServer(livro.entregadorId, valor);
+    await extratoServer(livro.entregadorId, { tipo: 'CREDITO', valor, descricao: `Frete de volta da devolução (pedido #${envioId})` });
+  }
+  await syncEnvioFields(lojaUid, envioId, { devolucaoStatus: 'DEVOLUCAO_PIX_PAGO', codigoConfirmacaoDevolucao: codigo, devolucaoFretePagoEm: Date.now() });
+  return { codigo, novo: true };
+}
+
+// ===== [SAQUES E CRÉDITO MANUAL] =====
+async function solicitarSaqueServer(uid, valorBruto) {
+  const valor = reais(valorBruto);
+  if (!(valor > 0) || valor > 100000) throw erroDinheiro('valor');
+  const u = (await db.ref(`usuarios/${uid}`).once('value')).val() || {};
+  if (u.status === 'suspenso') throw erroDinheiro('suspensa');
+  const fin = u.financeiro || {};
+  const pix = fin.pix || {};
+  if (!pix.tipo || !pix.chave || !pix.titular || !pix.instituicao || !pix.cidade) throw erroDinheiro('pix');
+  if (Number(fin.divida) > 0) throw erroDinheiro('divida', { divida: reais(fin.divida) });
+  if (Object.values(u.rotas || {}).some((r) => Number(r?.valorCobrancaDinheiro) > 0 && normalizarStatusRotaServer(r.status || r.pagamentoStatus) === 'EM_ROTA')) throw erroDinheiro('rota_dinheiro');
+  const txt = (v) => String(v || '').slice(0, 140);
+  const id = db.ref(`usuarios/${uid}/saques`).push().key;
+  const saldo = Number(fin.saldo) || 0;
+  let livre = 0;
+  // Dentro da transação: dois pedidos ao mesmo tempo não passam do saldo.
+  const r = await db.ref(`usuarios/${uid}/saques`).transaction((no) => {
+    const presos = Object.values(no || {}).reduce((t, s) => t + ((s?.status || 'solicitado') === 'solicitado' ? Number(s?.valor) || 0 : 0), 0);
+    livre = Math.max(0, reais(saldo - presos));
+    if (no !== null && valor > livre) return undefined;
+    if (no === null && valor > saldo) return null;
+    return { ...(no || {}), [id]: { id, valor, pixTipo: txt(pix.tipo), pixChave: txt(pix.chave), pixTitular: txt(pix.titular), pixInstituicao: txt(pix.instituicao), pixCidade: txt(pix.cidade), status: 'solicitado', solicitadoEm: Date.now() } };
+  });
+  if (!r.committed || !r.snapshot.val()?.[id]) throw erroDinheiro('saldo', { livre });
+  return { ok: true, id };
+}
+function horaDoIdPix(id) {
+  const m = /^E\d{8}(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})[A-Za-z0-9]{11}$/.exec(id || '');
+  if (!m) return 0;
+  const [a, mes, d, h, min] = m.slice(1).map(Number);
+  const ts = Date.UTC(a, mes - 1, d, h, min);
+  const c = new Date(ts);
+  return c.getUTCMonth() === mes - 1 && c.getUTCDate() === d && h < 24 && min < 60 ? ts : 0;
+}
+function pixMascaraServer(tipo, chave) {
+  const c = String(chave || '');
+  const n = c.replace(/\D/g, '');
+  return tipo === 'cpf' && n.length === 11 ? `***.${n.slice(3, 6)}.${n.slice(6, 9)}-**` : c;
+}
+// Registra o Pix que o administrador já fez no banco: debita a carteira e trava o comprovante.
+async function pagarSaqueServer(requester, body) {
+  const [uid, saqueId, e2e] = [body.uid, body.saqueId, body.e2e].map((v) => String(v || ''));
+  if (!idValido(uid) || !idValido(saqueId)) throw erroDinheiro('invalido');
+  const pagoEm = horaDoIdPix(e2e);
+  if (!pagoEm || pagoEm > Date.now() + 10 * 60000) throw erroDinheiro('e2e');
+  const anexo = body.anexo || {};
+  if (!String(anexo.url || '').startsWith('https://firebasestorage.googleapis.com/') || !String(anexo.url).includes('comprovantesSaque') || !/^[0-9a-f]{64}$/.test(String(anexo.sha256 || ''))) throw erroDinheiro('anexo');
+  const [u, controle, empresa] = await Promise.all([`usuarios/${uid}`, 'saquesControle', 'saquesEmpresa'].map(async (c) => (await db.ref(c).once('value')).val()));
+  const s = u?.saques?.[saqueId];
+  if (!s || controle?.[uid]?.[saqueId]) throw erroDinheiro('mudou');
+  if (!empresa?.nome || !empresa?.documento || !empresa?.banco) throw erroDinheiro('empresa');
+  const jaPago = (s.status || 'solicitado') === 'pago';
+  const valor = reais(s.valor);
+  if (reais(body.valor) !== valor || String(body.pixChave || '') !== String(s.pixChave || '')) throw erroDinheiro('dados');
+  if (s.solicitadoEm && pagoEm < s.solicitadoEm - 10 * 60000) throw erroDinheiro('e2e');
+  if (Object.values(controle || {}).some((l) => Object.values(l || {}).some((c) => c?.e2e === e2e))) throw erroDinheiro('repetido');
+  // Pedido feito com o Pix incompleto: completa com o cadastro, só se a chave ainda for a mesma.
+  const igual = (c) => String(c || '').toLowerCase().replace(/[^0-9a-z@]/g, '');
+  const cad = s.pixChave && igual(u.financeiro?.pix?.chave) === igual(s.pixChave) ? u.financeiro.pix : {};
+  const nome = String((/^entrega/i.test(u.tipo || '') ? u.nome : u.loja || u.nome) || 'Usuário');
+  const base = {
+    e2e, valor, pagoEm, nome, titular: s.pixTitular || cad.titular || '', banco: s.pixInstituicao || cad.instituicao || '', cidade: s.pixCidade || cad.cidade || '',
+    pixTipo: s.pixTipo || '', pixChave: s.pixChave || '', solicitadoEm: Number(s.solicitadoEm) || 0,
+    protocolo: (jaPago && s.protocolo) || (Number(s.solicitadoEm) > 0
+      ? `TX-${Number(s.solicitadoEm).toString(36).toUpperCase()}-${saqueId.replace(/[^0-9a-z]/gi, '').slice(-4).toUpperCase().padStart(4, '0')}` : gerarProtocoloTransacaoServer())
+  };
+  if (!jaPago && (!base.titular || !base.banco || !base.cidade)) throw erroDinheiro('incompleto');
+  base.titular = base.titular || nome;
+  const agora = Date.now();
+  const registro = {
+    ...base, registradoEm: agora, registradoUid: requester.uid, registradoPor: String((await db.ref(`usuarios/${requester.uid}/nome`).once('value')).val() || 'Administrador'),
+    empresa, anexo: { url: String(anexo.url), nome: String(anexo.nome || '').slice(0, 200), sha256: String(anexo.sha256) }
+  };
+  const ctlRef = db.ref(`saquesControle/${uid}/${saqueId}`);
+  if (!(await ctlRef.transaction((v) => (v ? undefined : registro))).committed) throw erroDinheiro('mudou');
+  if (!jaPago) {
+    let saiu = false;
+    await db.ref(`usuarios/${uid}/financeiro/saldo`).transaction((v) => {
+      saiu = false;
+      if (v === null) return null;
+      if (Number(v) < valor) return undefined;
+      saiu = true;
+      return reais(Number(v) - valor);
+    });
+    if (!saiu) { await ctlRef.remove(); throw erroDinheiro('saldo'); }
+  }
+  const conta = `usuarios/${uid}`;
+  const doc = String(empresa.documento);
+  const updates = {
+    [`saquesRecibos/${uid}/${saqueId}`]: { ...base, empresa: { ...empresa, documento: doc.length === 14 && !doc.includes('*') ? pixMascaraServer('cpf', doc) : doc } },
+    [`${conta}/saques/${saqueId}/protocolo`]: base.protocolo,
+    [`${conta}/saques/${saqueId}/idPix`]: e2e
+  };
+  if (!jaPago) Object.assign(updates, { [`${conta}/saques/${saqueId}/status`]: 'pago', [`${conta}/saques/${saqueId}/pagoEm`]: pagoEm });
+  await db.ref().update(updates);
+  if (!jaPago) {
+    await extratoServer(uid, {
+      protocolo: base.protocolo, tipo: 'DEBITO', metodo: 'pix', valor, descricao: `Saque pago via Pix (${base.pixTipo.toUpperCase()}: ${base.pixChave || '--'})`,
+      remetente: 'Flech (saque)', destinatario: base.titular, pixChave: base.pixChave || '--', pixTipo: base.pixTipo.toUpperCase(), idPix: e2e, criadoEm: agora
+    });
+  }
+  return { ok: true, protocolo: base.protocolo, controle: registro };
+}
+async function adicionarCreditoServer(requester, body) {
+  const uid = String(body.uid || '');
+  const chave = String(body.chave || '');
+  const valor = reais(body.valor);
+  if (!idValido(uid) || !/^[\w-]{8,64}$/.test(chave)) throw erroDinheiro('invalido');
+  if (!(valor > 0) || valor > 10000) throw erroDinheiro('valor');
+  if (!(await db.ref(`usuarios/${uid}/tipo`).once('value')).exists()) throw erroDinheiro('invalido');
+  const descricao = textoLimpo(body.descricao, 120) || 'Crédito adicionado pela Flech';
+  // A chave vem da tela: o mesmo pedido enviado duas vezes credita uma só.
+  const trava = await db.ref(`creditosAdmin/${chave}`).transaction((v) => (v ? undefined : { uid, valor, descricao, adminUid: requester.uid, em: Date.now() }));
+  if (trava.committed) {
+    await ajustarSaldoUsuarioServer(uid, valor);
+    await extratoServer(uid, { tipo: 'CREDITO', valor, descricao, origem: 'admin', adminUid: requester.uid });
+  }
+  return { ok: true, saldo: Number((await db.ref(`usuarios/${uid}/financeiro/saldo`).once('value')).val() || 0) };
+}
+
+// Reembolso pelo chamado: a Flech devolve o frete ao saldo da loja, uma vez por rota e nunca acima do que ela pagou.
+async function reembolsarFreteServer(requester, body) {
+  const lojaUid = String(body.lojaUid || '');
+  const rotaId = String(body.rotaId || '');
+  const valor = reais(body.valor);
+  if (!idValido(lojaUid) || !idValido(rotaId)) throw erroDinheiro('invalido');
+  const livro = await lerLivro(lojaUid, rotaId);
+  if (!livro) throw erroDinheiro('sem_pagamento');
+  // Pedido cancelado já foi estornado: sai da conta.
+  const max = totaisLivro(livro).totalFrete;
+  if (!(valor > 0) || valor > max) throw erroDinheiro('valor', { max });
+  const registro = { lojaUid, rotaId, valor, chamadoId: idValido(String(body.chamadoId || '')) ? String(body.chamadoId) : null, adminUid: requester.uid, em: Date.now() };
+  const trava = await db.ref(`reembolsos/${lojaUid}/${rotaId}`).transaction((v) => (v ? undefined : registro));
+  if (!trava.committed) throw erroDinheiro('ja_reembolsada', { valor: Number(trava.snapshot.val()?.valor) || 0 });
+  await ajustarSaldoUsuarioServer(lojaUid, valor);
+  await extratoServer(lojaUid, { tipo: 'CREDITO', valor, descricao: `Reembolso do frete da rota ${rotaId}`, origem: 'reembolso', adminUid: requester.uid });
+  await db.ref(`usuarios/${lojaUid}/notificacoes`).push({ tipo: 'financeiro', titulo: 'Reembolso recebido', mensagem: `R$ ${valor.toFixed(2).replace('.', ',')} da rota ${rotaId} no seu saldo.`, rotaId, lida: false, criadoEm: Date.now() }).catch(() => {});
+  return { ok: true, valor };
 }
 
 async function canAccessTenant(requester, tenantId) {
@@ -1741,6 +2244,8 @@ function ambienteDoTokenMp(token) {
   return String(token || '').startsWith('TEST-') ? 'teste' : 'producao';
 }
 
+// Cada Pix já nasce com o endereço do aviso: não precisa configurar nada no painel do Mercado Pago.
+const AVISO_PIX_URL = 'https://payments-at6nyggd4q-rj.a.run.app/aviso-pix';
 async function criarPagamentoPixMp(token, dados) {
   const response = await fetch('https://api.mercadopago.com/v1/payments', {
     method: 'POST',
@@ -1759,7 +2264,8 @@ async function criarPagamentoPixMp(token, dados) {
         last_name: dados.payerLastName
       },
       date_of_expiration: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-      external_reference: dados.externalReference
+      external_reference: dados.externalReference,
+      notification_url: AVISO_PIX_URL
     })
   });
   const data = await response.json().catch(() => ({}));
@@ -2634,10 +3140,11 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
   }
 
   const path = (req.path || '/').replace(/\/+$/, '') || '/';
-  const rotasValidas = ['/avisos-aparelho', '/contar-anuncio', '/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo', '/pagar-devolucao-saldo'];
+  const rotasValidas = ['/avisos-aparelho', '/contar-anuncio', '/aviso-pix', '/salvar-regras', '/reembolsar-frete', '/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo', '/pagar-devolucao-saldo', '/pagar-rota-saldo', '/cancelar-pedido', '/confirmar-devolucao', '/liberar-rota', '/solicitar-saque', '/pagar-saque', '/admin-adicionar-credito'];
   if (!rotasValidas.includes(path)) {
     return res.status(404).json({ error: 'Not found' });
   }
+  try { await carregarRegras(); } catch (error) { logger.error('carregar_regras_error', error); if (!regrasEm) return res.status(503).json({ error: 'Tente de novo em instantes' }); }
 
   // Login automático do cliente final via link de rastreio (plano 2026-09-28):
   // o cliente clica no link SEM estar logado em nada ainda, então esta rota
@@ -2683,6 +3190,15 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
     }
   }
 
+  if (path === '/aviso-pix') {
+    try {
+      return await avisoPix(req, res);
+    } catch (error) {
+      // Erro 500 faz o Mercado Pago avisar de novo mais tarde.
+      logger.error('aviso_pix_error', error);
+      return res.status(500).json({ error: 'Internal error' });
+    }
+  }
   if (path === '/contar-anuncio') {
     try {
       return await contarAnuncio(req, res);
@@ -2728,6 +3244,50 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
     }
     if (path === '/avisos-aparelho') {
       return await require('./avisos').aparelho(req, res, requester, { db });
+    }
+    // ===== Dinheiro (segurança 1): ver [LIVRO-CAIXA DAS ROTAS] =====
+    if (path === '/pagar-rota-saldo') {
+      return res.status(200).json(await pagarRotaSaldoServer(requester.uid, req.body || {}));
+    }
+    if (path === '/cancelar-pedido') {
+      const envioId = String(req.body?.envioId || '');
+      if (!idValido(envioId)) throw erroDinheiro('invalido');
+      return res.status(200).json({ ok: true, ...(await cancelarPedidoServer(requester.uid, envioId, textoLimpo(req.body?.motivo, 60))) });
+    }
+    if (path === '/solicitar-saque') {
+      return res.status(200).json(await solicitarSaqueServer(requester.uid, req.body?.valor));
+    }
+    if (path === '/pagar-saque' || path === '/admin-adicionar-credito' || path === '/salvar-regras' || path === '/reembolsar-frete') {
+      if (!(await requesterEhMasterOuAdmin(requester))) return res.status(403).json({ error: 'Só o administrador', motivo: 'permissao' });
+      return res.status(200).json(await ({ '/pagar-saque': pagarSaqueServer, '/admin-adicionar-credito': adicionarCreditoServer, '/salvar-regras': salvarRegraServer, '/reembolsar-frete': reembolsarFreteServer }[path])(requester, req.body || {}));
+    }
+    // A loja libera a rota parada, ou o próprio entregador desiste: outro pode aceitar.
+    if (path === '/liberar-rota') {
+      const [lojaUid, rotaId] = [req.body?.lojistaUid, req.body?.rotaId].map((v) => String(v || ''));
+      const livro = await lerLivro(lojaUid, rotaId);
+      if (!livro) return res.status(200).json({ ok: true });
+      if (requester.uid !== lojaUid && requester.uid !== livro.entregadorId) return res.status(403).json({ error: 'Esta rota não é sua', motivo: 'permissao' });
+      if (livro.creditadoEm) throw erroDinheiro('encerrada');
+      await livroRef(lojaUid, rotaId, 'entregadorId').remove();
+      return res.status(200).json({ ok: true });
+    }
+    // O pacote voltou para a loja: só com o frete de volta pago e o código que a loja recebeu.
+    if (path === '/confirmar-devolucao') {
+      const [lojaUid, rotaId, envioId] = [req.body?.tenantId, req.body?.rotaId, req.body?.envioId].map((v) => String(v || ''));
+      const livro = await lerLivro(lojaUid, rotaId);
+      const item = idValido(envioId) ? livro?.pacotes?.[envioId] : null;
+      if (!item || livro.entregadorId !== requester.uid) return res.status(403).json({ error: 'Esta rota não é sua', motivo: 'permissao' });
+      if (!item.volta) throw erroDinheiro('situacao');
+      const digitado = String(req.body?.codigo || '').replace(/[^0-9]/g, '');
+      if (digitado !== String(item.volta.codigo)) throw erroDinheiro('codigo');
+      if (item.estado && item.estado !== 'devolvido') throw erroDinheiro('situacao');
+      const agora = Date.now();
+      // Só quem fecha o pedido limpa os campos: repetir a chamada não mexe em um pedido que já saiu em outra rota.
+      if (await fecharPedidoLivro(lojaUid, rotaId, envioId, 'devolvido')) {
+        await syncEnvioFields(lojaUid, envioId, { devolucaoStatus: 'DEVOLVIDO', devolvidoEm: agora, status: 'PACOTE_NOVO', statusRaw: 'PACOTE_NOVO', rotaId: null });
+        await db.ref(`rastreioPublico/${rotaId}/pacotes/${envioId}`).update({ status: 'DEVOLVIDO', devolvidoEm: agora }).catch(() => {});
+      }
+      return res.status(200).json({ ok: true, devolvidoEm: agora });
     }
     if (path === '/presenca-entrega') {
       return await presencaEntrega(req, res, requester);
@@ -2780,21 +3340,9 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         return res.status(403).json({ error: 'Forbidden tenant access' });
       }
 
-      // valor sempre recalculado a partir dos envios persistidos, nunca do que o cliente mandar
-      const pacotesSnap = await db.ref(`usuarios/${tenantId}/pacotes`).once('value');
-      const pacotesNo = pacotesSnap.val() || {};
-      let total = 0;
-      let contados = 0;
-      envioIds.forEach((id) => {
-        const p = pacotesNo[id];
-        if (p && Number.isFinite(Number(p.valorFrete))) {
-          total += Number(p.valorFrete);
-          contados += 1;
-        }
-      });
-      if (contados !== envioIds.length || total <= 0) {
-        return res.status(422).json({ error: 'Não foi possível validar os envios/valor da rota' });
-      }
+      // Valor conferido no servidor e congelado aqui: mudar o pedido depois não muda o que foi pago.
+      const prep = await prepararRotaServer(String(tenantId), req.body);
+      const total = prep.total;
 
       const usuarioSnap = await db.ref(`usuarios/${tenantId}`).once('value');
       const usuario = usuarioSnap.val() || {};
@@ -2824,6 +3372,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         tenantId,
         rotaId,
         envioIds,
+        prep,
         total,
         ambiente,
         criadoEm: Date.now()
@@ -2859,7 +3408,11 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       if (!rota) {
         return res.status(404).json({ error: 'Rota não encontrada' });
       }
-      const entregadorId = String(rota.entregadorId || rota.aceitoPor || '');
+      const livro = await lerLivro(tenantId, rotaId);
+      const itemLivro = idValido(String(envioId)) ? livro?.pacotes?.[envioId] : null;
+      const entregadorId = String(livro?.entregadorId || '');
+      if (!itemLivro || !entregadorId) return res.status(422).json({ error: 'Esta rota não tem pagamento registrado', motivo: 'sem_pagamento' });
+      if (itemLivro.volta) return res.status(409).json({ error: 'Este frete já foi pago', motivo: 'situacao' });
       const isEntregadorDaRota = Boolean(entregadorId) && requester.uid === entregadorId;
       const allowed = isEntregadorDaRota || await canAccessTenant(requester, tenantId);
       if (!allowed) {
@@ -2871,7 +3424,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         return res.status(422).json({ error: 'Envio sem devolução confirmada pelo lojista' });
       }
 
-      const valorFreteVolta = Number(pacote.valorFrete);
+      const valorFreteVolta = Number(itemLivro.frete);
       if (!Number.isFinite(valorFreteVolta) || valorFreteVolta <= 0) {
         return res.status(422).json({ error: 'Frete do envio inválido para cobrança de devolução' });
       }
@@ -2942,45 +3495,20 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         return res.status(403).json({ error: 'Forbidden tenant access' });
       }
 
-      const data = await consultarPagamentoPixMp(token, paymentId);
+      const simulado = ambiente === 'teste' && req.body?.simular === true;
+      const data = simulado ? { status: 'approved' } : await consultarPagamentoPixMp(token, paymentId);
       const statusPagamento = data?.status || 'pending';
+      let codigo = '';
 
       if (statusPagamento === 'approved') {
-        // credita o entregador pelo frete extra da volta — leitura+gravacao (nao
-        // .transaction(), mesmo motivo documentado em ajustarSaldoUsuario no
-        // frontend) protegida por um marcador pra nao creditar duas vezes.
-        // O Pix pago libera o CODIGO de confirmacao pro lojista dar ao entregador
-        // na hora que ele voltar na loja com o pacote; devolucaoStatus so vira
-        // DEVOLVIDO quando esse codigo e confirmado (feito no frontend, em
-        // confirmarCodigoDevolucaoPacoteAtual) — nao aqui. Isso evita liberar a
-        // confirmacao antes do frete de volta ter sido de fato pago. Ver
-        // project-flexa-cobranca-entrega-dinheiro (pedido do dono 2026-08-15).
-        const { path: envioPath } = await resolverEnvioLojista(tenantId, registro.envioId);
-        if (envioPath) {
-          const marcadorRef = db.ref(`${envioPath}/devolucaoCreditoEfetuadoEm`);
-          const marcadorSnap = await marcadorRef.once('value');
-          if (!marcadorSnap.val()) {
-            const saldoRef = db.ref(`usuarios/${registro.entregadorId}/financeiro/saldo`);
-            const saldoSnap = await saldoRef.once('value');
-            const saldoAntes = Number(saldoSnap.val() || 0);
-            const saldoDepois = Number((saldoAntes + registro.total).toFixed(2));
-            await saldoRef.set(saldoDepois);
-            await marcadorRef.set(Date.now());
-            await extratoServer(registro.entregadorId, { tipo: 'CREDITO', valor: reais(registro.total), descricao: `Frete de volta da devolução (pedido #${registro.envioId})` });
-            const codigoDevolucao = String(Math.floor(1000 + Math.random() * 9000));
-            await db.ref(envioPath).update({
-              devolucaoStatus: 'DEVOLUCAO_PIX_PAGO',
-              codigoConfirmacaoDevolucao: codigoDevolucao,
-              devolucaoFretePagoEm: Date.now()
-            });
-          }
-        }
+        codigo = await confirmarVoltaPix(paymentId, registro, simulado);
       }
 
       return res.status(200).json({
         paymentId,
         status: statusPagamento,
         statusDetail: data?.status_detail || '',
+        ...(codigo && requester.uid === tenantId ? { codigo } : {}),
         ambiente
       });
     }
@@ -3057,37 +3585,10 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         return res.status(404).json({ error: 'Pagamento não encontrado' });
       }
 
-      const data = await consultarPagamentoPixMp(token, paymentId);
+      const data = ambiente === 'teste' && req.body?.simular === true ? { status: 'approved' } : await consultarPagamentoPixMp(token, paymentId);
       const statusPagamento = data?.status || 'pending';
 
-      if (statusPagamento === 'approved') {
-        // leitura+gravacao (nao .transaction(), mesmo motivo de sempre) protegida
-        // por marcador pra nao abater a divida duas vezes.
-        const marcadorRef = db.ref(`mp_payments/${paymentId}/creditoEfetuadoEm`);
-        const marcadorSnap = await marcadorRef.once('value');
-        if (!marcadorSnap.val()) {
-          await marcadorRef.set(Date.now());
-          const dividaAtual = Number((await db.ref(`usuarios/${registro.entregadorId}/financeiro/divida`).once('value')).val() || 0);
-          await abaterDividaServer(registro.entregadorId, reais(registro.total));
-          // Uma rota pode ter abatido parte da dívida enquanto o Pix era pago: a sobra é dele.
-          const sobra = reais(registro.total - dividaAtual);
-          if (sobra > 0) {
-            await ajustarSaldoUsuarioServer(registro.entregadorId, sobra);
-            await extratoServer(registro.entregadorId, { tipo: 'CREDITO', valor: sobra, descricao: 'Sobra do Pix de quitação' });
-          }
-          await db.ref(`usuarios/${registro.entregadorId}/financeiro/transacoes`).push({
-            protocolo: gerarProtocoloTransacaoServer(),
-            tipo: 'DEBITO_DIVIDA',
-            metodo: 'pix',
-            valor: registro.total,
-            descricao: 'Dívida quitada via Pix',
-            remetente: 'Você (Pix)',
-            destinatario: 'Flech (quitação de dívida)',
-            paymentIdMp: String(paymentId),
-            criadoEm: Date.now()
-          });
-        }
-      }
+      if (statusPagamento === 'approved') await confirmarQuitacaoPix(paymentId, registro);
 
       return res.status(200).json({
         paymentId,
@@ -3104,29 +3605,22 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       const rotaId = String(req.body?.rotaId || '');
       const envioId = String(req.body?.envioId || '');
       if ([rotaId, envioId].some((v) => !v || v.length > 128 || /[.#$/[\]]/.test(v))) return res.status(400).json({ error: 'Pedido inválido', motivo: 'invalido' });
-      const rota = (await db.ref(`usuarios/${lojistaUid}/rotas/${rotaId}`).once('value')).val();
-      const entregadorUid = String(rota?.entregadorId || rota?.aceitoPor || '');
-      const { dados: pacote, path: pacotePath } = await resolverEnvioLojista(lojistaUid, envioId);
-      const ids = Object.values(rota?.pacoteIds || rota?.pacotes || {}).map(String);
-      if (!entregadorUid || !pacote || !ids.includes(envioId)) return res.status(404).json({ error: 'Pedido não encontrado nesta rota', motivo: 'indisponivel' });
-      if (pacote.devolucaoStatus !== 'DEVOLUCAO_CONFIRMADA') return res.status(409).json({ error: 'Esta devolução já foi paga ou ainda não foi confirmada', motivo: 'situacao' });
-      const valor = reais(pacote.valorFrete);
-      if (!(valor > 0)) return res.status(422).json({ error: 'Frete do pedido inválido', motivo: 'valor' });
-      const codigo = String(crypto.randomInt(1000, 10000));
-      // Toque duplo, ou Pix aprovado ao mesmo tempo: só o primeiro credita.
-      const marcadorRef = db.ref(`${pacotePath}/devolucaoCreditoEfetuadoEm`);
-      const trava = await marcadorRef.transaction((v) => (v ? undefined : Date.now()));
-      if (!trava.committed) return res.status(409).json({ error: 'Este frete já foi pago', motivo: 'situacao' });
+      const livro = await lerLivro(lojistaUid, rotaId);
+      const item = livro?.pacotes?.[envioId];
+      const { dados: pacote } = await resolverEnvioLojista(lojistaUid, envioId);
+      if (!item || !livro.entregadorId || !pacote) return res.status(404).json({ error: 'Pedido não encontrado nesta rota', motivo: 'indisponivel' });
+      if (item.volta || pacote.devolucaoStatus !== 'DEVOLUCAO_CONFIRMADA') return res.status(409).json({ error: 'Esta devolução já foi paga ou ainda não foi confirmada', motivo: 'situacao' });
+      const valor = reais(item.frete);
       const saiu = await debitarSaldoLivreServer(lojistaUid, valor, true);
-      if (saiu < valor) {
-        await marcadorRef.remove();
-        return res.status(422).json({ error: 'Saldo insuficiente', motivo: 'saldo', valor });
+      if (saiu < valor) return res.status(422).json({ error: 'Saldo insuficiente', motivo: 'saldo', valor });
+      // Toque duplo, ou Pix aprovado ao mesmo tempo: só o primeiro vale, o outro devolve o débito.
+      const volta = await pagarVoltaServer(lojistaUid, rotaId, envioId, valor, true);
+      if (!volta?.novo) {
+        await ajustarSaldoUsuarioServer(lojistaUid, valor);
+        return res.status(409).json({ error: 'Este frete já foi pago', motivo: 'situacao' });
       }
-      await db.ref(`usuarios/${entregadorUid}/financeiro/saldo`).transaction((v) => reais((Number(v) || 0) + valor));
-      await syncEnvioFields(lojistaUid, envioId, { devolucaoStatus: 'DEVOLUCAO_PIX_PAGO', codigoConfirmacaoDevolucao: codigo, devolucaoFretePagoEm: Date.now() });
       await extratoServer(lojistaUid, { tipo: 'DEBITO', valor, descricao: `Frete de devolução pago com saldo (pedido #${envioId})` });
-      await extratoServer(entregadorUid, { tipo: 'CREDITO', valor, descricao: `Frete de volta da devolução (pedido #${envioId})` });
-      return res.status(200).json({ ok: true, valor, codigo });
+      return res.status(200).json({ ok: true, valor, codigo: volta.codigo });
     }
 
     // Paga a dívida com o saldo da carteira. Era feito no navegador; no servidor a loja recebe junto.
@@ -3164,10 +3658,15 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       if (!rota) {
         return res.status(404).json({ error: 'Rota não encontrada' });
       }
-      const entregadorId = String(rota.entregadorId || rota.aceitoPor || '');
+      // Quem está com a rota é quem o servidor registrou no aceite, não o que está gravado em "rotas".
+      const livro = await lerLivro(tenantId, rotaId);
+      const entregadorId = String(livro ? livro.entregadorId || '' : rota.entregadorId || rota.aceitoPor || '');
       if (!entregadorId || requester.uid !== entregadorId) {
         return res.status(403).json({ error: 'Só o entregador desta rota pode resolver a taxa' });
       }
+      const estadoLivro = idValido(String(envioId)) ? livro?.pacotes?.[envioId]?.estado : '';
+      if (livro && !livro.pacotes?.[envioId]) return res.status(404).json({ error: 'Envio não encontrado nesta rota' });
+      if (estadoLivro === 'cancelado' || estadoLivro === 'devolvido') return res.status(409).json({ error: estadoLivro, motivo: estadoLivro });
 
       const { dados: pacote } = await resolverEnvioLojista(tenantId, envioId);
       if (!pacote) {
@@ -3178,16 +3677,20 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       if (pacote.tipoFluxo !== 'coleta_reversa' && rota.coletaConfirmada !== true) return res.status(409).json({ error: 'sem_coleta', motivo: 'sem_coleta' });
 
       // Sem a taxa paga não há entrega, e o código que vale é o do servidor (dono, 28/12).
-      if (pacote.tipoFluxo !== 'coleta_reversa' && !pacote.esperaEntrega?.finalizada) {
-        const pend = await calcularPendenciasCliente(tenantId, envioId);
+      if (estadoLivro !== 'entregue') {
+        const reversa = pacote.tipoFluxo === 'coleta_reversa';
+        const pend = reversa ? null : await calcularPendenciasCliente(tenantId, envioId);
         if (pend?.valorTotal > 0) return res.status(409).json({ error: 'taxa', motivo: 'taxa', valor: pend.valorTotal });
-        const semCodigo = (await db.ref('recursosConfig/codigoEntrega').once('value')).val() === false;
+        const semCodigo = !reversa && (await db.ref('recursosConfig/codigoEntrega').once('value')).val() === false;
         const limpo = (v) => String(v || '').trim().replace(/^#/, '').replace(/\s+/g, '').toLowerCase();
         if (!semCodigo && pacote.codigoConfirmacaoEntrega && limpo(codigo) !== limpo(pacote.codigoConfirmacaoEntrega)) return res.status(409).json({ error: 'codigo', motivo: 'codigo' });
       }
 
-      await liberarCreditoSubidaSeElegivel(tenantId, envioId, entregadorId, pacote);
-      await liberarCreditoEsperaSeElegivel(tenantId, envioId, entregadorId, pacote);
+      if (livro) {
+        // Cancelado pela loja neste mesmo instante: quem chegou primeiro vale.
+        if (estadoLivro !== 'entregue' && !(await fecharPedidoLivro(tenantId, rotaId, envioId, 'entregue'))) return res.status(409).json({ error: 'cancelado', motivo: 'cancelado' });
+        await liberarTaxasServer(tenantId, rotaId, envioId, entregadorId);
+      }
 
       const espera = pacote.esperaEntrega || {};
       if (!espera.finalizada) {
@@ -3250,7 +3753,8 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       if (!rota) {
         return res.status(404).json({ error: 'Rota não encontrada' });
       }
-      const entregadorId = String(rota.entregadorId || rota.aceitoPor || '');
+      const livro = await lerLivro(tenantId, rotaId);
+      const entregadorId = String(livro ? livro.entregadorId || '' : rota.entregadorId || rota.aceitoPor || '');
       if (!entregadorId || requester.uid !== entregadorId) {
         return res.status(403).json({ error: 'Só o entregador desta rota pode confirmar a cobrança' });
       }
@@ -3332,136 +3836,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         return res.status(400).json({ error: 'Missing required fields', required: ['tenantId', 'rotaId'] });
       }
 
-      const rotaSnap = await db.ref(`usuarios/${tenantId}/rotas/${rotaId}`).once('value');
-      const rota = rotaSnap.val();
-      if (!rota) {
-        return res.status(404).json({ error: 'Rota não encontrada' });
-      }
-      const entregadorId = String(rota.entregadorId || rota.aceitoPor || '');
-      if (!entregadorId || requester.uid !== entregadorId) {
-        return res.status(403).json({ error: 'Só o entregador desta rota pode creditar' });
-      }
-
-      // Mesma trava de crédito duplicado da versão antiga (lê-e-grava em vez
-      // de .transaction(), mesmo motivo documentado em ajustarDividaUsuarioServer).
-      const markerRef = db.ref(`usuarios/${entregadorId}/rotas/${rotaId}/creditoEntregadorEfetuadoEm`);
-      const markerSnap = await markerRef.once('value');
-      if (markerSnap.val()) {
-        const saldoSnap = await db.ref(`usuarios/${entregadorId}/financeiro/saldo`).once('value');
-        return res.status(200).json({ creditado: false, jaCreditado: true, saldoAtualizado: Number(saldoSnap.val() || 0) });
-      }
-
-      const pacoteIds = Array.isArray(rota.pacoteIds) ? rota.pacoteIds : (Array.isArray(rota.pacotes) ? rota.pacotes : []);
-      const pacotes = [];
-      for (const envioId of pacoteIds) {
-        const { dados } = await resolverEnvioLojista(tenantId, String(envioId));
-        if (dados) pacotes.push(dados);
-      }
-
-      const desfechoPacote = (p) => {
-        const status = String(p?.statusRaw || p?.status || '').toUpperCase();
-        if (status === 'ENTREGUE') return 'entregue';
-        if (p?.devolucaoStatus === 'DEVOLVIDO') return 'devolvido';
-        if (status === 'CANCELADO') return 'cancelado';
-        return 'pendente';
-      };
-      // Devolução conta como viagem feita (regra do dono, 23/12): só não paga quando
-      // todos os pedidos foram cancelados pelo lojista.
-      const teveEntrega = pacotes.some((p) => ['entregue', 'devolvido'].includes(desfechoPacote(p)));
-
-      const semCredito = async (valorCreditado = 0) => {
-        const saldoSnap = await db.ref(`usuarios/${entregadorId}/financeiro/saldo`).once('value');
-        return res.status(200).json({ creditado: false, saldoAtualizado: Number(saldoSnap.val() || 0), valorCreditado });
-      };
-
-      // Só paga com a rota inteira resolvida: antes, uma entrega de quatro já liberava o valor todo.
-      if (!teveEntrega || pacotes.some((p) => desfechoPacote(p) === 'pendente')) {
-        return semCredito(0);
-      }
-
-      // Modelo novo (2026-10-09): comissão é aditiva, não descontada — o
-      // entregador recebe o valor cheio já gravado em
-      // rota.totalRepasseEntregador (soma de repasseEntregador de cada
-      // pacote, fixado na criação do envio, ver calcularComponentesFrete no
-      // frontend). Só cai pro cálculo antigo (desconto com piso por km)
-      // quando a rota foi criada ANTES dessa mudança e não tem esse campo.
-      const repasseNovo = Number(rota.totalRepasseEntregador);
-      let valorCredito;
-      if (Number.isFinite(repasseNovo) && repasseNovo > 0) {
-        valorCredito = Number(repasseNovo.toFixed(2));
-      } else {
-        let valorBruto = 0;
-        for (const v of [rota.totalFrete, rota.valorTotal, rota.valor, rota.preco]) {
-          const num = Number(v);
-          if (Number.isFinite(num) && num > 0) { valorBruto = Number(num.toFixed(2)); break; }
-        }
-        if (valorBruto <= 0) {
-          valorBruto = Number(pacotes.reduce((acc, p) => acc + (Number(p?.valorFrete) || 0), 0).toFixed(2));
-        }
-        const distanciaKm = Number(rota.distanciaTotal) || pacotes.reduce((acc, p) => acc + (Number(p?.distanciaKm) || 0), 0);
-        valorCredito = valorBruto > 0 ? calcularValorRepasseEntregador(valorBruto, distanciaKm) : 0;
-      }
-      if (valorCredito <= 0) {
-        return semCredito(0);
-      }
-
-      await markerRef.set(Date.now());
-
-      // Liquidação automática: mesma regra da versão antiga (abate dívida em
-      // dinheiro do entregador primeiro, só o que sobra vira saldo livre).
-      const dividaSnap = await db.ref(`usuarios/${entregadorId}/financeiro/divida`).once('value');
-      const dividaAntes = Number(dividaSnap.val() || 0);
-      const abatimentoDivida = Number(Math.min(valorCredito, Math.max(0, dividaAntes)).toFixed(2));
-      const saldoLiberado = Number((valorCredito - abatimentoDivida).toFixed(2));
-      if (abatimentoDivida > 0) {
-        await abaterDividaServer(entregadorId, abatimentoDivida);
-      }
-      let saldoAtualizado;
-      if (saldoLiberado > 0) {
-        const resultadoSaldo = await ajustarSaldoUsuarioServer(entregadorId, saldoLiberado);
-        saldoAtualizado = resultadoSaldo.saldoDepois;
-      } else {
-        const saldoSnap = await db.ref(`usuarios/${entregadorId}/financeiro/saldo`).once('value');
-        saldoAtualizado = Number(saldoSnap.val() || 0);
-      }
-
-      const agora = Date.now();
-      const updates = {};
-      updates[`usuarios/${entregadorId}/financeiro/atualizadoEm`] = agora;
-      updates[`usuarios/${entregadorId}/rotas/${rotaId}/creditoEntregadorValor`] = valorCredito;
-      updates[`usuarios/${entregadorId}/rotas/${rotaId}/creditoEntregadorAbatimentoDivida`] = abatimentoDivida;
-      updates[`usuarios/${entregadorId}/rotas/${rotaId}/creditoEntregadorEfetuadoEm`] = agora;
-      updates[`usuarios/${entregadorId}/rotas/${rotaId}/atualizadoEm`] = agora;
-      updates[`usuarios/${tenantId}/rotas/${rotaId}/creditoEntregadorValor`] = valorCredito;
-      updates[`usuarios/${tenantId}/rotas/${rotaId}/creditoEntregadorEfetuadoEm`] = agora;
-      updates[`usuarios/${tenantId}/rotas/${rotaId}/atualizadoEm`] = agora;
-      await db.ref().update(updates);
-
-      const txRef = db.ref(`usuarios/${entregadorId}/financeiro/transacoes`).push();
-      await txRef.set({
-        id: txRef.key,
-        protocolo: gerarProtocoloTransacaoServer(),
-        tipo: 'CREDITO',
-        metodo: 'interno',
-        valor: valorCredito,
-        descricao: `Rota ${rotaId} finalizada`,
-        criadoEm: agora
-      });
-      // O desconto da dívida também entra no extrato, senão a soma não bate com o saldo.
-      if (abatimentoDivida > 0) {
-        const txDivida = db.ref(`usuarios/${entregadorId}/financeiro/transacoes`).push();
-        await txDivida.set({
-          id: txDivida.key,
-          protocolo: gerarProtocoloTransacaoServer(),
-          tipo: 'DEBITO',
-          metodo: 'interno',
-          valor: abatimentoDivida,
-          descricao: `Desconto do dinheiro recebido em entregas (rota ${rotaId})`,
-          criadoEm: agora + 1
-        });
-      }
-
-      return res.status(200).json({ creditado: true, saldoAtualizado, valorCreditado: valorCredito, abatimentoDivida });
+      return res.status(200).json(await creditarRotaServer(String(tenantId), String(rotaId), requester.uid));
     }
 
     // Painel master: alterar status de rota de qualquer lojista (plano de
@@ -3499,6 +3874,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         updates[`usuarios/${lojistaUid}/rotas/${rotaId}/aceitoPor`] = null;
         updates[`usuarios/${lojistaUid}/rotas/${rotaId}/aceitoEm`] = null;
         if (entregadorId) updates[`usuarios/${entregadorId}/rotas/${rotaId}`] = null;
+        if (await lerLivro(lojistaUid, rotaId)) await livroRef(lojistaUid, rotaId, 'entregadorId').remove();
       } else if (entregadorId) {
         updates[`usuarios/${entregadorId}/rotas/${rotaId}/status`] = status;
         updates[`usuarios/${entregadorId}/rotas/${rotaId}/pagamentoStatus`] = status;
@@ -3533,8 +3909,21 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       const updates = { [`usuarios/${lojistaUid}/rotas/${rotaId}`]: null };
       if (entregadorId) updates[`usuarios/${entregadorId}/rotas/${rotaId}`] = null;
       await db.ref().update(updates);
+      // Pedido sem desfecho em uma rota que não existe mais: o frete volta para o saldo da loja.
+      let devolvido = 0;
+      const livro = await lerLivro(lojistaUid, rotaId);
+      for (const id of livro?.ids || []) {
+        const r = await estornarPedidoServer(lojistaUid, rotaId, id, 0);
+        if (!r) continue;
+        devolvido = reais(devolvido + r.estorno);
+        // Livre para outra rota: sem isto ele ficaria "em rota" para sempre.
+        const base = `usuarios/${lojistaUid}/pacotes/${id}`;
+        if ((await db.ref(base).once('value')).exists()) await db.ref(base).update({ status: 'PACOTE_NOVO', statusRaw: 'PACOTE_NOVO', rotaId: null, atualizadoEm: Date.now() });
+      }
+      // O que o entregador já entregou nesta rota é dele.
+      if (livro?.entregadorId) await creditarRotaServer(lojistaUid, rotaId, String(livro.entregadorId));
 
-      return res.status(200).json({ excluido: true });
+      return res.status(200).json({ excluido: true, devolvido });
     }
 
     // Limpeza oportunista das rotas atrasadas (pedido do dono 2026-10-09):
@@ -3614,6 +4003,12 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       const rotaPre = rotaSnapPre.val();
       if (!rotaPre) {
         return res.status(404).json({ error: 'Rota não encontrada' });
+      }
+      const livro = await lerLivro(lojistaUid, rotaId);
+      if (!livro || livro.creditadoEm) return res.status(409).json({ error: 'Esta rota não está mais disponível', motivo: 'sem_pagamento' });
+      // Rota com dono só troca de mão pelo servidor (desistência, liberação da loja ou prazo).
+      if (livro.entregadorId && livro.entregadorId !== uidEntregador && normalizarStatusRotaServer(rotaPre.status || rotaPre.pagamentoStatus) === 'BUSCANDO') {
+        return res.status(409).json({ error: 'Essa rota já foi aceita por outro entregador', motivo: 'ja_aceita' });
       }
       const pacoteIdsPre = Array.isArray(rotaPre.pacoteIds) ? rotaPre.pacoteIds : (Array.isArray(rotaPre.pacotes) ? rotaPre.pacotes : []);
 
@@ -3719,7 +4114,9 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         atualizadoEm: agora,
         coletaConfirmada: false,
         codigoConfirmacaoColeta,
-        valorCobrancaDinheiro
+        valorCobrancaDinheiro,
+        // O entregador vê o que foi pago de verdade, não o que está gravado na rota.
+        ...totaisLivro(livro)
       };
 
       // Capturado de DENTRO da transação (closure) — fica com o uid do
@@ -3760,6 +4157,8 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       if (!tx.committed || !tx.snapshot.exists()) {
         return res.status(409).json({ error: 'Essa rota já foi aceita por outro entregador', motivo: 'ja_aceita' });
       }
+
+      await livroRef(lojistaUid, rotaId, 'entregadorId').set(uidEntregador);
 
       // Rota tomada de um entregador atrasado (ver acima) — limpa o espelho
       // dele e avisa, senão o app dele continuava mostrando essa rota como
@@ -3883,14 +4282,20 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       return res.status(404).json({ error: 'Pagamento não encontrado para este tenant' });
     }
 
-    const data = await consultarPagamentoPixMp(token, paymentId);
+    if (registro.tipo) return res.status(404).json({ error: 'Pagamento não encontrado para este tenant' });
+    // Só com o token de TESTE do Mercado Pago dá para simular; com o de produção não existe atalho.
+    const simulado = ambiente === 'teste' && req.body?.simular === true;
+    const data = simulado ? { status: 'approved' } : await consultarPagamentoPixMp(token, paymentId);
+    const publicacao = data?.status === 'approved' ? await publicarRotaPixServer(String(paymentId), { ...registro, ...(simulado ? { simulado: true } : {}) }) : {};
     return res.status(200).json({
       paymentId,
       status: data?.status || 'pending',
       statusDetail: data?.status_detail || '',
+      ...publicacao,
       ambiente
     });
   } catch (error) {
+    if (error.motivo) return res.status(error.motivo === 'saldo' ? 422 : 409).json({ error: error.motivo, motivo: error.motivo, ...error.extra });
     logger.error('payments_error', error);
     return res.status(500).json({ error: 'Internal error', message: error.message, ambiente });
   }
@@ -3916,6 +4321,13 @@ exports.midia = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 300, memory
   }
 });
 
+// Rede de segurança do Pix: se o aviso do Mercado Pago não chegar, confere os Pix das últimas 3 horas.
+exports.conferirPix = onSchedule({ schedule: 'every 10 minutes', timeZone: 'America/Sao_Paulo', region: PAYMENTS_REGION, timeoutSeconds: 120, secrets: [MP_ACCESS_TOKEN] }, async () => {
+  const agora = Date.now();
+  const pix = (await db.ref('mp_payments').orderByChild('criadoEm').startAt(agora - 3 * 3600000).once('value')).val() || {};
+  const abertos = Object.keys(pix).filter((id) => !pix[id].fimEm && agora - Number(pix[id].criadoEm) > 60000);
+  for (const id of abertos) await conferirPixServer(MP_ACCESS_TOKEN.value(), id).catch((error) => logger.error('conferir_pix_error', { id, message: error.message }));
+});
 exports.limparMidiaAnuncios = onSchedule({ schedule: 'every day 04:00', timeZone: 'America/Sao_Paulo', region: PAYMENTS_REGION, timeoutSeconds: 540 }, async () => {
   logger.info('limpar_midia', await require('./midia').limparMidia({ db, bucket: admin.storage().bucket(BUCKET_MIDIA) }));
 });
