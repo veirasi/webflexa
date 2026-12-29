@@ -19,6 +19,9 @@ import {
   aplicarLinkInstagram, obterLayerSnackbar, notificarApp, notificarErro, notificarSucesso,
   abrirModalSheetGenerico, fecharModalSheetGenerico,
 } from './core/ui-sheet.js';
+import { fxSwIniciar, fxSwFechar, fxSwSair, fxSwVoltou, fxSwBotoes, fxDesfazer } from './core/deslizar.js';
+window.fxSwFechar = fxSwFechar;
+fxSwIniciar();
 import qrcode from './vendor/qrcode-generator.js';
 import { gerarComprovantePdf } from './core/comprovante-pdf.js';
 
@@ -69,8 +72,6 @@ let rotaEntSheetEsperaListenerRef = null;
 let rotaEntSheetEsperaListenerChave = '';
 let lojistaLogoCache = {};
 let rotaEntregadorProgresso = {};
-let rotaSwipeStartX = 0;
-let rotaSwipeCardAtivo = null;
 let filtroEnviosAtivo = 'TODOS';
 // Valor LITERAL do chip clicado (não passa por normalizarFiltroChipEnvio) —
 // usado só pra decidir qual botão acende. BUG CORRIGIDO 2026-10-02:
@@ -5007,7 +5008,7 @@ window.fxMeusClientesRender = function () {
             .filter((x) => !q || normalizarTexto(`${x.nome} ${x.whatsapp} ${fxMcPrincipal(x).bairro}`).includes(q));
         const linhas = lista.map((x) => {
             const p = fxMcPrincipal(x); const extras = fxMcExtras(x).length;
-            return `<button type="button" class="row fx-mc-row" onclick="fxMcAbrir('${fxAspas(x.id)}')">${FX.av(fxIniciais(x.nome || 'C'), fxHue(x.nome || 'C'), 42)}<div class="row-m"><b>${fxEsc(x.nome || 'Cliente')}</b><small>${fxEsc([x.whatsapp, p.bairro].filter(Boolean).join(' · ') || 'Sem dados')}</small></div>${extras ? `<span class="bd bd-blue">+${extras} ${extras === 1 ? 'endereço' : 'endereços'}</span>` : ''}${ic('chevR', 18)}</button>`;
+            return `<div class="fx-swipe" id="mc-row-${fxEsc(x.id)}">${fxSwBotoes({ editar: `abrirEditarCliente('${fxAspas(x.id)}')`, excluir: `excluirClienteComDesfazer('${fxAspas(x.id)}')` })}<button type="button" class="fx-swipe-c" onclick="fxMcAbrir('${fxAspas(x.id)}')"><div class="row">${FX.av(fxIniciais(x.nome || 'C'), fxHue(x.nome || 'C'), 42)}<div class="row-m"><b>${fxEsc(x.nome || 'Cliente')}</b><small>${fxEsc([x.whatsapp, p.bairro].filter(Boolean).join(' · ') || 'Sem dados')}</small></div>${extras ? `<span class="bd bd-blue">+${extras} ${extras === 1 ? 'endereço' : 'endereços'}</span>` : ''}${ic('chevR', 18)}</div></button></div>`;
         }).join('');
         wrap.innerHTML = `<div class="scr">
           <div class="ab"><button type="button" class="ab-btn" onclick="fxFecharMeusClientes()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1>Meus clientes</h1><small>${clientes.length} ${clientes.length === 1 ? 'cadastrado' : 'cadastrados'}</small></div><div class="ab-r"><button type="button" class="ab-btn" onclick="fxMcNovo()" aria-label="Novo cliente">${ic('plus', 20)}</button></div></div>
@@ -5048,6 +5049,10 @@ window.fxMeusClientesRender = function () {
         ${extras.map((e) => cardEnd(e, false, e.id)).join('')}
         ${formHtml}
         <button type="button" class="btn btn-line mt16" onclick="abrirEditarCliente('${fxAspas(c.id)}')">${ic('edit', 17)} Editar dados e endereço principal</button>
+        <div class="list mt16">
+          <button type="button" class="row fx-mc-row" onclick="verHistoricoCliente('${fxAspas(c.id)}')">${FX.tile('clock', 'brand')}<div class="row-m"><b>Pedidos do cliente</b></div>${ic('chevR', 18)}</button>
+          <button type="button" class="row fx-mc-row" onclick="convidarClienteParaApp('${fxAspas(c.id)}')">${FX.tile('whats', 'ok')}<div class="row-m"><b>${c.contaClienteUid ? 'Reenviar convite' : 'Convidar para o app'}</b></div>${ic('chevR', 18)}</button>
+        </div>
       </div></div>`;
     if (ep && !ep.linha1) { /* cliente sem endereço: só mostra os botões */ }
 };
@@ -11816,12 +11821,8 @@ function fxCardRota(rota) {
     const idEsc = fxAspas(rota.id);
     return `
         <div class="fx-swipe rota-swipe-wrap" id="rota-wrap-${rota.id}">
-            <div class="fx-swipe-acts">
-                <button type="button" class="fx-act-more" onclick="event.stopPropagation(); abrirModalDetalheRota('${idEsc}')">${FX.ic('dots', 18)}Mais</button>
-                ${encerrada ? '' : `<button type="button" class="fx-act-del" onclick="event.stopPropagation(); confirmarExclusaoRota('${idEsc}')">${FX.ic('trash', 18)}Excluir</button>`}
-            </div>
-            <button type="button" class="fx-swipe-c rota-swipe-card card" id="rota-card-${rota.id}" data-rota-id="${rota.id}" data-abre="${encerrada ? 78 : 156}"
-                    ontouchstart="handleRotaTouchStart(event)" ontouchmove="handleRotaTouchMove(event)" ontouchend="handleRotaTouchEnd(event)"
+            ${encerrada ? '' : fxSwBotoes({ editar: `abrirModalDetalheRota('${idEsc}')`, excluir: !pacotes.length && !nomeEnt && !rota?.entregadorId ? `confirmarExclusaoRota('${idEsc}')` : '' })}
+            <button type="button" class="fx-swipe-c rota-swipe-card card" id="rota-card-${rota.id}" data-rota-id="${rota.id}"
                     onclick="handleRotaCardClick(event, '${idEsc}')">
                 <div class="flex between"><b class="mono" style="font-size:15px">#${fxEsc(rota.id)}</b>${FX.st(chave)}</div>
                 <div class="prog mt12">${prog}</div>
@@ -12087,56 +12088,7 @@ function fecharModalRastrearRotas() {
 }
 
 
-function fecharSwipesRota(exceptId = null) {
-    document.querySelectorAll('.rota-swipe-card').forEach((card) => {
-        if (exceptId && card.id === exceptId) return;
-        card.style.transform = 'translateX(0)';
-        card.dataset.swipeOpen = '0';
-    });
-}
-
-function handleRotaTouchStart(event) {
-    if (usuarioEhEntregador()) return;
-    rotaSwipeStartX = event.touches[0].clientX;
-    rotaSwipeCardAtivo = event.currentTarget;
-    if (!rotaSwipeCardAtivo) return;
-    rotaSwipeCardAtivo.style.transition = 'none';
-    rotaSwipeCardAtivo.dataset.cancelClick = '0';
-    fecharSwipesRota(rotaSwipeCardAtivo.id);
-}
-
-function handleRotaTouchMove(event) {
-    if (!rotaSwipeCardAtivo) return;
-    const touchX = event.touches[0].clientX;
-    const diff = touchX - rotaSwipeStartX;
-    if (Math.abs(diff) > 8) rotaSwipeCardAtivo.dataset.cancelClick = '1';
-    if (diff < 0) {
-        const limite = Math.max(diff, -Number(rotaSwipeCardAtivo.dataset.abre || 156));
-        rotaSwipeCardAtivo.style.transform = `translateX(${limite}px)`;
-    }
-}
-
-function handleRotaTouchEnd(event) {
-    if (!rotaSwipeCardAtivo) return;
-    const card = rotaSwipeCardAtivo;
-    const touchX = event.changedTouches[0].clientX;
-    const diff = touchX - rotaSwipeStartX;
-
-    card.style.transition = 'transform 0.22s ease';
-    if (diff < -60) {
-        card.style.transform = `translateX(-${Number(card.dataset.abre || 156)}px)`;
-        card.dataset.swipeOpen = '1';
-    } else {
-        card.style.transform = 'translateX(0)';
-        card.dataset.swipeOpen = '0';
-    }
-
-    setTimeout(() => {
-        card.style.transition = '';
-    }, 220);
-
-    rotaSwipeCardAtivo = null;
-}
+function fecharSwipesRota() { fxSwFechar(); }
 
 // ===== Tela "Procurando entregador" do protótipo (loja-buscando) =====
 // Mapa cheio com radar saindo da loja, cronômetro desde a publicação e os
@@ -12207,16 +12159,6 @@ window.fxAbrirBuscandoEntregador = fxAbrirBuscandoEntregador;
 function handleRotaCardClick(event, rotaId) {
     const card = event.currentTarget;
     if (!card) return;
-
-    if (card.dataset.cancelClick === '1') {
-        card.dataset.cancelClick = '0';
-        return;
-    }
-
-    if (card.dataset.swipeOpen === '1') {
-        fecharSwipesRota();
-        return;
-    }
 
     // Protótipo: rota ainda buscando entregador abre a tela "Procurando entregador".
     const rotaClicada = (rotasHomeCache || []).find((r) => String(r.id) === String(rotaId));
@@ -15748,6 +15690,7 @@ function coletarEnviosPendentesParaRota() {
         const camposEndereco = extrairCamposEnderecoCliente(cliente || {});
 
         historico.forEach((h, idx) => { if (!h) return;
+            if (fxExcluindo.has(String(h.id || ''))) return;
             if (!fxPedidoLivreParaRota(h.id || ('envio-' + cliente.id + '-' + idx), h)) return;
 
             const envioId = h.id || ('envio-' + cliente.id + '-' + idx);
@@ -22798,68 +22741,11 @@ function abrirNovoClientePeloSeletor() {
     setTimeout(() => abrirNovoCliente(), 180);
 }
 
-let selectorTouchStartX = 0;
-let selectorActiveCard = null;
-let selectorActiveRow = null;
 let clienteAcaoAtualId = null;
-let clientePendenteExclusao = null;
 
-function fecharSwipesClientesSelector(exceptId = null) {
-    document.querySelectorAll('.selector-swipe-row').forEach((row) => {
-        if (exceptId && row.id === exceptId) return;
-        const card = row.querySelector('.selector-cliente-card');
-        if (card) card.style.transform = 'translateX(0)';
-        row.classList.remove('is-open');
-    });
-}
-
-function handleSelectorTouchStart(e) {
-    selectorTouchStartX = e.touches[0].clientX;
-    selectorActiveCard = e.currentTarget;
-    selectorActiveRow = selectorActiveCard.closest('.selector-swipe-row');
-    selectorActiveCard.style.transition = 'none';
-    selectorActiveCard.dataset.cancelClick = '0';
-    if (selectorActiveRow) fecharSwipesClientesSelector(selectorActiveRow.id);
-}
-
-function handleSelectorTouchMove(e) {
-    if (!selectorActiveCard) return;
-    const touchX = e.touches[0].clientX;
-    const diff = touchX - selectorTouchStartX;
-    if (Math.abs(diff) > 8) selectorActiveCard.dataset.cancelClick = '1';
-    if (diff < 0) {
-        const limitado = Math.max(diff, -148);
-        selectorActiveCard.style.transform = `translateX(${limitado}px)`;
-    }
-}
-
-function handleSelectorTouchEnd(e) {
-    if (!selectorActiveCard || !selectorActiveRow) return;
-    selectorActiveCard.style.transition = 'transform 0.22s ease';
-    const touchX = e.changedTouches[0].clientX;
-    const diff = touchX - selectorTouchStartX;
-    if (diff < -58) {
-        selectorActiveCard.style.transform = 'translateX(-148px)';
-        selectorActiveRow.classList.add('is-open');
-    } else {
-        selectorActiveCard.style.transform = 'translateX(0)';
-        selectorActiveRow.classList.remove('is-open');
-    }
-    selectorActiveCard = null;
-    selectorActiveRow = null;
-}
+function fecharSwipesClientesSelector() { fxSwFechar(); }
 
 function handleSelectorCardClick(event, id, nome, endereco, whats) {
-    const card = event.currentTarget;
-    const row = card.closest('.selector-swipe-row');
-    if (card.dataset.cancelClick === '1') {
-        card.dataset.cancelClick = '0';
-        return;
-    }
-    if (row?.classList.contains('is-open')) {
-        fecharSwipesClientesSelector();
-        return;
-    }
     selecionarClienteNoSheet(id, nome, endereco, whats);
 }
 
@@ -22960,66 +22846,31 @@ function atualizarListasClientesUI() {
     renderClientes(document.getElementById('buscar-cliente')?.value || '');
     renderClientesSelector(document.getElementById('buscar-cliente')?.value || '');
     renderEnviosHome();
+    if (fxMcEstado.aberto) window.fxMeusClientesRender();
 }
 
-function excluirClienteComDesfazer(clienteId) {
+async function excluirClienteComDesfazer(clienteId) {
+    if (!clientes.some((c) => c.id === clienteId)) return;
+    if (clienteTemEnvioEmRota(clienteId)) { fxSwFechar(); alert('Este cliente tem uma entrega em rota. Exclua quando ela terminar.'); return; }
+    const linha = [`mc-row-${clienteId}`, `selector-row-${clienteId}`].map((id) => document.getElementById(id)).find((w) => w?.offsetParent);
+    await fxSwSair(linha);
     const idx = clientes.findIndex((c) => c.id === clienteId);
     if (idx < 0) return;
-
-    clientePendenteExclusao = { cliente: clientes[idx], idx };
+    const cliente = clientes[idx];
+    const dono = getUsuarioIdAtual();
     clientes.splice(idx, 1);
     saveClientes();
     atualizarListasClientesUI();
-    fecharSwipesClientesSelector();
-
-    const toastAnterior = document.getElementById('toast-desfazer');
-    if (toastAnterior) {
-        clearInterval(toastAnterior.dataset.intervalId);
-        toastAnterior.remove();
-    }
-
-    const toast = document.createElement('div');
-    toast.className = 'undo-toast';
-    toast.id = 'toast-desfazer';
-
-    let segundosRestantes = 10;
-    toast.innerHTML = `
-        <div class="undo-content">
-            <div class="undo-timer" id="timer-count">${segundosRestantes}</div>
-            <span style="font-size: 14px;">Contato excluído</span>
-        </div>
-        <div class="undo-btn">Desfazer</div>
-    `;
-    toast.onclick = () => desfazerExclusaoCliente();
-    document.body.appendChild(toast);
-
-    const interval = setInterval(() => {
-        segundosRestantes--;
-        const timerElement = document.getElementById('timer-count');
-        if (timerElement) timerElement.innerText = segundosRestantes;
-        if (segundosRestantes <= 0) {
-            clearInterval(interval);
-            clientePendenteExclusao = null;
-            fecharToastSuave(toast);
-        }
-    }, 1000);
-
-    toast.dataset.intervalId = interval;
-}
-
-function desfazerExclusaoCliente() {
-    const toast = document.getElementById('toast-desfazer');
-    if (toast) {
-        clearInterval(toast.dataset.intervalId);
-        toast.remove();
-    }
-    if (!clientePendenteExclusao) return;
-    const { cliente, idx } = clientePendenteExclusao;
-    const pos = Math.max(0, Math.min(idx, clientes.length));
-    clientes.splice(pos, 0, cliente);
-    saveClientes();
-    atualizarListasClientesUI();
-    clientePendenteExclusao = null;
+    fxDesfazer({
+        texto: 'Cliente excluído',
+        aoDesfazer: () => {
+            if (getUsuarioIdAtual() !== dono || clientes.some((c) => c.id === clienteId)) return;
+            clientes.splice(Math.min(idx, clientes.length), 0, cliente);
+            saveClientes();
+            atualizarListasClientesUI();
+            fxSwVoltou(`selector-row-${clienteId}`); fxSwVoltou(`mc-row-${clienteId}`);
+        },
+    });
 }
 
 // Busca clientesGlobais + clientesGlobaisPerfil (índices compartilhados
@@ -23270,12 +23121,8 @@ function renderClientesSelector(filtro = '') {
         const whatsEsc = (c.whatsapp || '').replace(/'/g, "\\'");
         return `
             <div class="fx-swipe selector-swipe-row" id="selector-row-${c.id}">
-                <div class="fx-swipe-acts">
-                    <button type="button" class="fx-act-more" onclick="event.stopPropagation(); abrirModalAcoesCliente('${c.id}')">${FX.ic('dots', 18)}Mais</button>
-                    <button type="button" class="fx-act-edit" onclick="event.stopPropagation(); abrirEditarCliente('${c.id}')">${FX.ic('edit', 18)}Editar</button>
-                </div>
+                ${fxSwBotoes({ editar: `abrirEditarCliente('${c.id}')`, excluir: `excluirClienteComDesfazer('${c.id}')` })}
                 <button type="button" class="fx-swipe-c selector-cliente-card" data-client-id="${c.id}"
-                        ontouchstart="handleSelectorTouchStart(event)" ontouchmove="handleSelectorTouchMove(event)" ontouchend="handleSelectorTouchEnd(event)"
                         onclick="handleSelectorCardClick(event, '${c.id}', '${nomeEsc}', '${endEsc}', '${whatsEsc}')">
                     <div class="row">${avatar}<div class="row-m"><b>${fxEsc(c.nome || 'Cliente')}</b><small>${fxEsc(formatEnderecoDisplay(c.endereco) || 'Sem endereço')}</small><small class="flex" style="gap:5px;color:var(--ok);font-weight:600">${FX.ic('whats', 13)}${fxEsc(c.whatsapp || '')}</small></div>${c.frequente ? FX.badge('Frequente', 'amber') : ''}${FX.ic('chevR', 18)}</div>
                 </button>
@@ -23445,7 +23292,7 @@ function coletarEnviosDaBase() {
         if (!k) return;
         mapa.set(k, e);
     });
-    const unicos = Array.from(mapa.values());
+    const unicos = Array.from(mapa.values()).filter((e) => !fxExcluindo.has(String(e.id)));
 
     return unicos.sort((a, b) => Number(b.criadoEm || 0) - Number(a.criadoEm || 0));
 }
@@ -23461,9 +23308,8 @@ function fxDiaRotulo(t) {
 function fxLinhaEnvioSwipe(envio) {
     const id = fxAspas(envio.id);
     return `<div class="fx-swipe" id="envio-wrap-${envio.id}">
-      <button type="button" class="fx-swipe-del" onclick="confirmarExclusaoEnvio('${id}')">${FX.ic('trash', 18)}<span>Excluir</span></button>
-      <div class="envio-swipe-content fx-swipe-c" id="envio-card-${envio.id}" data-envio-id="${envio.id}" data-fx-busca="${fxEsc([envio.destinatario, envio.codigo, envio.endereco].join(' ').toLowerCase())}"
-           ontouchstart="handleEnvioTouchStart(event)" ontouchmove="handleEnvioTouchMove(event)" ontouchend="handleEnvioTouchEnd(event)" onclick="abrirModalDetalheEnvio('${id}', event)">
+      ${fxSwBotoes({ editar: fxPodeEditarPedido(envio) ? `fxEditarPedido('${id}')` : '', excluir: `confirmarExclusaoEnvio('${id}', true)` })}
+      <div class="envio-swipe-content fx-swipe-c" id="envio-card-${envio.id}" data-envio-id="${envio.id}" data-fx-busca="${fxEsc([envio.destinatario, envio.codigo, envio.endereco].join(' ').toLowerCase())}" onclick="abrirModalDetalheEnvio('${id}', event)">
         <div class="row">${FX.av(fxIniciais(envio.destinatario), fxHue(envio.destinatario), 44)}<div class="row-m"><b>${fxEsc(envio.destinatario)}</b><small><span class="mono" style="font-size:12px">#${fxEsc(envio.codigo)}</span> · ${fxEsc(envio.endereco || 'Sem endereço')}</small></div><div class="row-r"><span class="num">${FX.brl(fxValorLinha(envio))}</span>${FX.st(fxStatusEnvio(envio))}</div></div>
       </div>
     </div>`;
@@ -23578,14 +23424,6 @@ async function confirmarDevolucaoComoLojista(envioId) {
 function abrirModalDetalheEnvio(envioId, event) {
     if (event) event.stopPropagation();
     if (!envioId) return;
-
-    const card = document.getElementById(`envio-card-${envioId}`);
-    if (card?.dataset?.swiping === '1') return;
-    const transformAtual = card?.style?.transform || '';
-    if (transformAtual && transformAtual !== 'translateX(0)' && transformAtual !== 'translateX(0px)') {
-        fecharSwipesEnvio();
-        return;
-    }
 
     const envio = coletarEnviosDaBase().find((item) => item.id === envioId);
     if (!envio) return;
@@ -23892,8 +23730,10 @@ function localizarRotaDoEnvio(envioId) {
     return { rotaId: '', rota: null, entregadorId: '' };
 }
 
-async function confirmarExclusaoEnvio(envioId) {
-    if (!envioId) return;
+// Pedidos no intervalo do "Desfazer": somem das listas, mas só são cancelados quando o contador acaba.
+const fxExcluindo = new Set();
+async function confirmarExclusaoEnvio(envioId, deslizou = false) {
+    if (!envioId || fxExcluindo.has(String(envioId))) return;
     const uid = getUsuarioIdAtual();
 
     // CORRIGIDO 2026-12-22: as rotas em memória só eram carregadas no login,
@@ -23959,15 +23799,32 @@ async function confirmarExclusaoEnvio(envioId) {
 
     // Diálogo do protótipo (m-cancelar-pedido) no lugar da janela do navegador.
     const emRota = Boolean(rota) && !jaResolvido;
-    const escolha = await fxDialogo({
+    // Pedido que ainda não entrou em rota: sem dinheiro nem entregador, o "Desfazer" basta.
+    const direto = deslizou && !rota && !corridaIniciada && !devolvido;
+    const escolha = direto ? { ok: true, opcao: 'Sem motivo' } : await fxDialogo({
         icone: 'alert', tom: 'danger',
         titulo: `Cancelar o pedido #${String(envioId).replace('envio-', '').slice(-4)}?`,
         texto: (emRota && corridaIniciada ? 'O pacote já está em rota. O entregador será avisado para devolver na loja.' : 'O pedido sai da lista e, se estiver numa rota, sai dela também.') + avisoConta.replace(/\n\n/g, ' '),
         opcoes: ['Cliente desistiu', 'Endereço errado', 'Produto com defeito', 'Outro motivo'],
         botaoCancelar: 'Manter', botaoOk: 'Cancelar pedido',
     });
-    if (!escolha.ok) return;
+    if (!escolha.ok) { fxSwFechar(); return; }
     const motivo = escolha.opcao || 'Outro motivo';
+
+    const linhaEnvio = document.getElementById(`envio-wrap-${envioId}`);
+    if (linhaEnvio?.offsetParent) await fxSwSair(linhaEnvio);
+    fxExcluindo.add(String(envioId));
+    renderEnviosHome();
+    const segue = await new Promise((ok) => fxDesfazer({ texto: jaResolvido || direto ? 'Pedido excluído' : 'Pedido cancelado', aoDesfazer: () => ok(false), aoFim: () => ok(true) }));
+    if (!segue || getUsuarioIdAtual() !== uid) {
+        fxExcluindo.delete(String(envioId));
+        renderEnviosHome();
+        fxSwVoltou(`envio-wrap-${envioId}`);
+        return;
+    }
+    try { await fxCancelarPedidoAgora(); } finally { fxExcluindo.delete(String(envioId)); renderEnviosHome(); }
+
+    async function fxCancelarPedidoAgora() {
 
     // Primeiro o servidor devolve o frete e tira o pedido da rota; só depois ele some daqui.
     let conta = { estorno: 0, taxa: 0 };
@@ -24010,52 +23867,52 @@ async function confirmarExclusaoEnvio(envioId) {
         console.warn('Falha ao atualizar a tela após excluir envio:', err);
     }
 
-    notificarSucesso(conta.estorno > 0 ? `Pedido cancelado. ${precoParaMoeda(conta.estorno - conta.taxa)} no seu saldo.` : 'Pedido cancelado.');
-}
-
-let envioTouchStartX = 0;
-let envioCardAtivo = null;
-
-function handleEnvioTouchStart(e) {
-    envioCardAtivo = e.currentTarget;
-    envioTouchStartX = e.touches[0].clientX;
-    if (envioCardAtivo) envioCardAtivo.dataset.swiping = '0';
-    fecharSwipesEnvio(envioCardAtivo.id);
-}
-
-function handleEnvioTouchMove(e) {
-    if (!envioCardAtivo) return;
-    const diff = e.touches[0].clientX - envioTouchStartX;
-    if (Math.abs(diff) > 8) envioCardAtivo.dataset.swiping = '1';
-    if (diff > 0) {
-        envioCardAtivo.style.transform = 'translateX(0)';
-        return;
+    if (conta.estorno > 0) notificarSucesso(`${precoParaMoeda(conta.estorno - conta.taxa)} no seu saldo.`);
     }
-    const limitado = Math.max(diff, -92);
-    envioCardAtivo.style.transform = `translateX(${limitado}px)`;
 }
 
-function handleEnvioTouchEnd(e) {
-    if (!envioCardAtivo) return;
-    const card = envioCardAtivo;
-    const diff = e.changedTouches[0].clientX - envioTouchStartX;
-    card.style.transition = 'transform 0.22s ease';
-    card.style.transform = diff < -52 ? 'translateX(-92px)' : 'translateX(0)';
-    setTimeout(() => {
-        card.style.transition = '';
-        card.dataset.swiping = '0';
-    }, 220);
-    envioCardAtivo = null;
-}
-
-function fecharSwipesEnvio(exceptId = null) {
-    document.querySelectorAll('.envio-swipe-content').forEach((el) => {
-        if (exceptId && el.id === exceptId) return;
-        el.style.transform = 'translateX(0)';
-        el.style.transition = 'transform 0.2s ease';
-        setTimeout(() => { el.style.transition = ''; }, 220);
+// Editar pedido: só antes de entrar em rota. Endereço, tamanho e serviço mudam o frete, então ficam de fora.
+function fxPodeEditarPedido(envio) { return mapearCategoriaEnvio(envio) === 'PACOTE_NOVO' && !localizarRotaDoEnvio(envio.id).rota; }
+async function fxEditarPedido(envioId) {
+    const env = coletarEnviosDaBase().find((x) => x.id === envioId);
+    if (!env || !fxPodeEditarPedido(env)) return;
+    document.getElementById('fx-menu-detalhe')?.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'fx-menu-detalhe';
+    wrap.className = 'fxs fx-sheet-wrap';
+    wrap.innerHTML = `<div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="sheet-h"><h2 class="h-md">Editar pedido #${fxEsc(env.codigo)}</h2><button type="button" class="ab-btn" data-x aria-label="Fechar">${FX.ic('x', 18)}</button></div>
+        <label class="fld"><span class="fld-l">O que vai no pacote</span><span class="inp">${FX.ic('box', 18)}<input data-desc maxlength="80" value="${fxEsc(env.descricao || '')}" placeholder="Ex.: camiseta"></span></label>
+        <label class="fld"><span class="fld-l">Observação</span><span class="inp">${FX.ic('chat', 18)}<input data-obs maxlength="200" value="${fxEsc(env.observacoes || '')}" placeholder="Ex.: deixar na portaria"></span></label>
+        <button type="button" class="btn btn-primary mt12" data-salvar>Salvar</button></div>`;
+    wrap.addEventListener('click', async (e) => {
+        if (e.target.classList.contains('scrim') || e.target.closest('[data-x]')) { wrap.remove(); return; }
+        const bt = e.target.closest('[data-salvar]');
+        if (!bt) return;
+        const uid = getUsuarioIdAtual();
+        const campos = { descricao: wrap.querySelector('[data-desc]').value.trim(), observacoes: wrap.querySelector('[data-obs]').value.trim() };
+        bt.disabled = true;
+        try {
+            // Se entrou em rota enquanto a janela estava aberta, não muda mais.
+            const st = (await db.ref(`usuarios/${uid}/pacotes/${envioId}/rotaId`).once('value')).val();
+            if (st) { alert('Este pedido já entrou em uma rota.'); wrap.remove(); return; }
+            await sincronizarCamposEnvioLojista(uid, envioId, campos);
+        } catch (err) {
+            console.warn('Falha ao editar pedido:', err);
+            bt.disabled = false;
+            alert('Não foi possível salvar. Tente de novo.');
+            return;
+        }
+        clientes.forEach((c) => (Array.isArray(c.historico) ? c.historico : []).forEach((h) => { if (h?.id === envioId) Object.assign(h, campos); }));
+        if (window.pacotesRaizCache?.[uid]?.[envioId]) Object.assign(window.pacotesRaizCache[uid][envioId], campos);
+        wrap.remove();
+        renderEnviosHome();
+        notificarSucesso('Pedido atualizado.');
     });
+    document.body.appendChild(wrap);
 }
+window.fxEditarPedido = fxEditarPedido;
+
+function fecharSwipesEnvio() { fxSwFechar(); }
 
 const _initClientesOriginal = initClientes;
 initClientes = async function initClientesNovaHome() {
@@ -28079,7 +27936,6 @@ export {
   criarPagamentoPixMercadoPago,
   criarPagamentoPixTesteClienteLocal,
   definirCobrancaEntregaAtiva,
-  desfazerExclusaoCliente,
   desistirRotaEntregador,
   dispensarSubidaCliente,
   detalheRotaParaTexto,
@@ -28166,17 +28022,8 @@ export {
   getStatusVisualRota,
   getUsuarioIdAtual,
   handleEnvioBack,
-  handleEnvioTouchEnd,
-  handleEnvioTouchMove,
-  handleEnvioTouchStart,
   handleRotaCardClick,
-  handleRotaTouchEnd,
-  handleRotaTouchMove,
-  handleRotaTouchStart,
   handleSelectorCardClick,
-  handleSelectorTouchEnd,
-  handleSelectorTouchMove,
-  handleSelectorTouchStart,
   iniciarCorridaPacoteAtual,
   iniciarEdicaoFreteEnvio,
   iniciarFluxoDevolucao,
