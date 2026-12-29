@@ -2709,6 +2709,128 @@ ${xref}
   document.addEventListener("DOMContentLoaded", ativarModoAdminSeNecessario);
   window.addEventListener("hashchange", ativarModoAdminSeNecessario);
   ativarModoAdminSeNecessario();
+  function fxLimparCampos(raiz) {
+    (raiz || document).querySelectorAll("input, textarea, select").forEach((el) => {
+      if (el.type === "hidden") return;
+      try {
+        if (el.matches(":autofill")) return;
+      } catch (_) {
+      }
+      if (el.type === "checkbox" || el.type === "radio") el.checked = el.defaultChecked;
+      else if (el.type === "file") el.value = "";
+      else if (el.tagName === "SELECT") {
+        const i = [...el.options].findIndex((o) => o.defaultSelected);
+        el.selectedIndex = i >= 0 ? i : el.options.length ? 0 : -1;
+      } else if (el.value !== el.defaultValue) el.value = el.defaultValue;
+    });
+  }
+  fxLimparCampos();
+  document.querySelectorAll("input:not([autocomplete]), textarea:not([autocomplete]), select:not([autocomplete])").forEach((el) => {
+    if (!el.closest("#view-auth, #view-recuperar, #view-admin-login")) el.autocomplete = "off";
+  });
+  document.addEventListener("DOMContentLoaded", () => fxLimparCampos());
+  window.addEventListener("load", () => ["view-auth", "view-recuperar", "view-admin-login"].forEach((id) => {
+    const v = document.getElementById(id);
+    if (v) fxLimparCampos(v);
+  }));
+  var FX_RETOMAR_CHAVE = "fxRetomar";
+  function fxRetomarLer() {
+    try {
+      const g = JSON.parse(sessionStorage.getItem("fxRetomar") || "null");
+      return g && Date.now() - Number(g.em || 0) < 3 * 60 * 60 * 1e3 ? g : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function fxRetomarAbaCliente() {
+    const g = fxRetomarLer();
+    return g?.area === "cliente" && ["inicio", "pedidos", "publicidades", "moedas", "perfil"].includes(g.aba) ? g.aba : "";
+  }
+  var fxRetomarPendente = fxRetomarLer();
+  var fxRetomarPronto = false;
+  var fxRetomarAbrindo = false;
+  function fxRetomarAgora() {
+    const visto = (id) => {
+      const e = document.getElementById(id);
+      return !!e && !e.classList.contains("hidden") && getComputedStyle(e).display !== "none";
+    };
+    if (modoRastreioPublico) return obterClienteAuth()?.currentUser && !tokenRastreioAtual ? { area: "cliente", aba: clienteAppTabAtual } : null;
+    const tela = document.querySelector(".view.active")?.id || "";
+    const uid = window.usuarioLogado?.id || "";
+    if (!uid) {
+      const passo = document.querySelector("#view-auth [data-auth-step]:not(.hidden)")?.dataset.authStep || "";
+      if (tela === "view-recuperar" || tela === "view-auth" && passo === "login") return { area: "auth", aba: "entrar" };
+      return tela === "view-auth" && passo.startsWith("cadastro") ? { area: "auth", aba: "cadastrar" } : null;
+    }
+    if (usuarioEhMaster()) return { area: "app", uid, aba: document.querySelector(".admin-tab.active")?.dataset.tab || "" };
+    const g = { area: "app", uid, tela, y: Math.round(window.scrollY) };
+    if (visto("rotas-painel-historico")) g.aba = "historico";
+    if (rotaEntSheetRotaAtual && visto("rotas-entregador-sheet-overlay")) g.det = ["ent", rotaEntSheetRotaAtual.id];
+    else if (chatAtualId && tela === "view-chat") g.det = ["chat", chatAtualId];
+    else if (trackLojaIdAtual && visto("overlay-tracking-loja")) g.det = ["track", trackLojaIdAtual];
+    else if (envioDetalheAtualId && visto("modal-detalhe-envio")) g.det = ["envio", envioDetalheAtualId];
+    else if (rotaDetalheAtual && visto("overlay-rota-detalhe")) g.det = ["rota", rotaDetalheAtual.id];
+    return g;
+  }
+  function fxRetomarGuardar() {
+    if (!fxRetomarPronto && !modoRastreioPublico || fxRetomarAbrindo) return;
+    try {
+      const g = fxRetomarAgora();
+      if (g) sessionStorage.setItem(FX_RETOMAR_CHAVE, JSON.stringify({ ...g, em: Date.now() }));
+      else sessionStorage.removeItem(FX_RETOMAR_CHAVE);
+    } catch (_) {
+    }
+  }
+  window.addEventListener("pagehide", fxRetomarGuardar);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) fxRetomarGuardar();
+  });
+  function fxRetomarTela(uid) {
+    const g = fxRetomarPendente;
+    fxRetomarPendente = null;
+    fxRetomarPronto = true;
+    if (!g || fxAvisosPend) return;
+    if (!uid) {
+      if (g.area === "auth" && sessionStorage.getItem("fxGoogleRedirect") !== "1") alternarAuth(g.aba === "cadastrar" ? "cadastrar" : "entrar");
+      return;
+    }
+    if (g.area !== "app" || g.uid !== uid) return;
+    if (usuarioEhMaster()) {
+      if ([...document.querySelectorAll(".admin-tab")].some((x) => x.dataset.tab === g.aba)) switchAdminTab(g.aba);
+      return;
+    }
+    const telas = usuarioEhEntregador() ? ["view-rotas", "view-buscar", "view-chat", "view-perfil-entregador"] : ["view-novo-envio", "view-rotas", "view-chat", "view-perfil"];
+    if (g.aba === "historico" && g.tela === "view-rotas" && window.fxIrRotasEntregador) window.fxIrRotasEntregador("historico");
+    else if (telas.includes(g.tela)) navegar(g.tela);
+    const tela = document.querySelector(".view.active")?.id;
+    const [tipo, id] = g.det || [];
+    const abrir = {
+      ent: () => !!window.usuarioLogado?.rotas?.[id] && (abrirSheetRotaEntregador(id), true),
+      chat: () => chatConversasCache.some((c) => c.chatId === id) && (abrirThreadChat(id), true),
+      track: () => rotasHomeCache.some((r) => String(r.id) === String(id)) && (abrirModalTrackingLoja(id), true),
+      rota: () => rotasHomeCache.some((r) => String(r.id) === String(id)) && (abrirModalDetalheRota(id), true),
+      envio: () => coletarEnviosDaBase().some((e) => e.id === id) && (abrirModalDetalheEnvio(id), true)
+    }[tipo];
+    let tentativas = 0;
+    fxRetomarAbrindo = true;
+    const fim = () => {
+      fxRetomarAbrindo = false;
+      clearInterval(relogio);
+      ["pointerdown", "keydown"].forEach((t) => window.removeEventListener(t, fim, true));
+    };
+    const relogio = setInterval(() => {
+      if (document.querySelector(".view.active")?.id !== tela) return fim();
+      if (abrir) {
+        if (!abrir() && ++tentativas < 27) return;
+        fim();
+        return;
+      }
+      if (g.y > 0 && document.documentElement.scrollHeight < g.y + window.innerHeight && ++tentativas < 10) return;
+      if (g.y > 0) window.scrollTo(0, g.y);
+      fim();
+    }, 300);
+    ["pointerdown", "keydown"].forEach((t) => window.addEventListener(t, fim, true));
+  }
   var modoRastreioPublico = false;
   var tokenRastreioAtual = "";
   var clientePedidoOrigemToken = "";
@@ -5665,6 +5787,7 @@ ${xref}
             atualizarTopoAdmin(userData.nome, userData.email || user.email || "--");
             mostrarTelaAdminDashboard();
             renderDashboardMaster();
+            fxRetomarTela(user.uid);
             if (tabbar) tabbar.style.display = "none";
             finalizarSplash(splash);
             return;
@@ -5681,6 +5804,7 @@ ${xref}
           }
           atualizarLocalColetaDinamico();
           navegar(telaInicial);
+          fxRetomarTela(user.uid);
           if (tabbar) tabbar.style.display = "flex";
           initClientes();
         } else if (!document.querySelector(".view.active")) {
@@ -5718,6 +5842,7 @@ ${xref}
         return;
       }
       navegar("view-auth");
+      fxRetomarTela("");
       if (tabbar) tabbar.style.display = "none";
       initClientes();
       finalizarSplash(splash);
@@ -18257,7 +18382,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   var clientePedidosWhatsappCache = "";
   var clientePedidosCarregando = false;
   var clientePedidosErro = false;
-  var clienteAppTabAtual = "inicio";
+  var clienteAppTabAtual = fxRetomarAbaCliente() || "inicio";
   var fxCliAbaInicialFeita = false;
   var clientePedidoSelecionado = null;
   var clienteNotificacoesCache = [];
