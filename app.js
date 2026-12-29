@@ -5683,9 +5683,20 @@ ${xref}
           navegar(telaInicial);
           if (tabbar) tabbar.style.display = "flex";
           initClientes();
+        } else if (!document.querySelector(".view.active")) {
+          await firebase.auth().signOut().catch(() => {
+          });
+          alert("Cadastro n\xE3o encontrado. Entre com outra conta.");
         }
         finalizarSplash(splash);
-      }).catch(() => finalizarSplash(splash));
+      }).catch((err) => {
+        console.error("Falha ao abrir a conta:", err);
+        finalizarSplash(splash);
+        if (document.querySelector(".view.active")) return;
+        if (tabbar) tabbar.style.display = "none";
+        navegar("view-auth");
+        alert("N\xE3o foi poss\xEDvel abrir sua conta. Tente novamente.");
+      });
     } else {
       rotasHomeCache = [];
       rotasMarketplaceEntregadorCache = [];

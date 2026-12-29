@@ -3704,10 +3704,22 @@ firebase.auth().onAuthStateChanged((user) => {
 
                     if (tabbar) tabbar.style.display = 'flex';
                     initClientes();
+                } else if (!document.querySelector('.view.active')) {
+                    // Sessão de uma conta cujo cadastro não existe mais: sem isto a tela ficava em branco.
+                    // (Durante o cadastro há uma tela aberta, então a conta nova não cai aqui.)
+                    await firebase.auth().signOut().catch(() => {});
+                    alert('Cadastro não encontrado. Entre com outra conta.');
                 }
                 finalizarSplash(splash);
             })
-            .catch(() => finalizarSplash(splash));
+            .catch((err) => {
+                console.error('Falha ao abrir a conta:', err);
+                finalizarSplash(splash);
+                if (document.querySelector('.view.active')) return;
+                if (tabbar) tabbar.style.display = 'none';
+                navegar('view-auth');
+                alert('Não foi possível abrir sua conta. Tente novamente.');
+            });
     } else {
         rotasHomeCache = [];
         rotasMarketplaceEntregadorCache = [];
