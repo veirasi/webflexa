@@ -20,7 +20,9 @@ import {
   abrirModalSheetGenerico, fecharModalSheetGenerico,
 } from './core/ui-sheet.js';
 import { fxSwIniciar, fxSwFechar, fxSwSair, fxSwVoltou, fxSwBotoes, fxDesfazer } from './core/deslizar.js';
+import { fxBotaoDeslizarIniciar, fxBotaoDeslizar } from './core/botao-deslizar.js';
 window.fxSwFechar = fxSwFechar;
+fxBotaoDeslizarIniciar();
 fxSwIniciar();
 import qrcode from './vendor/qrcode-generator.js';
 import { gerarComprovantePdf } from './core/comprovante-pdf.js';
@@ -9082,7 +9084,7 @@ function renderSheetRotaEntregadorConteudo() {
     if (emFaseRetirada) {
         footerPrincipal = bloqueado
             ? codeBoxRetirada
-            : `<button type=\"button\" class=\"flex-btn flex-btn-primary\" onclick=\"iniciarRetiradaPacoteAtual(this)\">Buscar pedido <i data-lucide=\"arrow-right\" size=\"16\"></i></button>`;
+            : fxBotaoDeslizar({ texto: 'Buscar pedido', pronto: 'Boa corrida!', acao: 'iniciarRetiradaPacoteAtual' });
     } else if (devolucaoStatus === 'DEVOLUCAO_SOLICITADA') {
         footerPrincipal = `<div class=\"ent-sheet-status-ok ent-sheet-status-aguardando\"><i data-lucide=\"clock\"></i> Aguardando o lojista confirmar a devolução</div>`;
     } else if (devolucaoStatus === 'DEVOLUCAO_CONFIRMADA') {
@@ -9102,7 +9104,7 @@ function renderSheetRotaEntregadorConteudo() {
     } else if (finalizado) {
         footerPrincipal = statusOk;
     } else {
-        footerPrincipal = `<button type=\"button\" class=\"flex-btn flex-btn-primary\" onclick=\"iniciarCorridaPacoteAtual(this)\">Iniciar Corrida <i data-lucide=\"arrow-right\" size=\"16\"></i></button>`;
+        footerPrincipal = fxBotaoDeslizar({ texto: 'Iniciar corrida', pronto: 'Boa corrida!', acao: 'iniciarCorridaPacoteAtual' });
     }
     if (['DEVOLUCAO_SOLICITADA', 'DEVOLUCAO_CONFIRMADA', 'DEVOLUCAO_PIX_PAGO', 'DEVOLVIDO'].includes(devolucaoStatus) && fxProximaParadaLivre() >= 0) {
         footerPrincipal += `<button type="button" class="flex-btn flex-btn-secondary" onclick="fxIrProximaParada()">Ir para a próxima parada <i data-lucide="arrow-right" size="16"></i></button>`;

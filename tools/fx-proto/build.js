@@ -76,6 +76,28 @@ body #main-nav .nav-center-plus span{display:none}
 .fxs .fx-swipe{position:relative;overflow:hidden}
 .fxs .list .fx-swipe+.fx-swipe .row{border-top:1px solid var(--line)}
 .fxs .fx-swipe-c{position:relative;z-index:1;background:var(--surface);cursor:pointer}
+/* Botão de deslizar (Iniciar corrida): a seta corre e o verde preenche. */
+.fxs .fx-dsl{--x:0px;--f:0;position:relative;display:block;width:100%;height:58px;margin-top:8px;padding:0;border:0;border-radius:19px;overflow:hidden;isolation:isolate;color:#fff;background:linear-gradient(180deg,var(--brand-2),var(--brand));box-shadow:0 12px 28px -12px var(--brand),inset 0 1px 0 #ffffff33;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.fxs .fx-dsl-f{position:absolute;left:0;top:0;bottom:0;z-index:-1;width:calc(var(--x) + 58px);opacity:clamp(0,calc(var(--f)*9),1);border-radius:19px;background:linear-gradient(90deg,#0c9d6c,#19c98b);transition:width .4s cubic-bezier(.3,.9,.3,1),opacity .25s}
+.fxs .fx-dsl-t{position:absolute;inset:0 20px 0 60px;display:grid;place-items:center;font-weight:650;font-size:17px;letter-spacing:-.01em;opacity:calc(1 - var(--f)*2.8);background:linear-gradient(100deg,#fff 40%,#ffffff70 50%,#fff 60%) 0 0/260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:fxDslBrilho 2.6s linear infinite}
+.fxs .fx-dsl-t.fim{inset:0 60px 0 20px;background:none;color:#fff;animation:none;opacity:0;transform:translateX(-14px);transition:opacity .22s .12s,transform .3s .12s cubic-bezier(.2,1.3,.4,1)}
+@keyframes fxDslBrilho{from{background-position:130% 0}to{background-position:-30% 0}}
+.fxs .fx-dsl-p{position:absolute;left:5px;top:5px;width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:#fff;color:var(--brand-solid,#6a3df0);box-shadow:0 6px 14px -6px #0006;transform:translateX(var(--x));transition:transform .4s cubic-bezier(.3,.9,.3,1),color .2s}
+.fxs .fx-dsl-p svg{grid-area:1/1;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.fxs .fx-dsl-p svg:first-child path{animation:fxDslSeta 1.3s ease-in-out infinite}
+.fxs .fx-dsl-p svg:first-child path+path{animation-delay:.18s}
+@keyframes fxDslSeta{0%,100%{opacity:.3;transform:translateX(-2px)}45%{opacity:1;transform:translateX(2px)}}
+.fxs .fx-dsl-p .ck{opacity:0;transform:scale(.3) rotate(-30deg);transition:opacity .15s,transform .32s cubic-bezier(.2,1.7,.4,1)}
+.fxs .fx-dsl.arrasta{cursor:grabbing}
+.fxs .fx-dsl.arrasta :is(.fx-dsl-p,.fx-dsl-f){transition:none}
+.fxs .fx-dsl.ok{pointer-events:none}
+.fxs .fx-dsl.ok .fx-dsl-f{width:100%}
+.fxs .fx-dsl.ok .fx-dsl-t:not(.fim){opacity:0}
+.fxs .fx-dsl.ok .fim{opacity:1;transform:none}
+.fxs .fx-dsl.ok .fx-dsl-p{color:#0c9d6c}
+.fxs .fx-dsl.ok .fx-dsl-p svg:first-child{opacity:0}
+.fxs .fx-dsl.ok .fx-dsl-p .ck{opacity:1;transform:none;transition-delay:.16s}
+@media (prefers-reduced-motion:reduce){.fxs .fx-dsl *{animation:none!important;transition-duration:.01s!important}}
 /* Deslizar: botões redondos atrás do card; arrastar até o fim pinta de vermelho e exclui. */
 .fxs .fx-swipe{border-radius:0;margin-bottom:0}
 .fxs .fx-swipe-c{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
