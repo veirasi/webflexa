@@ -19,7 +19,7 @@
             <label class="fld "><span class="fld-l">E-mail</span><span class="inp"><input type="email" id="cliente-auth-completar-email" placeholder="voce@email.com" inputmode="email" autocomplete="email"></span></label>
             <label class="fld "><span class="fld-l">Crie uma senha</span><span class="inp"><input type="password" id="cliente-auth-completar-senha" placeholder="6 ou mais, letras e números" autocomplete="new-password"><button type="button" class="fx-cla-olho" onclick="fxClaOlho('cliente-auth-completar-senha', this)" aria-label="Mostrar senha"><svg class="ic " width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
           </section>
-          <label class="fx-cla-aceite"><input type="checkbox" id="cliente-auth-completar-ok"><span>Aceito os <a onclick="event.preventDefault();fxEmBreve('Termos de uso')">Termos de uso</a> e a <a onclick="event.preventDefault();abrirPrivacidadeLgpd()">Política de privacidade</a></span></label>
+          <label class="fx-cla-aceite"><input type="checkbox" id="cliente-auth-completar-ok"><span>Aceito os <a onclick="event.preventDefault();fxLegalAbrir('termos')">Termos de uso</a> e a <a onclick="event.preventDefault();fxLegalAbrir('privacidade')">Política de privacidade</a></span></label>
         </div>
         <footer class="fx-cad-pe"><p id="fx-cad-erro" role="alert"></p><button type="button" class="fx-cla-ir" id="cliente-auth-completar-ir" onclick="completarCadastroClienteRastreio()">Criar conta</button></footer>
       </form>

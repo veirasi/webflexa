@@ -488,7 +488,7 @@ document.addEventListener('click', (e) => {
 });
 window.fxStepper = function (btn, d) {
   const b = btn.parentElement.querySelector('b');
-  if (b) b.textContent = Math.max(1, (parseInt(b.textContent, 10) || 1) + d);
+  if (b) b.textContent = Math.min(99, Math.max(1, (parseInt(b.textContent, 10) || 1) + d));
 };
 
 /* Criar rota: o protótipo tem o passo "Coleta e ordem" entre pacotes e pagamento.

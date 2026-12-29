@@ -3540,6 +3540,8 @@ ${xref}
     if (inputDesc) inputDesc.value = "";
     if (inputValor) inputValor.value = "";
     if (inputObs) inputObs.value = "";
+    const volEl = document.getElementById("fx-volumes");
+    if (volEl) volEl.textContent = "1";
     resetarCobrancaEntregaFormulario();
     selecionarTipoFluxoEnvio("entrega");
     if (cliente && !resumoRevisaoAtual.destinoGeo) {
@@ -3573,6 +3575,8 @@ ${xref}
     const hint = document.getElementById("hint-tipo-fluxo");
     if (hint) hint.style.display = tipoFluxoEnvioAtual === "coleta_reversa" ? "block" : "none";
   }
+  var fxVolumes = (v) => Math.min(99, Math.max(1, parseInt(v, 10) || 1));
+  var fxVolTxt = (p) => fxVolumes(p?.volumes) > 1 ? `${fxVolumes(p.volumes)} volumes` : "";
   function selecionarEmbalagem(tipo, el) {
     document.querySelectorAll("#grupo-tipo-embalagem .radio-pill").forEach((item) => item.classList.remove("active"));
     if (el) el.classList.add("active");
@@ -3676,6 +3680,7 @@ ${xref}
           servico,
           tamanho,
           embalagem,
+          volumes: fxVolumes(document.getElementById("fx-volumes")?.textContent),
           veiculo: resumoRevisaoAtual.veiculo || veiculoSelecionado,
           distanciaKm: Number.isFinite(resumoRevisaoAtual.distanciaKm) ? Number(resumoRevisaoAtual.distanciaKm.toFixed(2)) : null,
           duracaoMin: Number.isFinite(resumoRevisaoAtual.duracaoMin) ? Math.round(resumoRevisaoAtual.duracaoMin) : null,
@@ -5580,6 +5585,7 @@ ${xref}
   }
   async function logoutReal() {
     if (await fxConfirmar("Tem certeza que deseja sair?", { titulo: "Sair da conta?", botaoOk: "Sair", tom: "danger", icone: "alert" })) {
+      await fxAvisosSair(auth.currentUser);
       firebase.auth().signOut().then(() => {
         alert("Sess\xE3o encerrada!");
         localStorage.removeItem("flexa_user_data");
@@ -7456,6 +7462,7 @@ ${xref}
           servico: h?.servico || "Standard",
           veiculo: h?.veiculo || "Moto",
           tamanho: h?.tamanho || "--",
+          volumes: fxVolumes(h?.volumes),
           valorFrete: Number.isFinite(Number(h?.valorFrete)) ? Number(h.valorFrete) : parseMoedaParaNumero(h?.valor || 0),
           distanciaKm: Number.isFinite(Number(h?.distanciaKm)) ? Number(h.distanciaKm) : null,
           duracaoMin: Number.isFinite(Number(h?.duracaoMin)) ? Number(h.duracaoMin) : null,
@@ -7512,6 +7519,7 @@ ${xref}
             servico: p.servico || "Standard",
             veiculo: p.veiculo || "Moto",
             tamanho: p.tamanho || "--",
+            volumes: fxVolumes(p.volumes),
             valorFrete: Number.isFinite(Number(p.valorFrete)) ? Number(p.valorFrete) : parseMoedaParaNumero(p.valor || 0),
             distanciaKm: Number.isFinite(Number(p.distanciaKm)) ? Number(p.distanciaKm) : null,
             duracaoMin: Number.isFinite(Number(p.duracaoMin)) ? Number(p.duracaoMin) : null,
@@ -7720,6 +7728,7 @@ ${xref}
           cobrancaNaEntrega: Number(h?.cobrancaNaEntrega || 0),
           tamanho: (h?.tamanho || "").toString().trim(),
           embalagem: (h?.embalagem || "").toString().trim(),
+          volumes: fxVolumes(h?.volumes),
           veiculo: (h?.veiculo || "").toString().trim(),
           tipoFluxo: h?.tipoFluxo || "",
           origemGeo: normalizarGeo(h?.origemGeo),
@@ -7746,6 +7755,7 @@ ${xref}
             cobrancaNaEntrega: Number(p.cobrancaNaEntrega || 0),
             tamanho: (p.tamanho || "").toString().trim(),
             embalagem: (p.embalagem || "").toString().trim(),
+            volumes: fxVolumes(p.volumes),
             veiculo: (p.veiculo || "").toString().trim(),
             tipoFluxo: p.tipoFluxo || "",
             origemGeo: normalizarGeo(p.origemGeo),
@@ -7822,6 +7832,7 @@ ${xref}
           const servicoLabel = temFlash ? "Expresso" : "Padrao";
           const ehColetaReversa = pacotes.some((p) => p?.tipoFluxo === "coleta_reversa");
           const tamanhoTxt = obterTamanhoMaiorPacotesMarketplace(pacotes);
+          const volumes = pacotes.reduce((n, p) => n + fxVolumes(p?.volumes), 0);
           const embalagemTxt = fxVolumesTxt(pacotes);
           const veiculoTxt = (pacotes.find((p) => p?.veiculo)?.veiculo || "Moto").toString().trim() || "Moto";
           lista.push({
@@ -7849,6 +7860,7 @@ ${xref}
             temFlash,
             ehColetaReversa,
             tamanhoTxt,
+            volumes,
             embalagemTxt,
             veiculoTxt,
             entregadorId: String(rota?.entregadorId || rota?.aceitoPor || ""),
@@ -7964,7 +7976,184 @@ ${xref}
       console.warn("Falha ao criar notifica\xE7\xE3o:", err);
     }
   }
+  var FX_AVISOS_SDK = "https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js";
+  var fxAvisosConta = { app: null, cliente: null };
+  var fxAvisosTxt = { entregador: "Rotas novas, mensagens e pagamentos.", loja: "Entregas, mensagens e pagamentos.", cliente: "Sa\xEDda, chegada e mensagens da entrega." };
+  var fxAvisosPend = null;
+  var fxAvisosLs = (nome, uid, v) => {
+    try {
+      const k = `${nome}:${uid}`;
+      if (v === void 0) return localStorage.getItem(k);
+      v ? localStorage.setItem(k, v) : localStorage.removeItem(k);
+    } catch (_) {
+    }
+    return null;
+  };
+  var fxAvisosIphoneSemApp = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) && !navigator.standalone;
+  var fxAvisosDa = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  var fxAvisosLigado = (uid) => fxAvisosDa() && Notification.permission === "granted" && fxAvisosLs("fxAvisos", uid) === "1";
+  async function fxAvisosToken() {
+    if (!firebase.messaging) {
+      await new Promise((ok, erro) => {
+        const s = document.createElement("script");
+        s.src = FX_AVISOS_SDK;
+        s.onload = ok;
+        s.onerror = () => {
+          s.remove();
+          erro(new Error("sem conex\xE3o"));
+        };
+        document.head.append(s);
+      });
+    }
+    await navigator.serviceWorker.register("avisos-sw.js");
+    const reg = await navigator.serviceWorker.ready;
+    return firebase.messaging().getToken({ serviceWorkerRegistration: reg });
+  }
+  async function fxAvisosRegistrar(conta) {
+    const token = await fxAvisosToken();
+    if (!token) throw new Error("sem token");
+    await chamarPaymentsProxy("/avisos-aparelho", { token }, conta);
+    fxAvisosLs("fxAvisos", conta.uid, "1");
+    fxAvisosLs("fxAvisosTk", conta.uid, token);
+  }
+  async function fxAvisosTirar(conta) {
+    const token = fxAvisosLs("fxAvisosTk", conta.uid);
+    if (token) await chamarPaymentsProxy("/avisos-aparelho", { token, acao: "tirar" }, conta);
+    fxAvisosLs("fxAvisosTk", conta.uid, "");
+  }
+  async function fxAvisosSair(conta) {
+    if (!conta || !fxAvisosLs("fxAvisosTk", conta.uid)) return;
+    await Promise.race([fxAvisosTirar(conta).catch(() => {
+    }), new Promise((r) => setTimeout(r, 3e3))]);
+  }
+  async function fxAvisosAtivar(area) {
+    const conta = fxAvisosConta[area];
+    if (!conta) return;
+    if (fxAvisosIphoneSemApp()) {
+      await fxDialogo({ icone: "bell", tom: "brand", titulo: "Adicione a Flech \xE0 tela de in\xEDcio", texto: "No Safari, toque em Compartilhar e em Adicionar \xE0 Tela de In\xEDcio. Abra a Flech por l\xE1 e ative os avisos.", botaoCancelar: "Fechar", botaoOk: "Entendi" });
+      return;
+    }
+    const permissao = await Notification.requestPermission();
+    if (permissao !== "granted") {
+      if (permissao === "denied") alert("Libere as notifica\xE7\xF5es da Flech nas configura\xE7\xF5es do navegador.");
+      fxAvisosPintar();
+      return;
+    }
+    document.querySelectorAll(".fx-avisos .tg").forEach((t) => t.classList.add("on"));
+    try {
+      await fxAvisosRegistrar(conta);
+      notificarSucesso("Avisos ativados neste aparelho.");
+    } catch (err) {
+      console.warn("Avisos no celular:", err);
+      alert("N\xE3o foi poss\xEDvel ativar os avisos agora. Tente de novo.");
+    }
+    fxAvisosPintar();
+  }
+  async function fxAvisosAlternar(area) {
+    const conta = fxAvisosConta[area];
+    if (!conta) return;
+    if (!fxAvisosLigado(conta.uid)) {
+      await fxAvisosAtivar(area);
+      return;
+    }
+    try {
+      await fxAvisosTirar(conta);
+      fxAvisosLs("fxAvisos", conta.uid, "");
+      notificarSucesso("Avisos desativados neste aparelho.");
+    } catch (_) {
+      alert("N\xE3o foi poss\xEDvel desativar agora. Tente de novo.");
+    }
+    fxAvisosPintar();
+  }
+  function fxAvisosPintar() {
+    ["app", "cliente"].forEach((area) => {
+      const el = document.getElementById(`fx-avisos-${area}`);
+      if (!el) return;
+      const conta = fxAvisosConta[area];
+      if (!conta || !fxAvisosDa() && !fxAvisosIphoneSemApp()) {
+        el.innerHTML = "";
+        return;
+      }
+      const on = fxAvisosLigado(conta.uid);
+      const bloqueado = fxAvisosDa() && Notification.permission === "denied";
+      el.innerHTML = `<button type="button" class="card fx-avisos" role="switch" aria-checked="${on}" onclick="fxAvisosAlternar('${area}')">${FX.tile("bell", on ? "ok" : "brand")}<span class="row-m"><b>Avisos no celular</b><small>${on ? "Ativados neste aparelho" : bloqueado ? "Bloqueados no navegador" : "Mesmo com o app fechado"}</small></span><span class="tg ${on ? "on" : ""}"><i></i></span></button>`;
+    });
+  }
+  function fxAvisosIniciar(area, conta) {
+    if (!conta || fxAvisosConta[area]?.uid === conta.uid) return;
+    fxAvisosConta[area] = conta;
+    fxAvisosPintar();
+    if (fxAvisosLigado(conta.uid)) {
+      fxAvisosRegistrar(conta).catch((err) => console.warn("Avisos no celular:", err));
+      return;
+    }
+    if (!fxAvisosDa() && !fxAvisosIphoneSemApp()) return;
+    if (fxAvisosDa() && Notification.permission === "denied") return;
+    if (fxAvisosLs("fxAvisosPerg", conta.uid) || fxAvisosPend) return;
+    let tentativas = 0;
+    const perguntar = async () => {
+      if (fxAvisosConta[area]?.uid !== conta.uid || fxAvisosLigado(conta.uid)) return;
+      const ocupado = document.querySelector('#fx-dialogo, .modal-overlay[style*="flex"]') || document.hidden;
+      if (ocupado) {
+        if (++tentativas < 6) setTimeout(perguntar, 5e3);
+        return;
+      }
+      fxAvisosLs("fxAvisosPerg", conta.uid, "1");
+      const papel = area === "cliente" ? "cliente" : usuarioEhEntregador() ? "entregador" : "loja";
+      const r = await fxDialogo({ icone: "bell", tom: "brand", titulo: "Receber avisos no celular?", texto: fxAvisosTxt[papel], botaoCancelar: "Agora n\xE3o", botaoOk: "Ativar" });
+      if (r.ok) fxAvisosAtivar(area);
+    };
+    setTimeout(perguntar, 4e3);
+  }
+  function fxAvisosLerPedido(busca) {
+    const q = new URLSearchParams(busca || "");
+    if (!q.get("aviso") && !q.get("abrir")) return false;
+    fxAvisosPend = { aviso: q.get("aviso") || "", abrir: q.get("abrir") || "", em: Date.now() };
+    return true;
+  }
+  function fxAvisosAbrirPend(area) {
+    const p = fxAvisosPend;
+    if (!p) return;
+    if (area === "cliente") {
+      const n2 = clienteNotificacoesCache.find((x) => String(x.id) === p.aviso);
+      if (p.aviso && !n2) return;
+      if (n2 && !fxCliPedidoDoAviso(n2) && Date.now() - p.em < 6e3) {
+        setTimeout(() => fxAvisosAbrirPend(area), 500);
+        return;
+      }
+      fxAvisosPend = null;
+      if (n2 && fxCliPedidoDoAviso(n2)) fxCliAbrirAviso(n2.id);
+      else abrirNotificacoesCliente();
+      return;
+    }
+    if (!window.usuarioLogado) return;
+    if (p.abrir === "rotas") {
+      fxAvisosPend = null;
+      if (usuarioEhEntregador()) navegar("view-buscar");
+      return;
+    }
+    if (p.abrir === "extrato") {
+      fxAvisosPend = null;
+      window.fxAbrirFinanceiro?.("extrato");
+      return;
+    }
+    const n = notificacoesCache.find((x) => String(x.id) === p.aviso);
+    if (!n) return;
+    fxAvisosPend = null;
+    if (n.tipo === "chat_mensagem") {
+      marcarNotificacaoLida(n.id);
+      navegar("view-chat");
+      return;
+    }
+    abrirNotificacao(n.id);
+  }
+  if (fxAvisosLerPedido(window.location.search)) history.replaceState(null, "", window.location.pathname + window.location.hash);
+  navigator.serviceWorker?.addEventListener("message", (e) => {
+    if (e.data?.fxAviso && fxAvisosLerPedido(e.data.fxAviso)) fxAvisosAbrirPend(modoRastreioPublico ? "cliente" : "app");
+  });
+  Object.assign(window, { fxAvisosAlternar });
   function pararListenerNotificacoes() {
+    fxAvisosConta.app = null;
     if (notificacoesListenerRef && notificacoesListenerCb) {
       notificacoesListenerRef.off("value", notificacoesListenerCb);
     }
@@ -8054,11 +8243,13 @@ ${xref}
     fxIniciarAvisosFinanceiros(uid);
     fxSaldoVivoLigar(uid);
     if (!uid || notificacoesListenerRef) return;
+    fxAvisosIniciar("app", auth.currentUser);
     const ref = db.ref(`usuarios/${uid}/notificacoes`).limitToLast(30);
     const callback = (snap) => {
       const data = snap.val() || {};
       notificacoesCache = Object.keys(data).map((id) => ({ id, ...data[id] })).sort((a, b) => Number(b?.criadoEm || 0) - Number(a?.criadoEm || 0));
       atualizarBadgeNotificacoes();
+      setTimeout(() => fxAvisosAbrirPend("app"), 700);
       const overlay = document.getElementById("overlay-notificacoes");
       if (overlay && overlay.style.display === "flex") {
         renderListaNotificacoes();
@@ -8210,6 +8401,7 @@ ${xref}
       const t = `${n.tipo || ""} ${n.titulo || ""} ${n.mensagem || ""}`.toLowerCase();
       if (n.tipo === "chat_cliente") return ["outro", "chat", "brand"];
       if (n.tipo === "avaliacao") return ["outro", "star", "amber"];
+      if (n.tipo === "mensagem_flech") return ["outro", "chat", "brand"];
       if (n.tipo === "recompensa") return ["outro", "gift", "amber"];
       if (n.tipo === "anuncio") return ["outro", "megaphone", "brand"];
       if (n.tipo === "financeiro") return ["pag", /^saiu/i.test(n.titulo || "") ? "wallet" : "zap", /^saiu/i.test(n.titulo || "") ? "amber" : "ok"];
@@ -8326,6 +8518,7 @@ ${xref}
     const overlay = document.getElementById("overlay-notificacoes");
     if (!overlay) return;
     renderListaNotificacoes();
+    fxAvisosPintar();
     overlay.style.display = "flex";
     if (typeof lucide !== "undefined") lucide.createIcons();
   }
@@ -8498,6 +8691,7 @@ ${xref}
     if (!ok) return;
     if (ok.status && window.usuarioLogado && !window.usuarioLogado.rotas?.[ok.id]) window.usuarioLogado.rotas = { ...window.usuarioLogado.rotas || {}, [ok.id]: ok };
     p.caminho.filter((x) => x.tipo === "entrega" && x.pacoteId && !x.flash).forEach((x, i) => entregadorOrdemManual.set(String(x.pacoteId), i));
+    fxOrdemGuardar();
     fxFecharMais();
     navegar("view-rotas");
   }
@@ -8588,7 +8782,7 @@ ${xref}
         </div>
         <div class="flex mt16 fx-oferta-box">${FX.tile("store", "amber")}<div class="grow"><b style="font-size:14.5px">Coleta \xB7 ${fxEsc(rota.lojistaNome || "Loja")}</b><div class="tiny" style="color:#9a95b0">${fxEsc(rota.origemLabel || rota.origemBairro || "Endere\xE7o da loja")} \xB7 ${fxMktDist(rota) === null ? "\u2014 km" : `a ${fxMktKm(fxMktDist(rota))}`}</div>${fxColetaFutura(rota) ? `<div class="fx-oferta-agenda">${FX.ic("calendar", 14)} Coleta marcada: ${fxDiaHora(rota.coletaEm)}</div>` : ""}</div></div>
         <div class="flex mt8 fx-oferta-box">${FX.tile("pin", "brand")}<div class="grow"><b style="font-size:14.5px">${paradas} ${paradas === 1 ? "parada" : "paradas"} \xB7 ${rota.destinos?.length > 1 ? `${rota.destinos.length} cidades` : fxEsc(rota.destinoPrincipal || "")}</b><div class="tiny fx-oferta-bairros" style="color:#9a95b0">${fxBairrosHtml(rota)}</div></div></div>
-        <div class="fx-oferta-chips mt8"><span>${FX.ic("box", 13)} Pacote ${fxEsc(tamanhoTxt)}${faixa ? " (" + fxEsc(faixa) + ")" : ""}</span><span>${FX.ic(String(rota.veiculoTxt || "Moto") === "Carro" ? "car" : "moto", 13)} ${fxEsc(rota.veiculoTxt || "Moto")}</span><span>Volume: ${fxEsc(rota.embalagemTxt || "N\xE3o informado")}</span>${rota.cobrancaNaEntrega > 0 ? `<span>${FX.ic("dollar", 13)} Cobrar o produto: ${precoParaMoeda(rota.cobrancaNaEntrega)}</span>` : ""}</div>
+        <div class="fx-oferta-chips mt8"><span>${FX.ic("box", 13)} Pacote ${fxEsc(tamanhoTxt)}${faixa ? " (" + fxEsc(faixa) + ")" : ""}</span>${rota.volumes > (Number(rota.quantidade) || (rota.paradas || []).length || 1) ? `<span>${rota.volumes} volumes</span>` : ""}<span>${FX.ic(String(rota.veiculoTxt || "Moto") === "Carro" ? "car" : "moto", 13)} ${fxEsc(rota.veiculoTxt || "Moto")}</span><span>Volume: ${fxEsc(rota.embalagemTxt || "N\xE3o informado")}</span>${rota.cobrancaNaEntrega > 0 ? `<span>${FX.ic("dollar", 13)} Cobrar o produto: ${precoParaMoeda(rota.cobrancaNaEntrega)}</span>` : ""}</div>
         <div class="btns mt20"><button type="button" class="btn btn-glass" onclick="fxRecusarOferta()">Recusar</button><button type="button" class="btn btn-amber" style="flex:2" onclick="${fxMktAtivas().length ? `fxAbrirAceitarMais('${uid}', '${id}')` : `fxFecharOferta(); aceitarRotaMarketplaceEntregador('${uid}', '${id}')`}">${fxMktAtivas().length ? "Ver com minhas rotas" : "Aceitar rota"}</button></div>
       </div>`;
     document.body.appendChild(el);
@@ -8905,7 +9099,7 @@ ${xref}
     if (!pacotes || !pacotes.length) {
       pacotes = prepararPacotesRotaEntregador(rotaObj);
     }
-    rotaEntSheetPacotes = pacotes;
+    rotaEntSheetPacotes = fxOrdenarPacotesDaRota(pacotes);
     await garantirCodigosConfirmacaoEntrega(rotaObj, rotaEntSheetPacotes);
     registrarEstadosPacotesRota(rotaObj.id, rotaEntSheetPacotes);
     const primeiroPendente = obterProximoIndicePacotePendente(rotaObj.id, rotaEntSheetPacotes, 0);
@@ -9463,8 +9657,8 @@ ${xref}
     const linhas = pacotes.map((p, i) => {
       const nome = p?.destinatario || p?.destinatarioNome || p?.clienteNome || "Cliente";
       const cod = p?.codigo || p?.codigoPacote || p?.id || "";
-      const tam = [p?.embalagem || "Volume n\xE3o informado", p?.tamanho].filter(Boolean).join(" \xB7 ");
-      return `<div class="row fx-coleta-item${conferidos.includes(chave(p, i)) ? " on" : ""}" data-pac="${fxEsc(chave(p, i))}" onclick="fxColetaMarcar(this)"><span class="check"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg></span><div class="row-m"><b>${i + 1}. ${fxEsc(nome)}</b><small><span class="mono">#${fxEsc(String(cod).slice(-8))}</span> \xB7 ${fxEsc(tam)}</small></div><span class="fx-scan" onclick="event.stopPropagation(); fxEmBreve('Escanear pacote')">${FX.ic("scan", 20)}</span></div>`;
+      const tam = [fxVolTxt(p), p?.embalagem || "Volume n\xE3o informado", p?.tamanho].filter(Boolean).join(" \xB7 ");
+      return `<div class="row fx-coleta-item${conferidos.includes(chave(p, i)) ? " on" : ""}" data-pac="${fxEsc(chave(p, i))}" onclick="fxColetaMarcar(this)"><span class="check"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg></span><div class="row-m"><b>${i + 1}. ${fxEsc(nome)}</b><small><span class="mono">#${fxEsc(String(cod).slice(-8))}</span> \xB7 ${fxEsc(tam)}</small></div></div>`;
     }).join("");
     return `<div class="fxs fx-coleta-tela"><div class="scr fx-coleta-in">
       <div class="ab"><button type="button" class="ab-btn" onclick="fecharSheetRotaEntregador()" aria-label="Voltar">${FX.ic("chevL", 22)}</button><div class="ab-t"><h1>Coleta</h1><small>Rota ${fxEsc(rotaObj.id || "")}</small></div><div class="ab-r"><button type="button" class="ab-btn fx-chat-atalho${window.__fxChatNaoLida ? " has-unread" : ""}" onclick="fxEntAbrirChat()" aria-label="Chat com o lojista" title="Chat com o lojista">${FX.ic("chat", 19)}</button></div></div>
@@ -10221,7 +10415,7 @@ ${xref}
         duracao: duracaoTxt,
         duracaoMin: pac?.duracaoMin || rotaObj?.duracaoTotal || 0,
         servico: servicoLabel,
-        volume: [pac?.embalagem || "Volume n\xE3o informado", pac?.tamanho].filter(Boolean).join(" \xB7 "),
+        volume: [fxVolTxt(pac), pac?.embalagem || "Volume n\xE3o informado", pac?.tamanho].filter(Boolean).join(" \xB7 "),
         indice: rotaEntSheetIndex + 1,
         total,
         dots,
@@ -12422,6 +12616,9 @@ ${xref}
           bairro,
           logradouro,
           valorFrete: Number(p?.valorFrete || 0),
+          geo: normalizarGeo(p?.destinoGeo),
+          lojaGeo: normalizarGeo(p?.origemGeo),
+          coletada: Boolean(rota?.coletaConfirmada || rota?.coletaConfirmadaEm),
           isFlash,
           prazoFlashAte: isFlash ? fxInicioColeta(rota, aceitoEm) + FLASH_PRAZO_MS : null
         });
@@ -12430,8 +12627,10 @@ ${xref}
     return stops;
   }
   function ordenarStopsEntregador(stops) {
+    fxOrdemLer();
     const flashStops = stops.filter((s) => s.isFlash).sort((a, b) => a.prazoFlashAte - b.prazoFlashAte);
     const normais = stops.filter((s) => !s.isFlash);
+    if (normais.some((s) => !entregadorOrdemManual.has(s.pacoteId))) fxOrdemOtimizada = false;
     const auto = [...normais].sort((a, b) => a.cidade.localeCompare(b.cidade, "pt-BR") || a.bairro.localeCompare(b.bairro, "pt-BR") || a.logradouro.localeCompare(b.logradouro, "pt-BR") || a.destinatario.localeCompare(b.destinatario, "pt-BR"));
     auto.forEach((s, idx) => {
       s.ordemAuto = idx;
@@ -12439,6 +12638,147 @@ ${xref}
     const normaisOrdenados = auto.map((s) => ({ ...s, ordemEfetiva: entregadorOrdemManual.has(s.pacoteId) ? entregadorOrdemManual.get(s.pacoteId) : s.ordemAuto })).sort((a, b) => a.ordemEfetiva - b.ordemEfetiva);
     return [...flashStops, ...normaisOrdenados];
   }
+  var fxOrdemOtimizada = false;
+  var fxOrdemChave = () => "fxOrdem:" + (getUsuarioIdAtual() || "");
+  function fxOrdemGuardar() {
+    try {
+      localStorage.setItem(fxOrdemChave(), JSON.stringify({ o: [...entregadorOrdemManual], z: fxOrdemOtimizada }));
+    } catch (_) {
+    }
+  }
+  var fxOrdemLida = "";
+  function fxOrdemLer() {
+    if (fxOrdemLida === fxOrdemChave()) return;
+    fxOrdemLida = fxOrdemChave();
+    try {
+      const g = JSON.parse(localStorage.getItem(fxOrdemLida) || "null");
+      entregadorOrdemManual = new Map((Array.isArray(g?.o) ? g.o : []).filter((x) => Array.isArray(x) && Number.isFinite(x[1])));
+      fxOrdemOtimizada = Boolean(g?.z);
+    } catch (_) {
+      entregadorOrdemManual = /* @__PURE__ */ new Map();
+      fxOrdemOtimizada = false;
+    }
+  }
+  function fxCaminhoKm(inicio, seq) {
+    let km = 0;
+    let de = inicio;
+    seq.forEach((n) => {
+      if (de) km += distanciaHaversineKm(de, n);
+      de = n;
+    });
+    return km;
+  }
+  var fxCaminhoVale = (seq) => {
+    const pend = new Set(seq.filter((n) => n.loja).map((n) => n.rota));
+    return seq.every((n) => {
+      if (n.loja) {
+        pend.delete(n.rota);
+        return true;
+      }
+      return !pend.has(n.rota);
+    });
+  };
+  function fxMelhorCaminho(inicio, nos) {
+    const melhorar = (seq) => {
+      let km = fxCaminhoKm(inicio, seq);
+      for (let volta = 0, mudou = true; mudou && volta < 40; volta++) {
+        mudou = false;
+        for (let i = 0; i < seq.length; i++) for (let j = 0; j < seq.length; j++) {
+          if (i === j) continue;
+          const tira = seq.slice();
+          tira.splice(j, 0, tira.splice(i, 1)[0]);
+          const vira = i < j ? [...seq.slice(0, i), ...seq.slice(i, j + 1).reverse(), ...seq.slice(j + 1)] : null;
+          [tira, vira].forEach((t) => {
+            if (!t) return;
+            const k = fxCaminhoKm(inicio, t);
+            if (k < km - 1e-3 && fxCaminhoVale(t)) {
+              seq = t;
+              km = k;
+              mudou = true;
+            }
+          });
+        }
+      }
+      return { seq, km };
+    };
+    const resto = nos.slice();
+    const perto = [];
+    let de = inicio || nos[0];
+    while (resto.length) {
+      const faltaLoja = new Set(resto.filter((n2) => n2.loja).map((n2) => n2.rota));
+      const pode = resto.filter((n2) => n2.loja || !faltaLoja.has(n2.rota));
+      const n = pode.reduce((a2, b2) => distanciaHaversineKm(de, b2) < distanciaHaversineKm(de, a2) ? b2 : a2);
+      perto.push(n);
+      resto.splice(resto.indexOf(n), 1);
+      de = n;
+    }
+    const a = melhorar(perto);
+    const b = melhorar(nos);
+    return a.km <= b.km ? a : b;
+  }
+  async function fxOtimizarParadas(btn) {
+    const lista = window.entregadorStopsOrdenadosCache || [];
+    const normais = lista.filter((s) => !s.isFlash);
+    const comGeo = normais.filter((s) => s.geo);
+    if (normais.length < 2) {
+      fxToast("S\xF3 h\xE1 uma parada para ordenar.");
+      return;
+    }
+    if (comGeo.length < 2) {
+      fxToast("Sem a localiza\xE7\xE3o das paradas para otimizar.");
+      return;
+    }
+    if (btn) btn.disabled = true;
+    if (!fxMktGps || Date.now() - fxMktGps.ts > 5 * 6e4) {
+      await new Promise((ok) => {
+        if (!navigator.geolocation) {
+          ok();
+          return;
+        }
+        navigator.geolocation.getCurrentPosition((p) => {
+          fxMktGps = { lat: p.coords.latitude, lon: p.coords.longitude, ts: Date.now() };
+          ok();
+        }, () => ok(), { timeout: 6e3, maximumAge: 12e4 });
+      });
+    }
+    const flash = lista.filter((s) => s.isFlash && s.geo);
+    const inicio = flash.length ? flash[flash.length - 1].geo : fxMktGps || comGeo[0].lojaGeo;
+    const jaFoi = new Set(lista.filter((s) => s.isFlash).map((s) => s.rotaId));
+    const nos = [];
+    comGeo.forEach((s) => {
+      if (!s.coletada && s.lojaGeo && !jaFoi.has(s.rotaId)) nos.push({ ...s.lojaGeo, loja: true, rota: s.rotaId });
+      jaFoi.add(s.rotaId);
+      nos.push({ ...s.geo, rota: s.rotaId, id: s.pacoteId });
+    });
+    const antes = fxCaminhoKm(inicio, nos);
+    const { seq, km } = fxMelhorCaminho(inicio, nos);
+    [...seq.filter((n) => !n.loja).map((n) => n.id), ...normais.filter((s) => !s.geo).map((s) => s.pacoteId)].forEach((id, i) => entregadorOrdemManual.set(id, i));
+    fxOrdemOtimizada = true;
+    const ganho = (antes - km) * FX_MKT_FATOR_RUA;
+    await renderAbaEntregasEntregador();
+    fxOrdemPublicar();
+    fxToast(ganho >= 0.1 ? `Ordem otimizada: cerca de ${ganho.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km a menos.` : "Sua ordem j\xE1 era a melhor.");
+  }
+  function fxOrdemPublicar() {
+    fxOrdemGuardar();
+    const up = {};
+    const porRota = {};
+    (window.entregadorStopsOrdenadosCache || []).forEach((s) => {
+      (porRota[s.rotaId] = porRota[s.rotaId] || []).push(s);
+    });
+    Object.entries(porRota).forEach(([rid, l]) => l.forEach((s, i) => {
+      up[`rastreioPublico/${rid}/pacotes/${s.pacoteId}/ordem`] = 100 + i;
+    }));
+    if (Object.keys(up).length) db.ref().update(up).catch((err) => console.warn("Ordem no rastreio:", err));
+  }
+  function fxOrdenarPacotesDaRota(pacotes) {
+    fxOrdemLer();
+    if (!Array.isArray(pacotes) || !pacotes.some((p) => entregadorOrdemManual.has(String(p?.id)))) return pacotes;
+    const feito = (p) => ["ENTREGUE", "CANCELADO"].includes(normalizarStatusPacoteEntrega(p?.status));
+    const pos = (p, i) => feito(p) ? -2 : pacoteEhFlashEntregador(p) ? -1 : entregadorOrdemManual.has(String(p?.id)) ? entregadorOrdemManual.get(String(p.id)) : 1e3 + i;
+    return pacotes.map((p, i) => [p, pos(p, i), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
+  }
+  window.fxOtimizarParadas = fxOtimizarParadas;
   function moverStopEntregadorOrdem(pacoteId, direcao) {
     const lista = window.entregadorStopsOrdenadosCache || [];
     const idx = lista.findIndex((s) => s.pacoteId === pacoteId);
@@ -12447,9 +12787,13 @@ ${xref}
     const a = lista[idx];
     const b = lista[alvo];
     if (a.isFlash || b.isFlash) return;
-    entregadorOrdemManual.set(a.pacoteId, b.ordemEfetiva);
-    entregadorOrdemManual.set(b.pacoteId, a.ordemEfetiva);
-    renderAbaEntregasEntregador();
+    const nova = lista.filter((s) => !s.isFlash).map((s) => s.pacoteId);
+    const i = nova.indexOf(a.pacoteId);
+    const j = nova.indexOf(b.pacoteId);
+    [nova[i], nova[j]] = [nova[j], nova[i]];
+    nova.forEach((id, n) => entregadorOrdemManual.set(id, n));
+    fxOrdemOtimizada = false;
+    renderAbaEntregasEntregador().then(fxOrdemPublicar);
   }
   function montarStopEntregadorHtml(stop, idx, total, mostrarCidade, mostrarBairro, mostrarLogradouro) {
     const precoTxt = precoParaMoeda(stop.valorFrete);
@@ -12597,7 +12941,7 @@ ${xref}
       ${ativas.length > 2 ? `<div class="hscroll mt12 fx-rotas-car" id="fx-rotas-car">${cards}</div>` : ativas.length ? `<div class="g2 mt12">${cards}</div>` : ""}
       <div class="card-flat flex between mt12"><div><small class="tiny muted">Total em andamento</small><b style="display:block;font-size:20px;letter-spacing:-.02em" class="num">${precoParaMoeda(totalAndamento)}</b></div><div style="text-align:right"><small class="tiny muted">Termina \xE0s (estimativa)</small><b style="display:block;font-size:20px" class="num">${termina}</b></div></div>
       ${qtdFlash ? `<div class="note amber mt12"><span>${FX.ic("zap", 18)}</span><span>${qtdFlash > 1 ? qtdFlash + " entregas Flash pendentes" : "1 entrega Flash pendente"} \u2014 entregue antes de tudo. Voc\xEA n\xE3o pode aceitar rota nova at\xE9 resolver.</span></div>` : ""}
-      <div class="sec"><h2>Pr\xF3ximas paradas</h2><span class="tiny muted">${ordenados.length} ${ordenados.length === 1 ? "restante" : "restantes"}</span></div>
+      <div class="sec"><h2>Pr\xF3ximas paradas</h2>${ordenados.filter((s) => !s.isFlash).length < 2 ? `<span class="tiny muted">${ordenados.length} ${ordenados.length === 1 ? "restante" : "restantes"}</span>` : fxOrdemOtimizada ? `<span class="bd bd-ok">${FX.ic("zap", 12)} Otimizada</span>` : `<button type="button" class="btn btn-sm btn-line fx-otim" onclick="fxOtimizarParadas(this)">${FX.ic("zap", 14)} Otimizar</button>`}</div>
       <div class="card"><div class="tl fx-tl-paradas">${paradas || '<p class="muted tiny" style="margin:0">Nenhuma parada pendente.</p>'}</div></div>
       ${primeira ? `<button type="button" class="btn btn-primary mt16" onclick="abrirSheetRotaEntregador('${fxEsc(primeira)}')">${FX.ic("nav", 18)} Continuar navega\xE7\xE3o</button>` : ""}
       <button type="button" class="btn btn-md btn-line mt8" onclick="navegar('view-buscar')">${FX.ic("plus", 18)} Procurar mais rotas</button>`;
@@ -12678,7 +13022,7 @@ ${xref}
   async function renderAbaEntregasEntregador() {
     const container = document.getElementById("entregador-entregas-conteudo");
     if (!container) return;
-    container.innerHTML = '<div class="rotas-ent-empty">Carregando entregas...</div>';
+    if (!container.children.length) container.innerHTML = '<div class="rotas-ent-empty">Carregando entregas...</div>';
     const stops = await coletarStopsPendentesEntregador();
     if (!stops.length) {
       window.entregadorStopsOrdenadosCache = [];
@@ -13995,6 +14339,29 @@ ${xref}
     const g = document.getElementById("fx-adm-usu-gaveta");
     if (g) g.innerHTML = "";
   }
+  async function fxAdmMensagem(uid) {
+    const x = fxAdmUsuLista().find((y) => y.uid === uid);
+    if (!x) return;
+    const r = await fxDialogo({ icone: "chat", tom: "brand", titulo: `Mensagem para ${x.nome}`, campo: { dica: "Escreva a mensagem", linhas: 4, max: 400 }, botaoCancelar: "Cancelar", botaoOk: "Enviar" });
+    if (!r.ok) return;
+    if (!r.texto) {
+      notificarErro("Escreva a mensagem antes de enviar.");
+      return;
+    }
+    try {
+      const ref = db.ref(`usuarios/${uid}/notificacoes`).push();
+      await ref.set({ id: ref.key, tipo: "mensagem_flech", titulo: "Mensagem da Flech", mensagem: r.texto, rotaId: "", lida: false, criadoEm: Date.now() });
+      notificarSucesso("Mensagem enviada.");
+    } catch (err) {
+      console.warn("Mensagem do console:", err);
+      alert("N\xE3o foi poss\xEDvel enviar agora. Tente de novo.");
+    }
+  }
+  window.fxAdmMensagem = fxAdmMensagem;
+  function fxAdmCancelamentosHtml(u) {
+    const l = Object.values(u.cancelamentos || {}).filter((c) => c?.em).sort((a, b) => Number(b.em) - Number(a.em)).slice(0, 5);
+    return l.length ? `<div class="sec"><h2>Pedidos cancelados</h2></div><div class="card">${l.map((c) => `<div class="kv"><span>${fxEsc(c.destinatario || "Pedido")}<br><small class="muted">${new Date(Number(c.em)).toLocaleDateString("pt-BR")}</small></span><b>${fxEsc(c.motivo || "\u2014")}</b></div>`).join("")}</div>` : "";
+  }
   function fxAdmUsuAbrir(uid) {
     const g = document.getElementById("fx-adm-usu-gaveta");
     const x = fxAdmUsuLista().find((y) => y.uid === uid);
@@ -14063,8 +14430,9 @@ ${xref}
         <div class="card"><div class="kv" style="align-items:center"><span>Pre\xE7o livre<br><small class="muted">Edita o frete; entregador recebe tudo, sem comiss\xE3o</small></span><button type="button" id="fx-adm-pl-btn" class="fx-moe-tg" role="switch" aria-checked="false" aria-label="Pre\xE7o livre" disabled onclick="fxAdmPrecoLivre('${fxAspas(uid)}')">${FX.toggle(false)}</button></div>
         <div class="kv"><span>Saldo</span><b>${brl(u.financeiro?.saldo)}</b></div></div>
         <button type="button" class="btn btn-md btn-line mt8" style="width:100%" onclick="fxAdmAdicionarCredito('${fxAspas(uid)}')">${ic("plus", 18)} Adicionar cr\xE9dito</button>` : ""}
+        ${x.tipo === "loja" ? fxAdmCancelamentosHtml(u) : ""}
         ${x.tipo === "loja" || x.tipo === "entregador" ? `<div class="sec"><h2>\xDAltimas rotas</h2></div>${rotasHtml}` : ""}
-        <div class="btns mt20"><button type="button" class="btn btn-md btn-line" onclick="fxEmBreve('Mensagem para o usu\xE1rio')">${ic("chat", 18)} Mensagem</button>${x.tipo === "master" ? "" : acaoStatus}</div>
+        <div class="btns mt20"><button type="button" class="btn btn-md btn-line" onclick="fxAdmMensagem('${fxAspas(uid)}')">${ic("chat", 18)} Mensagem</button>${x.tipo === "master" ? "" : acaoStatus}</div>
         ${u.email ? `<button type="button" class="btn btn-md btn-ghost mt8" style="width:100%" onclick="enviarResetSenhaMaster('${fxAspas(u.email)}')">${ic("key", 18)} Enviar link de nova senha</button>` : ""}
     </div>`;
     if (x.tipo === "loja") fxAdmPrecoLivrePintar(uid);
@@ -14884,6 +15252,7 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
             servico: p.servico || "",
             veiculo: p.veiculo || "",
             tamanho: p.tamanho || "",
+            volumes: fxVolumes(p.volumes),
             distanciaKm: Number(p.distanciaKm || 0),
             descricao: p.descricao || "",
             rotaId: rotaDoPedido[pid]?.id || "",
@@ -17951,7 +18320,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       if (btn) btn.disabled = false;
     }
   }
-  function sairClienteRastreio() {
+  async function sairClienteRastreio() {
+    await fxAvisosSair(obterClienteAuth().currentUser);
     obterClienteAuth().signOut().finally(() => atualizarUiClienteAuth());
   }
   var clienteDadosAtual = null;
@@ -18391,10 +18761,30 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     fxCliAnMostrar(b);
   }
   var fxCliAnLista = [];
+  var fxCliAnMed = null;
+  function fxCliAnMedir(b) {
+    clearInterval(fxCliAnMed);
+    fxMedir(b.id, "v");
+    const ini = Date.now();
+    fxCliAnMed = setInterval(() => {
+      if (fxCliAn?.b !== b || !document.getElementById("fx-cli-an")) {
+        clearInterval(fxCliAnMed);
+        return;
+      }
+      const v = document.querySelector("#fx-cli-an video");
+      const n = fxCliAnFotos(b).length;
+      const viu = v ? v.duration > 0 && v.currentTime >= v.duration * 0.93 : n > 1 ? fxCliAn.foto === n - 1 : Date.now() - ini > 3e3;
+      if (viu) {
+        fxMedir(b.id, "i");
+        clearInterval(fxCliAnMed);
+      }
+    }, 300);
+  }
   function fxCliAnMostrar(b, dir = 0) {
     fxCliAn = { b, quiz: fxCliQuizDe(b), resp: [], enviando: false, foto: 0 };
     fxCliAn.ordem = (fxCliAn.quiz?.perguntas || []).map((p) => p.o.map((_, i) => i).sort(() => Math.random() - 0.5));
     fxCliAnuncioRender();
+    fxCliAnMedir(b);
     if (dir) document.querySelector("#fx-cli-an .fx-an-tela")?.classList.add(dir > 0 ? "fx-an-sobe" : "fx-an-desce");
     const prox = fxCliAnLista[fxCliAnLista.indexOf(b) + 1];
     if (prox) new Image().src = prox.imagemUrl;
@@ -18576,7 +18966,11 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   }
   function fxCliAnuncioLoja() {
     const u = String(fxCliAn?.b.linkUrl || "").trim();
-    if (/^https?:\/\//i.test(u)) window.open(u, "_blank", "noopener");
+    if (/^https?:\/\//i.test(u)) {
+      fxMedir(fxCliAn.b.id, "d");
+      fxMedEnviar();
+      window.open(u, "_blank", "noopener");
+    }
   }
   async function fxCliAnuncioEnviar(btn) {
     const b = fxCliAn?.b;
@@ -18806,6 +19200,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   function fxCliDestinoAbrir() {
     const b = fxCliAn?.b;
     if (!b) return;
+    fxMedir(b.id, "c");
     const ic = FX.ic;
     const loja = String(b.lojaNomeAtual || b.loja || "Loja").trim();
     let site = "";
@@ -18826,6 +19221,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     try {
       await navigator.clipboard.writeText(String(fxCliAn?.b.cupom?.codigo || ""));
       btn.textContent = "Copiado";
+      fxMedir(fxCliAn?.b.id, "u");
     } catch (e) {
       alert("N\xE3o foi poss\xEDvel copiar. Anote o c\xF3digo.");
     }
@@ -19539,6 +19935,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const lista = document.getElementById("cliente-notificacoes-lista");
     if (!user || !overlay || !lista) return;
     overlay.style.display = "flex";
+    fxAvisosPintar();
     lista.innerHTML = clienteNotificacoesResolvido ? clienteNotificacoesCache.length ? renderNotificacoesClienteHtml() : '<div class="cliente-empty-card">Voc\xEA n\xE3o tem notifica\xE7\xF5es por enquanto.</div>' : '<div class="cliente-empty-card">Carregando notifica\xE7\xF5es...</div>';
     carregarBadgeNotificacoesCliente(user.uid);
     try {
@@ -19562,10 +19959,12 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (clienteNotificacoesListenerUid === uid && clienteNotificacoesListenerRef) return;
     pararListenerNotificacoesCliente();
     clienteNotificacoesListenerUid = uid;
+    fxAvisosIniciar("cliente", obterClienteAuth().currentUser);
     clienteNotificacoesListenerRef = obterClienteDb().ref(`usuarios/${uid}/notificacoes`).limitToLast(10);
     clienteNotificacoesListenerRef.on("value", (snap) => {
       clienteNotificacoesCache = Object.entries(snap.val() || {}).map(([id, item]) => ({ id, ...item || {} })).sort((a, b) => Number(b.criadoEm || 0) - Number(a.criadoEm || 0));
       clienteNotificacoesResolvido = true;
+      fxAvisosAbrirPend("cliente");
       const temNaoLidas = clienteNotificacoesCache.some((item) => !item.lida);
       dot.style.display = temNaoLidas ? "block" : "none";
       document.querySelectorAll(".fx-cli-sino").forEach((b) => {
@@ -19585,6 +19984,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (clienteNotificacoesListenerRef) clienteNotificacoesListenerRef.off();
     clienteNotificacoesListenerRef = null;
     clienteNotificacoesListenerUid = "";
+    fxAvisosConta.cliente = null;
     clienteNotificacoesCache = [];
     clienteNotificacoesResolvido = false;
   }
@@ -20753,12 +21153,53 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const agora = Date.now();
     return Boolean(b?.ativo) && (!b.inicio || agora >= Number(b.inicio)) && (!b.fim || agora <= Number(b.fim));
   }
+  var fxMedVistos = /* @__PURE__ */ new Set();
+  var fxMedFila = [];
+  var fxMedTimer = null;
+  function fxMedir(id, t) {
+    const k = `${id}|${t}`;
+    if (!id || fxMedVistos.has(k) || window.usuarioLogado?.tipo === "master") return;
+    fxMedVistos.add(k);
+    fxMedFila.push({ id: String(id), t });
+    clearTimeout(fxMedTimer);
+    fxMedTimer = setTimeout(fxMedEnviar, 2500);
+  }
+  function fxMedEnviar() {
+    clearTimeout(fxMedTimer);
+    if (!fxMedFila.length || !FLEXA_PAYMENTS_PROXY_URL) return;
+    const eventos = fxMedFila.splice(0, 40);
+    fetch(FLEXA_PAYMENTS_PROXY_URL + "/contar-anuncio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventos }), keepalive: true }).catch(() => {
+    });
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) fxMedEnviar();
+  });
+  function fxMedirBanners(wrap) {
+    clearInterval(wrap.fxMed);
+    wrap.fxMed = setInterval(() => {
+      if (!wrap.isConnected) {
+        clearInterval(wrap.fxMed);
+        return;
+      }
+      const itens = [...wrap.querySelectorAll("[data-banner]")];
+      if (document.hidden || !wrap.offsetParent) return;
+      const w = wrap.getBoundingClientRect();
+      itens.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        const meio = r.left + r.width / 2;
+        const alto = r.top + r.height / 2;
+        if (r.width && meio > w.left && meio < w.right && alto > 0 && alto < innerHeight && Number(getComputedStyle(el).opacity) > 0.5) fxMedir(el.dataset.banner, "v");
+      });
+      if (itens.every((el) => fxMedVistos.has(`${el.dataset.banner}|v`))) clearInterval(wrap.fxMed);
+    }, 1200);
+  }
+  window.fxMedir = fxMedir;
   function carregarBannersPorPublico(publico, containerId) {
     const wrap = document.getElementById(containerId);
     if (!wrap) return;
     db.ref("banners").once("value").then((snap) => {
       const dados = snap.val() || {};
-      const ativos = Object.values(dados).filter((b) => fxPubNoAr(b) && b?.imagemUrl && [].concat(publico).includes(b?.publico || "cliente")).sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0));
+      const ativos = Object.entries(dados).map(([id, b]) => ({ ...b, id })).filter((b) => fxPubNoAr(b) && b?.imagemUrl && [].concat(publico).includes(b?.publico || "cliente")).sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0));
       if (!ativos.length) {
         const casa = publico === "entregador";
         wrap.classList.toggle("hidden", !casa);
@@ -20767,11 +21208,12 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       }
       wrap.classList.remove("hidden");
       wrap.innerHTML = ativos.map((b) => `
-            <a href="${escaparHtmlMarketplace(b.linkUrl || "#")}" target="_blank" rel="noopener" class="rastreio-pub-banner-item">
+            <a href="${escaparHtmlMarketplace(b.linkUrl || "#")}" target="_blank" rel="noopener" class="rastreio-pub-banner-item" data-banner="${escaparHtmlMarketplace(b.id)}" onclick="fxMedir(this.dataset.banner, 'c')">
                 <img src="${escaparHtmlMarketplace(b.imagemUrl)}" alt="Publicidade">
             </a>
         `).join("");
       iniciarRotacaoBanners(wrap);
+      fxMedirBanners(wrap);
     }).catch(() => wrap.classList.add("hidden"));
   }
   var bannerRotacaoTimers = /* @__PURE__ */ new WeakMap();
@@ -21157,6 +21599,16 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       fxPub.erro = true;
     }
     fxPubRender();
+    try {
+      fxPub.med = (await db.ref("bannersMetricas").once("value")).val() || {};
+    } catch (err) {
+      console.warn("N\xFAmeros dos an\xFAncios:", err);
+      fxPub.med = null;
+    }
+    try {
+      fxPub.quizPagos = Object.fromEntries(Object.entries((await db.ref("bannersQuiz").once("value")).val() || {}).map(([id, q]) => [id, Number(q?.pagos || 0) * Number(q?.moedas || 0)]));
+    } catch (_) {
+    }
     fxPub.usuarios = await carregarLojistasPubflech().catch(() => ({})) || {};
     fxPubRender();
   }
@@ -21189,6 +21641,16 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const grupos = [["banners", "Banners", ""], ["pubflex", "PubFlech", " pe"]].map(([tipo, nome, cls]) => [nome, cls, lista.filter((b) => fxPubTipo(b) === tipo)]).filter((g) => g[2].length);
     grade.innerHTML = grupos.map(([nome, cls, itens]) => `${grupos.length > 1 ? `<h3 class="fx-pub-grupo">${nome}</h3>` : ""}<div class="fx-pub-grade${cls}">${itens.map(fxPubCartao).join("")}</div>`).join("");
   }
+  var fxMetSoma = (dias, desde = 0) => Object.entries(dias || {}).filter(([d]) => Number(d) >= desde).reduce((t, [, x]) => {
+    "vicdu".split("").forEach((k) => {
+      t[k] += Number(x?.[k] || 0);
+    });
+    return t;
+  }, { v: 0, i: 0, c: 0, d: 0, u: 0 });
+  var fxMetDe = (id) => fxMetSoma(fxPub.med?.[id]);
+  var fxMetCtr = (m) => m.v ? `${(m.c / m.v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "\u2014";
+  var fxMetNum = (n) => fxPub.med ? Number(n || 0).toLocaleString("pt-BR") : "\u2014";
+  var fxMetDia = (atras) => Number(new Date(Date.now() - 108e5 - atras * 864e5).toISOString().slice(0, 10).replace(/-/g, ""));
   function fxMetPublicoDe(b) {
     return fxPubTipo(b) === "pubflex" ? "Clientes" : b.publico === "entregador" ? "Entregadores" : "Lojistas";
   }
@@ -21209,17 +21671,46 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const noAr = doPublico.filter((b) => fxPubStatus(b) === "ativo");
     const anunciantes = new Set(noAr.map((b) => b.lojistaUid).filter(Boolean)).size;
     const res = document.getElementById("fx-met-resumo");
-    if (res) res.textContent = !fxPub.carregado ? fxPub.erro ? "N\xE3o foi poss\xEDvel carregar agora." : "Carregando..." : `${noAr.length} ${noAr.length === 1 ? "an\xFAncio" : "an\xFAncios"} no ar${anunciantes ? ` \xB7 ${anunciantes} ${anunciantes === 1 ? "lojista anunciando" : "lojistas anunciando"}` : ""} \xB7 medi\xE7\xE3o ainda n\xE3o ligada`;
-    if (!painel.innerHTML) {
-      const kpi = (nome) => `<div class="kpi"><small>${nome}</small><div class="flex"><b>\u2014</b></div><span class="delta neutro">ainda n\xE3o medido</span></div>`;
-      const linhaF = (nome, cor) => `<div class="flex between"><span class="flex" style="gap:8px"><i style="width:10px;height:10px;border-radius:3px;background:${cor}"></i>${nome}</span><span class="muted tiny">CTR \u2014</span><b>\u2014</b></div>`;
-      const funil = [["Visualiza\xE7\xF5es", "#6a3df0", 100], ["Viu inteiro", "#7c5cf2", 90], ["Clicou", "#2f7cf6", 80], ["Visitou o destino", "#12a36b", 70], ["Usou cupom", "#b86a00", 60]];
+    if (res) res.textContent = !fxPub.carregado ? fxPub.erro ? "N\xE3o foi poss\xEDvel carregar agora." : "Carregando..." : `${noAr.length} ${noAr.length === 1 ? "an\xFAncio" : "an\xFAncios"} no ar${anunciantes ? ` \xB7 ${anunciantes} ${anunciantes === 1 ? "lojista anunciando" : "lojistas anunciando"}` : ""}`;
+    {
+      const desde = fxMetDia(29);
+      const t = doPublico.reduce((s, b) => {
+        const m = fxMetSoma(fxPub.med?.[b.id], desde);
+        Object.keys(s).forEach((k) => {
+          s[k] += m[k];
+        });
+        return s;
+      }, { v: 0, i: 0, c: 0, d: 0, u: 0 });
+      const moedas = doPublico.reduce((s, b) => s + Number(fxPub.quizPagos?.[b.id] || 0), 0);
+      const porDia = Array.from({ length: 30 }, (_, n) => {
+        const d = fxMetDia(29 - n);
+        return doPublico.reduce((s, b) => {
+          const x = fxPub.med?.[b.id]?.[d] || {};
+          return [s[0] + Number(x.v || 0), s[1] + Number(x.c || 0)];
+        }, [0, 0]);
+      });
+      const ddmm = (atras) => {
+        const s = String(fxMetDia(atras));
+        return `${s.slice(6)}/${s.slice(4, 6)}`;
+      };
+      const formatos = [["Vertical 9:16", "#6a3df0", "9/16"], ["Retrato 4:5", "#ffb020", "4/5"], ["Quadrado 1:1", "#12a36b", "1/1"], ["Banner 8:3", "#2f7cf6", "banner"]].map(([n, c, f]) => {
+        const m = doPublico.filter((b) => (fxPubTipo(b) === "pubflex" ? FORMATOS_PUBFLEX[b.formato] ? b.formato : "4/5" : "banner") === f).reduce((s, b) => {
+          const x = fxMetSoma(fxPub.med?.[b.id], desde);
+          s.v += x.v;
+          s.c += x.c;
+          return s;
+        }, { v: 0, c: 0 });
+        return { n, cor: c, m };
+      });
+      const kpi = ([nome, valor, sub]) => `<div class="kpi"><small>${nome}</small><div class="flex"><b>${valor}</b></div><span class="delta neutro">${sub}</span></div>`;
+      const linhaF = (nome, cor, m) => `<div class="flex between"><span class="flex" style="gap:8px"><i style="width:10px;height:10px;border-radius:3px;background:${cor}"></i>${nome}</span><span class="muted tiny">CTR ${fxMetCtr(m)}</span><b>${fxMetNum(m.c)}</b></div>`;
+      const funil = [["Visualiza\xE7\xF5es", "#6a3df0", 100, t.v], ["Viu inteiro", "#7c5cf2", 90, t.i], ["Clicou", "#2f7cf6", 80, t.c], ["Visitou o destino", "#12a36b", 70, t.d], ["Copiou o cupom", "#b86a00", 60, t.u]];
       painel.innerHTML = `
-          <div class="adm-kpis" style="grid-template-columns:repeat(3,1fr)">${["Visualiza\xE7\xF5es", "Visualiza\xE7\xF5es completas", "Cliques", "CTR m\xE9dio", "Moedas distribu\xEDdas", "Receita de an\xFAncios"].map(kpi).join("")}</div>
+          <div class="adm-kpis" style="grid-template-columns:repeat(3,1fr)">${[["Visualiza\xE7\xF5es", fxMetNum(t.v), "30 dias"], ["Visualiza\xE7\xF5es completas", fxMetNum(t.i), "30 dias"], ["Cliques", fxMetNum(t.c), "30 dias"], ["CTR m\xE9dio", fxMetCtr(t), "30 dias"], ["Moedas distribu\xEDdas", fxPub.quizPagos ? moedas.toLocaleString("pt-BR") : "\u2014", "desde o in\xEDcio"], ["Receita de an\xFAncios", "\u2014", "cobran\xE7a a definir"]].map(kpi).join("")}</div>
           <div class="adm-grid fx-met-graficos">
-            <div class="card"><div class="card-h"><h3>Visualiza\xE7\xF5es e cliques por dia</h3><div class="legend"><span><i style="background:#6a3df0"></i>Visualiza\xE7\xF5es</span><span><i style="background:#ffb020"></i>Cliques</span></div></div><div class="fx-met-semdado"><span>O gr\xE1fico aparece quando o app come\xE7ar a contar.</span></div></div>
-            <div class="card"><div class="card-h"><h3>Por formato</h3><small>cliques</small></div><div class="flex" style="flex-direction:column;gap:14px">${FX.donut([], 140, 18, '<div><b style="font-size:22px">\u2014</b><div class="tiny muted">cliques</div></div>')}<div class="fx-met-formatos">${linhaF("Vertical 9:16", "#6a3df0")}${linhaF("Retrato 4:5", "#ffb020")}${linhaF("Quadrado 1:1", "#12a36b")}${linhaF("Banner 8:3", "#2f7cf6")}</div></div></div>
-            <div class="card"><div class="card-h"><h3>Funil</h3><small>30 dias</small></div><div class="funnel">${funil.map(([n, c, w]) => `<div style="background:${c};width:${w}%">${n} <b>\u2014</b></div>`).join("")}</div></div>
+            <div class="card"><div class="card-h"><h3>Visualiza\xE7\xF5es e cliques por dia</h3><div class="legend"><span><i style="background:#6a3df0"></i>Visualiza\xE7\xF5es</span><span><i style="background:#ffb020"></i>Cliques</span></div></div>${t.v || t.c ? FX.area([porDia.map((x) => x[0]), porDia.map((x) => x[1])], { h: 224, w: 640, labels: [ddmm(29), ddmm(19), ddmm(9), ddmm(0)] }) : '<div class="fx-met-semdado"><span>Nenhuma visualiza\xE7\xE3o nos \xFAltimos 30 dias.</span></div>'}</div>
+            <div class="card"><div class="card-h"><h3>Por formato</h3><small>cliques</small></div><div class="flex" style="flex-direction:column;gap:14px">${FX.donut(t.c ? formatos.filter((f) => f.m.c).map((f) => ({ v: f.m.c / t.c, c: f.cor })) : [], 140, 18, `<div><b style="font-size:22px">${fxMetNum(t.c)}</b><div class="tiny muted">cliques</div></div>`)}<div class="fx-met-formatos">${formatos.map((f) => linhaF(f.n, f.cor, f.m)).join("")}</div></div></div>
+            <div class="card"><div class="card-h"><h3>Funil</h3><small>30 dias</small></div><div class="funnel">${funil.map(([n, c, w, q]) => `<div style="background:${c};width:${w}%">${n} <b>${fxMetNum(q)}</b></div>`).join("")}</div></div>
           </div>`;
     }
     const termo = normalizarTexto(fxPub.metTermo.trim());
@@ -21232,7 +21723,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     linhas.innerHTML = vis.length ? vis.map(({ b, quem, titulo }) => {
       const p = fxMetPublicoDe(b);
       const formato = fxPubTipo(b) === "pubflex" ? `PubFlech ${(FORMATOS_PUBFLEX[b.formato] ? b.formato : "4/5").replace("/", ":")}` : "Banner 8:3";
-      return `<tr><td><div class="who"><img class="fx-met-mini" src="${fxEsc(b.imagemUrl || "")}" alt="" loading="lazy"><div><b>${fxEsc(titulo)}</b><small>${fxEsc(quem)}</small></div></div></td><td>${formato}</td><td>${FX.badge(p, tom[p])}</td>${'<td class="num r">\u2014</td>'.repeat(5)}<td>${FX.badge(...FX_PUB_STATUS[fxPubStatus(b)])}</td></tr>`;
+      return `<tr><td><div class="who"><img class="fx-met-mini" src="${fxEsc(b.imagemUrl || "")}" alt="" loading="lazy"><div><b>${fxEsc(titulo)}</b><small>${fxEsc(quem)}</small></div></div></td><td>${formato}</td><td>${FX.badge(p, tom[p])}</td>${((m) => [fxMetNum(m.v), fxMetNum(m.c), fxMetCtr(m), m.v && fxPub.quizPagos?.[b.id] ? (fxPub.quizPagos[b.id] / m.v).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "\u2014", "\u2014"])(fxMetDe(b.id)).map((x) => `<td class="num r">${x}</td>`).join("")}<td>${FX.badge(...FX_PUB_STATUS[fxPubStatus(b)])}</td></tr>`;
     }).join("") : `<tr><td colspan="9"><div class="fx-adm-vazio">${fxPub.carregado ? "Nenhum an\xFAncio encontrado." : "Carregando..."}</div></td></tr>`;
   }
   function fxPubCartao(b) {
@@ -21256,7 +21747,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     return `<div class="card fx-pub-c${b.ativo && st !== "encerrado" ? "" : " off"}">
         <div class="fx-pub-img${pe ? " pe" : ""}"><img src="${fxEsc(b.imagemUrl || "")}" alt="${fxEsc(b.titulo || "Banner")}" loading="lazy"></div>${anunciante}
         <div class="flex between mt12">${FX.badge(...FX_PUB_STATUS[st])}<span class="tiny muted">${onde}</span></div>
-        <div class="flex between mt8" style="font-size:13px" title="O app ainda n\xE3o conta visualiza\xE7\xF5es e cliques"><span class="muted">${FX.ic("eye", 14)}</span><b class="num grow" style="margin-left:6px">\u2014</b>${pe ? `<span class="flex num" style="gap:5px;margin-right:14px" title="Curtidas">${FX.ic("heart", 14)}${fxNumCurto(b.curtidas)}</span>` : ""}<span class="muted">CTR</span><b class="num" style="margin-left:6px">\u2014</b></div>
+        <div class="flex between mt8" style="font-size:13px" title="Visualiza\xE7\xF5es"><span class="muted">${FX.ic("eye", 14)}</span><b class="num grow" style="margin-left:6px">${fxMetNum(fxMetDe(b.id).v)}</b>${pe ? `<span class="flex num" style="gap:5px;margin-right:14px" title="Curtidas">${FX.ic("heart", 14)}${fxNumCurto(b.curtidas)}</span>` : ""}<span class="muted">CTR</span><b class="num" style="margin-left:6px">${fxMetCtr(fxMetDe(b.id))}</b></div>
         ${pe ? `<div class="flex between mt8" style="font-size:13px"><span class="muted">Quiz</span>${temQuiz ? `<button type="button" class="btn btn-sm btn-line" onclick="fxPubVerQuiz('${id}')">Ver perguntas</button>` : `<b>${st === "quiz" ? "esperando a loja" : "sem quiz"}</b>`}</div>` : ""}
         <div class="flex between fx-pub-acoes"><span class="tiny muted">${periodo}</span><span class="flex" style="gap:6px">${link}${acao}<button type="button" class="ab-btn fx-pub-x" onclick="excluirBannerAdmin('${id}')" title="Excluir" aria-label="Excluir">${FX.ic("trash", 15)}</button></span></div>
     </div>`;
@@ -21817,6 +22308,14 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     }
     fxAdmChRender();
   }
+  function fxAdmChRota(users, uid, rotaId) {
+    const id = String(rotaId || "");
+    const minha = id && users?.[uid]?.rotas?.[id];
+    if (!minha) return null;
+    const lojaUid = normalizarTexto(users[uid].tipo || "") === "loja" ? uid : String(minha.lojistaUid || minha.origemLojistaUid || "");
+    const r = users[lojaUid]?.rotas?.[id] || minha;
+    return { id, lojaUid, entregador: String(r.entregadorNome || ""), pacotes: Number(r.quantidade) || Object.keys(r.pacoteIds || r.pacotes || {}).length, valor: Number(r.totalFrete || 0) };
+  }
   function fxAdmChMontar(dataUsers) {
     const lista = [];
     Object.entries(dataUsers || {}).forEach(([uid, u]) => {
@@ -21833,6 +22332,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
           foto: String(u.foto || u.logo || ""),
           fone: String(u.whatsapp || ""),
           mensagem: String(c.mensagem || ""),
+          rota: fxAdmChRota(dataUsers, uid, c.rotaId),
           assunto: String(c.mensagem || "Sem mensagem").trim().split("\n")[0]
         });
       });
@@ -21917,7 +22417,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     const dig = c.fone.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
     ctx.innerHTML = `<h3>Contexto</h3>
       <div class="flex">${fxAdmChAvatar(c, 38)}<div class="grow"><b style="font-size:14px">${fxEsc(c.quem)}</b><div class="tiny muted">${c.tipoNome}</div></div></div>
-      <div class="mt12">${kv("WhatsApp", dig ? fxEsc(fxAdmFone(dig)) : "\u2014")}${kv("Rota", "\u2014")}${kv("Entregador", "\u2014")}${kv("Pacote", "\u2014")}${kv("Valor", "\u2014")}</div>
+      <div class="mt12">${kv("WhatsApp", dig ? fxEsc(fxAdmFone(dig)) : "\u2014")}${c.rota ? `${kv("Rota", fxEsc(c.rota.id))}${kv("Entregador", fxEsc(c.rota.entregador || "Sem entregador"))}${kv("Pacotes", String(c.rota.pacotes || "\u2014"))}${kv("Valor", c.rota.valor > 0 ? precoParaMoeda(c.rota.valor) : "\u2014")}` : kv("Rota", "N\xE3o informada")}</div>
       <h3 style="margin-top:16px">A\xE7\xF5es r\xE1pidas</h3>
       <div class="fx-adm-ch-acoes"><button type="button" class="btn btn-sm btn-line" onclick="fxEmBreve('Reembolsar frete')">${ic("refresh", 15)} Reembolsar frete</button>
         ${dig.length >= 10 ? `<a class="btn btn-sm btn-line" href="https://wa.me/55${dig}" target="_blank" rel="noopener noreferrer">${ic("chat", 15)} Falar no WhatsApp</a>` : `<button type="button" class="btn btn-sm btn-line" disabled>${ic("chat", 15)} Sem WhatsApp</button>`}
@@ -22110,6 +22610,8 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
           nome: String(u.nome || "Entregador"),
           foto: String(u.foto || ""),
           whatsapp: u.whatsapp || "",
+          cpf: String(u.cpf || "").replace(/\D/g, ""),
+          analisadoEm: Number(d.analisadoEm || 0),
           veiculo: [u.veiculoModelo, u.veiculoPlaca].filter(Boolean).join(" \xB7 "),
           // só aceita endereço https: o campo é gravado pelo próprio entregador
           url: /^https:\/\//i.test(String(d.url || "")) ? String(d.url) : "",
@@ -22125,12 +22627,17 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
   function fxAdmDocAvatar(d, tam) {
     return d.foto.length > 30 ? `<img src="${fxEsc(d.foto)}" alt="" style="width:${tam}px;height:${tam}px;border-radius:30%;object-fit:cover;flex:none">` : FX.av(fxIniciais(d.nome), fxHue(d.nome), tam);
   }
+  function fxAdmDocTempo() {
+    const t = fxAdmDoc.lista.map((d) => d.analisadoEm - d.enviadoEm).filter((x, i) => x > 0 && fxAdmDoc.lista[i].enviadoEm > 0);
+    return t.length ? fxAdmChDuracao(t.reduce((a, b) => a + b, 0) / t.length) : "\u2014";
+  }
+  var fxCpfTxt = (c) => c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : "";
   function fxAdmDocRender() {
     const wrap = document.getElementById("admin-documentos-lista");
     if (!wrap || !window.FX) return;
     const pend = fxAdmDoc.lista.filter((d) => d.status === "pendente").length;
     const res = document.getElementById("fx-adm-doc-resumo");
-    if (res) res.textContent = `${pend} aguardando an\xE1lise \xB7 tempo m\xE9dio \u2014`;
+    if (res) res.textContent = `${pend} aguardando an\xE1lise \xB7 tempo m\xE9dio ${fxAdmDocTempo()}`;
     const vis = fxAdmDoc.lista.filter((d) => d.status === adminDocumentosFiltroStatus).sort((a, b) => adminDocumentosFiltroStatus === "pendente" ? a.enviadoEm - b.enviadoEm : b.enviadoEm - a.enviadoEm);
     if (!vis.some((d) => d.k === fxAdmDoc.sel)) {
       fxAdmDoc.sel = vis[0]?.k || "";
@@ -22160,6 +22667,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     const enviado = d.enviadoEm ? `Enviado ${new Date(d.enviadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "")} \xB7 ` : "";
     const itens = {
       cnh: ["Foto n\xEDtida e sem reflexo", "Nome igual ao cadastro", "CPF leg\xEDvel", "Validade em dia", "Categoria compat\xEDvel"],
+      selfie: ["Rosto n\xEDtido e sem \xF3culos escuros", "Mesma pessoa da CNH", "CNH leg\xEDvel na foto"],
       docVeiculo: ["Foto n\xEDtida e sem reflexo", "Placa igual ao cadastro", "Modelo igual ao cadastro", "Licenciamento em dia"],
       comprovanteEndereco: ["Foto n\xEDtida e sem reflexo", "Nome igual ao cadastro", "Endere\xE7o completo", "Emitido h\xE1 menos de 90 dias"]
     }[d.chave] || ["Foto n\xEDtida e sem reflexo"];
@@ -22176,7 +22684,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
         <div>
           <h3 class="fx-adm-doc-sub">Conferir</h3>
           ${itens.map((c) => `<button type="button" class="fx-adm-doc-chk" aria-pressed="false" onclick="this.setAttribute('aria-pressed', this.getAttribute('aria-pressed') !== 'true')"><span>${FX.ic("check", 14)}</span>${c}</button>`).join("")}
-          <div class="mt12">${kv("Nome no cadastro", fxEsc(d.nome))}${kv("CPF", "\u2014")}${d.chave === "docVeiculo" ? kv("Ve\xEDculo", fxEsc(d.veiculo || "\u2014")) : ""}${kv("WhatsApp", d.whatsapp ? fxEsc(fxAdmFone(d.whatsapp)) : "\u2014")}</div>
+          <div class="mt12">${kv("Nome no cadastro", fxEsc(d.nome))}${kv("CPF", fxCpfTxt(d.cpf) || "N\xE3o informado")}${d.chave === "docVeiculo" ? kv("Ve\xEDculo", fxEsc(d.veiculo || "\u2014")) : ""}${kv("WhatsApp", d.whatsapp ? fxEsc(fxAdmFone(d.whatsapp)) : "\u2014")}</div>
           ${d.status === "aprovado" ? "" : `<textarea id="fx-adm-doc-motivo" class="textarea mt12" maxlength="300"${d.status === "rejeitado" ? " readonly" : ""} placeholder="Motivo da reprova\xE7\xE3o (o entregador vai ver)">${fxEsc(d.motivo)}</textarea>`}
           ${d.status === "aprovado" ? `<textarea id="fx-adm-doc-motivo" class="textarea mt12" maxlength="300" placeholder="Para voltar atr\xE1s, escreva o motivo da reprova\xE7\xE3o"></textarea>` : ""}
           <div class="btns mt16">${d.status === "rejeitado" ? "" : btnNao}${d.status === "aprovado" ? "" : btnSim}</div>
@@ -22207,9 +22715,13 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     rejeitarDocumentoEntregadorAdmin(uid, chave, motivo);
   }
   Object.assign(window, { fxAdmDocAbrir, fxAdmDocGirar, fxAdmDocZoom, fxAdmDocReprovar, fxAdmDocRender, fxAdmDocMontar });
+  function fxAdmDocHora(uid, chave) {
+    db.ref(`usuarios/${uid}/documentos/${chave}/analisadoEm`).set(Date.now()).catch((err) => console.warn("Hora da an\xE1lise:", err));
+  }
   async function aprovarDocumentoEntregadorAdmin(uid, chave) {
     try {
       await db.ref(`usuarios/${uid}/documentos/${chave}`).update({ status: "aprovado", motivoRejeicao: null });
+      fxAdmDocHora(uid, chave);
       if (adminUsersCache?.[uid]) {
         adminUsersCache[uid].documentos = { ...adminUsersCache[uid].documentos || {}, [chave]: { ...adminUsersCache[uid].documentos?.[chave] || {}, status: "aprovado", motivoRejeicao: null } };
       }
@@ -22225,6 +22737,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     if (!motivo) return;
     try {
       await db.ref(`usuarios/${uid}/documentos/${chave}`).update({ status: "rejeitado", motivoRejeicao: motivo });
+      fxAdmDocHora(uid, chave);
       if (adminUsersCache?.[uid]) {
         adminUsersCache[uid].documentos = { ...adminUsersCache[uid].documentos || {}, [chave]: { ...adminUsersCache[uid].documentos?.[chave] || {}, status: "rejeitado", motivoRejeicao: motivo } };
       }
@@ -23424,6 +23937,7 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
           codigoConfirmacaoDevolucao: h.codigoConfirmacaoDevolucao || null,
           servico: h.servico || "Standard",
           tamanho: h.tamanho || "",
+          volumes: fxVolumes(h.volumes),
           veiculo: h.veiculo || "Moto",
           descricao: h.descricao || "",
           observacoes: h.observacoes || c.obs || "",
@@ -23468,6 +23982,7 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
         codigoConfirmacaoDevolucao: p.codigoConfirmacaoDevolucao || null,
         servico: p.servico || "Standard",
         tamanho: p.tamanho || "",
+        volumes: fxVolumes(p.volumes),
         veiculo: p.veiculo || "Moto",
         descricao: p.descricao || "",
         observacoes: p.observacoes || "",
@@ -23512,6 +24027,7 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
         codigoConfirmacaoDevolucao: p.codigoConfirmacaoDevolucao || null,
         servico: p.servico || "Standard",
         tamanho: p.tamanho || "",
+        volumes: fxVolumes(p.volumes),
         veiculo: p.veiculo || "Moto",
         descricao: p.descricao || "",
         observacoes: p.observacoes || "",
@@ -23671,7 +24187,7 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
     preencherTextoDetalheEnvio("envio-detalhe-whatsapp", envio.whatsapp || "--");
     preencherTextoDetalheEnvio("envio-detalhe-servico", envio.servico || "--");
     preencherTextoDetalheEnvio("envio-detalhe-veiculo", envio.veiculo || "--");
-    preencherTextoDetalheEnvio("envio-detalhe-tamanho", envio.tamanho || "--");
+    preencherTextoDetalheEnvio("envio-detalhe-tamanho", [envio.tamanho || "--", fxVolTxt(envio)].filter(Boolean).join(" \xB7 "));
     preencherTextoDetalheEnvio("envio-detalhe-distancia", formatarDistancia(envio.distanciaKm));
     preencherTextoDetalheEnvio("envio-detalhe-duracao", formatarDuracao(envio.duracaoMin));
     preencherTextoDetalheEnvio("envio-detalhe-valor-frete", precoParaMoeda(envio.valor || 0));
@@ -24006,6 +24522,7 @@ O entregador j\xE1 iniciou a entrega deste pacote \u2014 ser\xE1 cobrada uma tax
       botaoOk: "Cancelar pedido"
     });
     if (!escolha.ok) return;
+    const motivo = escolha.opcao || "Outro motivo";
     try {
       await excluirEnvioPorId(envioId, { persistir: true });
     } catch (err) {
@@ -24013,11 +24530,13 @@ O entregador j\xE1 iniciou a entrega deste pacote \u2014 ser\xE1 cobrada uma tax
       alert("N\xE3o foi poss\xEDvel excluir este envio.");
       return;
     }
+    const uidLojaCanc = getUsuarioIdAtual();
+    if (uidLojaCanc) await db.ref(`usuarios/${uidLojaCanc}/cancelamentos/${envioId}`).set({ motivo, destinatario: String(nomeDestinatario || ""), rotaId: String(rotaId || ""), entregadorId: String(entregadorId || ""), valorFrete: Number(valorFrete) || 0, em: Date.now() }).catch((err) => console.warn("Falha ao guardar o motivo do cancelamento:", err));
     if (entregadorId) {
       await criarNotificacao(entregadorId, {
         tipo: "envio_removido",
         titulo: "Pacote removido da rota",
-        mensagem: `O lojista removeu o pedido de ${nomeDestinatario} da rota${rotaId ? ` #${rotaId}` : ""}.`,
+        mensagem: `O lojista removeu o pedido de ${nomeDestinatario} da rota${rotaId ? ` #${rotaId}` : ""}. Motivo: ${motivo}.`,
         rotaId: rotaId || ""
       }).catch((err) => console.warn("Falha ao notificar entregador sobre exclus\xE3o:", err));
     }
@@ -24770,7 +25289,9 @@ O entregador j\xE1 iniciou a entrega deste pacote \u2014 ser\xE1 cobrada uma tax
   var DOCUMENTOS_ENTREGADOR_TIPOS = [
     { chave: "comprovanteEndereco", label: "Comprovante de Endere\xE7o", icone: "home" },
     { chave: "cnh", label: "CNH", icone: "id-card" },
-    { chave: "docVeiculo", label: "Documento do Ve\xEDculo", icone: "file-text" }
+    { chave: "docVeiculo", label: "Documento do Ve\xEDculo", icone: "file-text" },
+    // extra: ajuda a análise, mas não bloqueia o aceite de rotas (o servidor exige os três de cima).
+    { chave: "selfie", label: "Selfie com documento", icone: "camera", extra: true }
   ];
   function abrirModalDocumentosEntregador() {
     renderDocumentosEntregadorLista();
@@ -24785,20 +25306,22 @@ O entregador j\xE1 iniciou a entrega deste pacote \u2014 ser\xE1 cobrada uma tax
     document.getElementById(`acc-doc-${chave}-body`)?.classList.toggle("hidden");
   }
   var fxDocSel = "";
-  var FX_DOC_SUB = { comprovanteEndereco: "Conta de luz, \xE1gua ou internet", cnh: "Frente e verso, dentro da validade", docVeiculo: "CRLV atualizado" };
-  var FX_DOC_ICONE = { comprovanteEndereco: "home", cnh: "file", docVeiculo: "moto" };
+  var FX_DOC_SUB = { comprovanteEndereco: "Conta de luz, \xE1gua ou internet", cnh: "Frente e verso, dentro da validade", docVeiculo: "CRLV atualizado", selfie: "Rosto e CNH vis\xEDveis" };
+  var FX_DOC_ICONE = { comprovanteEndereco: "home", cnh: "file", docVeiculo: "moto", selfie: "camera" };
   function fxDocsHtml(docs, nome) {
-    const tipos = DOCUMENTOS_ENTREGADOR_TIPOS;
+    const todos = DOCUMENTOS_ENTREGADOR_TIPOS;
+    const tipos = todos.filter((t) => !t.extra);
+    const cpf = String(window.usuarioLogado?.cpf || "").replace(/\D/g, "");
     const aprovados = tipos.filter((t) => docs[t.chave]?.status === "aprovado").length;
     const faltam = tipos.filter((t) => !docs[t.chave]?.status || docs[t.chave]?.status === "rejeitado").length;
-    if (!fxDocSel || !tipos.some((t) => t.chave === fxDocSel)) fxDocSel = (tipos.find((t) => docs[t.chave]?.status !== "aprovado") || tipos[0]).chave;
+    if (!fxDocSel || !todos.some((t) => t.chave === fxDocSel)) fxDocSel = (todos.find((t) => docs[t.chave]?.status !== "aprovado") || tipos[0]).chave;
     const bd = (st) => st === "aprovado" ? FX.badge("Aprovado", "ok") : st === "pendente" ? FX.badge("Em an\xE1lise", "amber") : st === "rejeitado" ? FX.badge("Rejeitado", "danger") : FX.badge("Enviar", "brand");
     const tom = (st) => st === "aprovado" ? "ok" : st === "pendente" ? "amber" : st === "rejeitado" ? "danger" : "brand";
     const linhaReal = (t) => {
       const st = docs[t.chave]?.status || "";
       return `<div class="row fx-doc-row${fxDocSel === t.chave ? " sel" : ""}" onclick="fxDocSelecionar('${t.chave}')">${FX.tile(FX_DOC_ICONE[t.chave] || "file", tom(st))}<div class="row-m"><b>${fxEsc(t.label)}</b><small>${fxEsc(FX_DOC_SUB[t.chave] || "")}</small></div>${bd(st)}</div>`;
     };
-    const porChave = Object.fromEntries(tipos.map((t) => [t.chave, t]));
+    const porChave = Object.fromEntries(todos.map((t) => [t.chave, t]));
     const sel = porChave[fxDocSel];
     const d = docs[fxDocSel] || {};
     const primeiro = String(nome || "").split(" ")[0] || "entregador";
@@ -24807,22 +25330,49 @@ O entregador j\xE1 iniciou a entrega deste pacote \u2014 ser\xE1 cobrada uma tax
     return `
       <div class="card-flat flex" style="gap:16px;align-items:center">${FX.ring(aprovados / tipos.length, 64, 7, "var(--ok)", `<b style="font-size:15px">${aprovados}/${tipos.length}</b>`)}<div><b style="font-size:16px">${titulo}</b><div class="tiny muted" style="line-height:1.4;margin-top:3px">${texto}</div></div></div>
       <div class="list mt16">
-        <div class="row">${FX.tile("user", "ok")}<div class="row-m"><b>Dados pessoais</b><small>Nome, WhatsApp e e-mail da conta</small></div>${FX.badge("Feito", "ok")}</div>
+        <div class="row fx-doc-row" onclick="fxDocCpf()">${FX.tile("user", cpf ? "ok" : "brand")}<div class="row-m"><b>Dados pessoais</b><small>${cpf ? `CPF ***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**` : "Informe seu CPF"}</small></div>${cpf ? FX.badge("Feito", "ok") : FX.badge("Informar", "brand")}</div>
         ${porChave.cnh ? linhaReal(porChave.cnh) : ""}
         ${porChave.docVeiculo ? linhaReal(porChave.docVeiculo) : ""}
         ${porChave.comprovanteEndereco ? linhaReal(porChave.comprovanteEndereco) : ""}
-        <div class="row fx-doc-row" onclick="fxEmBreve('Selfie com documento')">${FX.tile("camera", "brand")}<div class="row-m"><b>Selfie com documento</b><small>Rosto e CNH vis\xEDveis</small></div>${FX.badge("Enviar", "brand")}</div>
+        ${linhaReal(porChave.selfie)}
       </div>
       ${sel ? `<div class="sec"><h2>${fxEsc(sel.label)}</h2>${d.status ? bd(d.status) : ""}</div>
       ${d.status === "rejeitado" && d.motivoRejeicao ? `<div class="note mt8" style="background:var(--danger-soft);color:var(--danger)"><span>${FX.ic("alert", 18)}</span><span><b>Motivo da rejei\xE7\xE3o:</b> ${fxEsc(d.motivoRejeicao)}</span></div>` : ""}
       ${d.reanalise && d.status !== "aprovado" ? `<div class="note amber mt8"><span>${FX.ic("info", 18)}</span><span><b>Voc\xEA mudou seus dados.</b> ${fxEsc(d.reanalise)}. Envie o documento atualizado para a an\xE1lise andar mais r\xE1pido.</span></div>` : ""}
       ${d.url ? `<a class="fx-doc-arquivo" href="${fxEsc(d.url)}" target="_blank" rel="noopener noreferrer">${FX.ic("file", 16)} ${fxEsc(d.nomeArquivo || "Ver arquivo enviado")}</a>` : ""}
-      <label class="dashed fx-doc-upload mt8"><span class="tile tile-brand" style="width:54px;height:54px;border-radius:18px">${FX.ic("camera", 24)}</span><b id="fx-doc-nome">${d.url ? "Trocar arquivo" : "Tirar foto ou escolher arquivo"}</b><span class="tiny">da c\xE2mera ou da galeria \xB7 JPG, PNG ou PDF</span>
-        <input type="file" id="doc-input-${sel.chave}" accept="application/pdf,image/jpeg,image/png" style="display:none" onchange="fxDocArquivo(this)"></label>` : ""}`;
+      <label class="dashed fx-doc-upload mt8"><span class="tile tile-brand" style="width:54px;height:54px;border-radius:18px">${FX.ic("camera", 24)}</span><b id="fx-doc-nome">${d.url ? "Trocar arquivo" : "Tirar foto ou escolher arquivo"}</b><span class="tiny">${sel.chave === "selfie" ? "JPG ou PNG" : "da c\xE2mera ou da galeria \xB7 JPG, PNG ou PDF"}</span>
+        <input type="file" id="doc-input-${sel.chave}" accept="${sel.chave === "selfie" ? "image/jpeg,image/png" : "application/pdf,image/jpeg,image/png"}"${sel.chave === "selfie" ? ' capture="user"' : ""} style="display:none" onchange="fxDocArquivo(this)"></label>` : ""}`;
   }
   function fxDocsFootHtml() {
     return fxDocSel ? `<button type="button" class="btn btn-primary" id="doc-btn-${fxDocSel}" onclick="enviarDocumentoEntregador('${fxDocSel}')">Enviar para an\xE1lise</button>` : "";
   }
+  async function fxDocCpf() {
+    const uid = getUsuarioIdAtual();
+    if (!uid) return;
+    const atual = String(window.usuarioLogado?.cpf || "");
+    if (atual && window.usuarioLogado?.documentos?.cnh?.status === "aprovado") {
+      alert("Seu CPF j\xE1 foi conferido. Para corrigir, fale com o suporte.");
+      return;
+    }
+    const r = await fxPerguntar("Seu CPF", { icone: "user", botaoOk: "Salvar", numero: true, dica: "000.000.000-00", max: 14, valor: atual });
+    if (r === null) return;
+    const cpf = r.replace(/\D/g, "");
+    const erro = fxPixErro("cpf", cpf);
+    if (erro) {
+      alert(erro);
+      return;
+    }
+    try {
+      await db.ref(`usuarios/${uid}/cpf`).set(cpf);
+      window.usuarioLogado.cpf = cpf;
+      notificarSucesso("CPF salvo.");
+      renderDocumentosEntregadorLista();
+    } catch (err) {
+      console.warn("CPF:", err);
+      alert("N\xE3o foi poss\xEDvel salvar agora. Tente de novo.");
+    }
+  }
+  window.fxDocCpf = fxDocCpf;
   function fxDocSelecionar(chave) {
     fxDocSel = chave;
     renderDocumentosEntregadorLista();
@@ -24879,7 +25429,7 @@ O entregador j\xE1 iniciou a entrega deste pacote \u2014 ser\xE1 cobrada uma tax
     const badge = document.getElementById("perfil-documentos-badge");
     if (!badge) return;
     const docs = docsOverride || (window.usuarioLogado || {}).documentos || {};
-    const todosAprovados = DOCUMENTOS_ENTREGADOR_TIPOS.every((t) => docs[t.chave]?.status === "aprovado");
+    const todosAprovados = DOCUMENTOS_ENTREGADOR_TIPOS.every((t) => t.extra || docs[t.chave]?.status === "aprovado");
     const algumRejeitado = DOCUMENTOS_ENTREGADOR_TIPOS.some((t) => docs[t.chave]?.status === "rejeitado");
     badge.style.display = "inline-flex";
     if (todosAprovados) {
@@ -25178,6 +25728,22 @@ Detalhe: ${detalhe}`);
   }
   var SUPORTE_WHATSAPP_NUMERO = "5585981632349";
   var SUPORTE_EMAIL = "suporte@flechapp.com.br";
+  async function fxChamadoRotasCarregar() {
+    const sel = document.getElementById("chamado-rota");
+    const uid = getUsuarioIdAtual();
+    if (!sel || !uid) return;
+    const nomeSt = { EM_ROTA: "em rota", BUSCANDO: "buscando", CONCLUIDO: "conclu\xEDda", CANCELADO: "cancelada" };
+    let rotas = {};
+    try {
+      rotas = (await db.ref(`usuarios/${uid}/rotas`).once("value")).val() || {};
+    } catch (err) {
+      console.warn("Rotas do chamado:", err);
+    }
+    const l = Object.entries(rotas).map(([id, r]) => ({ id, st: normalizarStatusRotaFiltro(r?.status || r?.pagamentoStatus || ""), em: Number(r?.criadoEm || r?.aceitoEm || 0) })).sort((a, b) => b.em - a.em).slice(0, 15);
+    if (!l.length) return;
+    sel.innerHTML = `<option value="">Sobre qual rota? (opcional)</option>${l.map((r) => `<option value="${fxEsc(r.id)}">${fxEsc(r.id)}${nomeSt[r.st] ? " \xB7 " + nomeSt[r.st] : ""}${r.em ? " \xB7 " + new Date(r.em).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : ""}</option>`).join("")}`;
+    sel.style.display = "";
+  }
   function htmlFaleConosco() {
     return `
         <div class="info-card">
@@ -25187,7 +25753,8 @@ Detalhe: ${detalhe}`);
                 <option value="tecnico">Suporte t\xE9cnico</option>
                 <option value="financeiro">Suporte financeiro</option>
             </select>
-            <textarea id="chamado-mensagem" class="suporte-textarea" rows="4" placeholder="Descreva o problema, com ID da rota/pedido se tiver..."></textarea>
+            <select id="chamado-rota" class="suporte-select" aria-label="Rota" style="display:none"></select>
+            <textarea id="chamado-mensagem" class="suporte-textarea" rows="4" placeholder="Descreva o problema"></textarea>
             <input type="file" id="chamado-anexos" class="suporte-file" multiple accept="image/*,.pdf">
             <button type="button" class="btn-main" style="width:auto;" onclick="enviarChamadoSuporte()">Enviar chamado</button>
             <p class="suporte-status" id="chamado-status"></p>
@@ -25205,6 +25772,7 @@ Detalhe: ${detalhe}`);
   }
   function abrirFaleConosco() {
     abrirModalInfoPerfil("Suporte", htmlFaleConosco());
+    fxChamadoRotasCarregar();
     renderMeusChamadosSuporte();
   }
   function alternarAccordionSuporteChamados() {
@@ -25212,7 +25780,10 @@ Detalhe: ${detalhe}`);
       abrirFaleConosco();
       return;
     }
-    alternarAccordionGenerico("acc-suporte-header", "acc-suporte-body", "acc-suporte-conteudo", htmlFaleConosco, renderMeusChamadosSuporte);
+    alternarAccordionGenerico("acc-suporte-header", "acc-suporte-body", "acc-suporte-conteudo", htmlFaleConosco, () => {
+      fxChamadoRotasCarregar();
+      renderMeusChamadosSuporte();
+    });
   }
   async function enviarChamadoSuporte() {
     const categoriaEl = document.getElementById("chamado-categoria");
@@ -25227,7 +25798,7 @@ Detalhe: ${detalhe}`);
     }
     if (statusEl) statusEl.innerText = "Enviando...";
     try {
-      await criarChamadoSuporte(categoria, mensagem, Array.from(anexosEl?.files || []));
+      await criarChamadoSuporte(categoria, mensagem, Array.from(anexosEl?.files || []), document.getElementById("chamado-rota")?.value || "");
       if (mensagemEl) mensagemEl.value = "";
       if (anexosEl) anexosEl.value = "";
       if (statusEl) statusEl.innerText = "Chamado enviado! A gente responde por aqui mesmo.";
@@ -25237,7 +25808,7 @@ Detalhe: ${detalhe}`);
       if (statusEl) statusEl.innerText = "N\xE3o foi poss\xEDvel enviar agora. Tente de novo ou chame no WhatsApp.";
     }
   }
-  async function criarChamadoSuporte(categoria, mensagem, arquivos = []) {
+  async function criarChamadoSuporte(categoria, mensagem, arquivos = [], rotaId = "") {
     const uid = getUsuarioIdAtual();
     if (!uid) throw new Error("Usu\xE1rio n\xE3o autenticado.");
     const id = db.ref(`usuarios/${uid}/chamados`).push().key;
@@ -25252,6 +25823,7 @@ Detalhe: ${detalhe}`);
       categoria,
       mensagem,
       anexos,
+      ...rotaId ? { rotaId } : {},
       status: "aberto",
       criadoEm: Date.now()
     });
@@ -25299,12 +25871,62 @@ Detalhe: ${detalhe}`);
       wrap.innerHTML = '<p class="admin-subtle">N\xE3o foi poss\xEDvel carregar seus chamados agora.</p>';
     }
   }
+  var FX_LEGAL_VERSAO = "2026-12-28";
+  var FX_LEGAL = {
+    termos: ["Termos de uso", () => [
+      ["O que \xE9 a Flech", "Uma plataforma que liga lojas a entregadores aut\xF4nomos. A Flech n\xE3o vende os produtos das lojas nem \xE9 transportadora."],
+      ["Sua conta", "Use dados verdadeiros e atualizados. A conta \xE9 pessoal e a senha \xE9 sua responsabilidade. Lojistas e entregadores precisam ter 18 anos ou mais."],
+      ["Lojas", "Informe endere\xE7o, tamanho, volumes e valor corretos e embale bem o pacote. A loja responde pelo produto, pela nota fiscal e pelo atendimento ao cliente."],
+      ["Entregadores", "Voc\xEA \xE9 aut\xF4nomo: escolhe quando trabalhar e quais rotas aceitar. Mantenha documentos e ve\xEDculo em dia, respeite o tr\xE2nsito e cuide do pacote at\xE9 a entrega. N\xE3o abra nem repasse a entrega a outra pessoa."],
+      ["Clientes", "Confira o endere\xE7o e esteja dispon\xEDvel na entrega. S\xF3 diga o c\xF3digo quando estiver com o pacote."],
+      ["Pre\xE7os e pagamentos", `O valor aparece antes de voc\xEA confirmar. Os pagamentos s\xE3o feitos por Pix ou pelo saldo da carteira. O entregador recebe quando a rota \xE9 conclu\xEDda.`],
+      ["Espera e entrega na porta", `O entregador espera ${TAXA_ESPERA_GRACE_MIN} minutos gr\xE1tis. Depois, cada minuto custa ${precoParaMoeda(TAXA_ESPERA_POR_MIN)}. A entrega na porta custa ${precoParaMoeda(TAXA_SUBIR_FIXA)}.`],
+      ["Cancelamento e devolu\xE7\xE3o", `Pedido pago e cancelado antes de o entregador iniciar a corrida volta como cr\xE9dito na carteira da loja. Depois disso, h\xE1 taxa de ${precoParaMoeda(TAXA_CANCELAMENTO_ENVIO)}. Se a entrega n\xE3o for poss\xEDvel, o pacote volta para a loja, que paga o frete da volta.`],
+      ["O que n\xE3o pode ser enviado", "Armas, drogas, produtos ilegais, inflam\xE1veis ou perigosos, animais, dinheiro e itens sem proced\xEAncia."],
+      ["Moedas, cupons e an\xFAncios", "Moedas e recompensas n\xE3o s\xE3o dinheiro e podem mudar ou acabar. Cada loja responde pelos pr\xF3prios an\xFAncios e ofertas."],
+      ["Suspens\xE3o", "Podemos suspender contas por fraude, dados falsos, risco a pessoas ou descumprimento destes termos. Voc\xEA pode contestar pelo suporte."],
+      ["Responsabilidade", "A Flech responde pelo funcionamento da plataforma, nos limites da lei. Problemas com o pacote devem ser avisados pelo suporte o quanto antes. Nada aqui retira direitos do C\xF3digo de Defesa do Consumidor."],
+      ["Mudan\xE7as", "Se estes termos mudarem, avisamos no app. Vale a lei brasileira."],
+      ["Contato", `Suporte no app ou ${SUPORTE_EMAIL}.`]
+    ]],
+    privacidade: ["Pol\xEDtica de privacidade", () => [
+      ["O que coletamos", "Nome, contato, endere\xE7o e hist\xF3rico de pedidos. Dos entregadores, tamb\xE9m CPF, documentos, ve\xEDculo, chave Pix e foto. As fotos da entrega e as mensagens do chat ficam ligadas ao pedido."],
+      ["Localiza\xE7\xE3o", "A do entregador \xE9 usada para mostrar rotas perto dele e, durante a rota, para a loja e o cliente acompanharem a entrega."],
+      ["Para que usamos", "Fazer as entregas, calcular o frete, pagar e receber, dar suporte, evitar fraudes, medir os an\xFAncios e cumprir a lei."],
+      ["Com quem compartilhamos", "Loja, entregador e cliente veem s\xF3 o necess\xE1rio para aquela entrega. Tamb\xE9m usamos Google (mapas, login e hospedagem) e Mercado Pago (Pix). Autoridades recebem dados quando a lei exige. N\xE3o vendemos seus dados."],
+      ["Por quanto tempo", "Enquanto a conta existir. Depois, guardamos s\xF3 o que a lei exige, como registros de pagamento."],
+      ["Seguran\xE7a", "O acesso \xE9 protegido por senha e cada pessoa v\xEA s\xF3 o que precisa. Se houver um incidente que afete voc\xEA, avisamos."],
+      ["Seus direitos", "Ver, corrigir, baixar ou excluir seus dados e retirar autoriza\xE7\xF5es, como prev\xEA a LGPD."],
+      ["Menores de idade", "A Flech n\xE3o \xE9 destinada a menores de 18 anos."],
+      ["Contato", `Pedidos sobre seus dados: suporte no app ou ${SUPORTE_EMAIL}.`]
+    ]]
+  };
+  function fxLegalAbrir(qual) {
+    const [titulo, itens] = FX_LEGAL[qual] || FX_LEGAL.termos;
+    fxLegalFechar();
+    const el = document.createElement("div");
+    el.id = "fx-legal";
+    el.className = "fxs fx-legal";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-label", titulo);
+    el.innerHTML = `<div class="ab"><button type="button" class="ab-btn" onclick="fxLegalFechar()" aria-label="Voltar">${FX.ic("chevL", 22)}</button><div class="ab-t"><h1>${titulo}</h1><small>Atualizado em ${FX_LEGAL_VERSAO.split("-").reverse().join("/")}</small></div><div class="ab-r"><span class="ab-sp"></span></div></div>
+      <div class="fx-legal-in">${itens().map(([t, x], i) => `<section><h2>${i + 1}. ${t}</h2><p>${fxEsc(x)}</p></section>`).join("")}</div>`;
+    document.body.appendChild(el);
+    el.querySelector("button").focus();
+  }
+  function fxLegalFechar() {
+    document.getElementById("fx-legal")?.remove();
+  }
+  Object.assign(window, { fxLegalAbrir, fxLegalFechar });
   function htmlPrivacidadeLgpd() {
     return `
         <div class="info-card">
             <h4>Como usamos seus dados</h4>
             <p>Coletamos nome, contato, endere\xE7o e dados de uso do app pra operar entregas: montar rotas, calcular fretes, processar pagamentos e viabilizar o rastreio dos pedidos. N\xE3o vendemos seus dados a terceiros.</p>
             <p>Voc\xEA pode, a qualquer momento: pedir uma c\xF3pia dos seus dados, pedir a exclus\xE3o da sua conta, ou corrigir informa\xE7\xF5es erradas direto no seu Perfil.</p>
+            <button type="button" class="btn-main" style="width:auto;" onclick="fxLegalAbrir('privacidade')">Pol\xEDtica de privacidade</button>
+            <button type="button" class="btn-main" style="width:auto;" onclick="fxLegalAbrir('termos')">Termos de uso</button>
         </div>
         <div class="info-card">
             <h4>Baixe uma c\xF3pia dos seus dados</h4>
@@ -26107,6 +26729,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
         whatsapp,
         tipo: ehEntregador ? "entregador" : "loja",
         criadoEm: Date.now(),
+        termosAceitos: { versao: FX_LEGAL_VERSAO, em: Date.now() },
         // Antes esse campo só existia se alguém mexesse nele manualmente
         // no console, ou na primeira transação real (ver ajustarSaldoUsuario)
         // — deixa toda conta nova já com o mesmo formato, saldo: 0.

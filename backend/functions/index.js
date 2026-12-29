@@ -457,7 +457,7 @@ function calcularValorRepasseEntregador(valorFrete, distanciaKm) {
 // estes dois triggers (dispara em `usuarios/{uid}` E em `pacotes/{uid}`,
 // porque o app grava pacote em dois modelos — ver resolverEnvioLojista).
 // Isso permite fechar `usuarios/.read` pra master/dono apenas.
-const ALLOWLIST_HISTORICO_ITEM = ['id', 'destino', 'destinoEndereco', 'cidadeDestino', 'bairroDestino', 'cidade', 'servico', 'status', 'statusRaw', 'distanciaKm', 'duracaoMin', 'valorFrete', 'valor', 'tamanho', 'embalagem', 'veiculo', 'tipoFluxo', 'rotaId'];
+const ALLOWLIST_HISTORICO_ITEM = ['id', 'destino', 'destinoEndereco', 'cidadeDestino', 'bairroDestino', 'cidade', 'servico', 'status', 'statusRaw', 'distanciaKm', 'duracaoMin', 'valorFrete', 'valor', 'tamanho', 'embalagem', 'volumes', 'veiculo', 'tipoFluxo', 'rotaId'];
 const ALLOWLIST_CLIENTE_ENDERECO = ['cidade', 'estado', 'uf', 'endereco', 'cep', 'rua', 'num', 'bairro', 'comp'];
 // aceitoEm/coletaConfirmada (2026-10-09): precisam estar no espelho público
 // pra liberarRotasAtrasadasServer decidir, só lendo marketplacePublico (sem
@@ -615,7 +615,24 @@ exports.marketplacePublicoUsuarios = onValueWritten({ ref: '/usuarios/{uid}', re
   } catch (err) {
     logger.error('marketplace_publico_usuarios_error', err);
   }
+  try {
+    await require('./avisos').rotaNova(event, { db, admin, logger });
+  } catch (err) {
+    logger.error('aviso_rota_nova_error', err);
+  }
 });
+
+// Avisos no celular com o app fechado (ver avisos.js).
+const gatilhoAviso = (ref, nome) => onValueWritten({ ref, region: MARKETPLACE_TRIGGER_REGION }, async (event) => {
+  try {
+    await require('./avisos')[nome](event, { db, admin, logger, avisarCliente: avisarClienteServer });
+  } catch (err) {
+    logger.error(`aviso_${nome}_error`, err);
+  }
+});
+exports.avisoSino = gatilhoAviso('/usuarios/{uid}/notificacoes/{id}', 'sino');
+exports.avisoDinheiro = gatilhoAviso('/usuarios/{uid}/financeiro/transacoes/{id}', 'dinheiro');
+exports.avisoACaminho = gatilhoAviso('/usuarios/{uid}/pacotes/{id}/corridaIniciadaEm', 'aCaminho');
 
 exports.marketplacePublicoPacotesRaiz = onValueWritten({ ref: '/pacotes/{uid}', region: MARKETPLACE_TRIGGER_REGION }, async (event) => {
   try {
@@ -2135,6 +2152,26 @@ async function fidelidade(req, res, requester) {
 // ===== [CURTIR E SALVAR ANÚNCIO] (2026-12-26) =====
 // anunciosReacoes/{uid} guarda o que cada cliente curtiu e salvou; o total fica no próprio anúncio
 // (curtidas, salvos). Só o servidor grava, então cada conta conta uma vez.
+// Visualizações e cliques dos anúncios, somados por dia (Brasil, UTC-3). Sem login, porque o cliente do
+// link de rastreio também vê anúncio: serve de termômetro, não de base para cobrança.
+async function contarAnuncio(req, res) {
+  const eventos = Array.isArray(req.body?.eventos) ? req.body.eventos.slice(0, 40) : [];
+  const vistos = new Set();
+  const bons = eventos.filter((e) => {
+    const k = `${e?.id}|${e?.t}`;
+    if (typeof e?.id !== 'string' || !/^[\w-]{5,60}$/.test(e.id) || !['v', 'i', 'c', 'd', 'u'].includes(e.t) || vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  });
+  const ids = [...new Set(bons.map((e) => e.id))];
+  const existe = new Set((await Promise.all(ids.map(async (id) => ((await db.ref(`banners/${id}/publico`).once('value')).exists() ? id : '')))).filter(Boolean));
+  const dia = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10).replace(/-/g, '');
+  const up = {};
+  bons.filter((e) => existe.has(e.id)).forEach((e) => { up[`bannersMetricas/${e.id}/${dia}/${e.t}`] = admin.database.ServerValue.increment(1); });
+  if (Object.keys(up).length) await db.ref().update(up);
+  return res.status(200).json({ ok: true });
+}
+
 async function reagirAnuncio(req, res, requester) {
   const { anuncioId, tipo, ligado } = req.body || {};
   const uid = requester.uid;
@@ -2597,7 +2634,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
   }
 
   const path = (req.path || '/').replace(/\/+$/, '') || '/';
-  const rotasValidas = ['/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo', '/pagar-devolucao-saldo'];
+  const rotasValidas = ['/avisos-aparelho', '/contar-anuncio', '/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo', '/pagar-devolucao-saldo'];
   if (!rotasValidas.includes(path)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -2646,6 +2683,14 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
     }
   }
 
+  if (path === '/contar-anuncio') {
+    try {
+      return await contarAnuncio(req, res);
+    } catch (error) {
+      logger.error('contar_anuncio_error', error);
+      return res.status(500).json({ error: 'Internal error' });
+    }
+  }
   if (path === '/chat-entrega' && req.body?.rastreioToken) {
     try {
       return await chatEntrega(req, res, null);
@@ -2680,6 +2725,9 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
 
     if (path === '/gerar-login-cliente') {
       return await gerarLoginCliente(req, res, requester);
+    }
+    if (path === '/avisos-aparelho') {
+      return await require('./avisos').aparelho(req, res, requester, { db });
     }
     if (path === '/presenca-entrega') {
       return await presencaEntrega(req, res, requester);

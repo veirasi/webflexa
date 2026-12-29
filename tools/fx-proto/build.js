@@ -318,6 +318,9 @@ body:not(.usuario-entregador) #main-nav [data-nav-target="view-perfil"]{order:5}
 .fxs .list .fx-notif+.fx-notif{border-top:1px solid var(--line)}
 .fxs .fx-notif.nao-lida b{font-weight:750}
 .fxs .fx-notif .row-m small{white-space:normal}
+.fxs .fx-avisos{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.fxs .fx-avisos .tg{flex:none}
+#fx-avisos-cliente{background:none;margin-bottom:12px}
 .fxs .fx-rastrear-card{display:block;width:100%;text-align:left;cursor:pointer;margin-top:12px;background:var(--surface)}
 .fxs #rota-detalhe-conteudo:not(.hidden){display:flex!important}
 .fxs #rota-detalhe-status{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:700;letter-spacing:.02em;background:var(--brand-soft);color:var(--brand)}
@@ -1285,6 +1288,13 @@ body.usuario-entregador #modal-pagamento .body{padding-bottom:120px!important}
 .fxs.fx-ent-home .fx-ativas-car{margin:0 -18px -12px;padding:2px 18px 22px;scroll-padding:0 18px;user-select:none}
 .fxs .fx-ativas-car::-webkit-scrollbar{display:none}
 .fxs .fx-ativas-car>.fx-ent-ativa{flex:0 0 86%;width:86%;margin:0}
+.fxs.fx-legal{position:fixed;inset:0;z-index:99500;background:var(--bg);overflow-y:auto;color:var(--ink)}
+.fxs.fx-legal .ab{position:sticky;top:0;background:var(--bg);z-index:1;max-width:760px;margin:0 auto}
+.fxs .fx-legal-in{max-width:760px;margin:0 auto;padding:4px 20px calc(40px + env(safe-area-inset-bottom,0px));user-select:text}
+.fxs .fx-legal-in section{padding:14px 0;border-bottom:1px solid var(--line)}
+.fxs .fx-legal-in h2{font-size:15.5px;margin:0 0 4px;letter-spacing:-.01em}
+.fxs .fx-legal-in p{margin:0;font-size:14.5px;line-height:1.55;color:var(--ink-2,var(--muted))}
+.fxs .fx-otim{flex:none}
 .fxs .rdot{display:inline-block;width:10px;height:10px;border-radius:9px}
 .fxs.fx-minhas .map-wrap{border-radius:20px;overflow:hidden;position:relative}
 .fxs.fx-minhas .map-wrap svg{width:100%;height:100%;display:block}

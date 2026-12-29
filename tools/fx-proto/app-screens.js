@@ -110,7 +110,7 @@ screen({
             ${afld('E-mail', { id: 'cliente-auth-completar-email', type: 'email', ph: 'voce@email.com', extra: 'inputmode="email" autocomplete="email"' })}
             ${afld('Crie uma senha', { id: 'cliente-auth-completar-senha', type: 'password', ph: '6 ou mais, letras e números', suffix: `<button type="button" class="fx-cla-olho" onclick="fxClaOlho('cliente-auth-completar-senha', this)" aria-label="Mostrar senha">${ic('eye', 20)}</button>`, extra: 'autocomplete="new-password"' })}
           </section>
-          <label class="fx-cla-aceite"><input type="checkbox" id="cliente-auth-completar-ok"><span>Aceito os <a onclick="event.preventDefault();fxEmBreve('Termos de uso')">Termos de uso</a> e a <a onclick="event.preventDefault();abrirPrivacidadeLgpd()">Política de privacidade</a></span></label>
+          <label class="fx-cla-aceite"><input type="checkbox" id="cliente-auth-completar-ok"><span>Aceito os <a onclick="event.preventDefault();fxLegalAbrir('termos')">Termos de uso</a> e a <a onclick="event.preventDefault();fxLegalAbrir('privacidade')">Política de privacidade</a></span></label>
         </div>
         <footer class="fx-cad-pe"><p id="fx-cad-erro" role="alert"></p><button type="button" class="fx-cla-ir" id="cliente-auth-completar-ir" onclick="completarCadastroClienteRastreio()">Criar conta</button></footer>
       </form>
@@ -193,7 +193,7 @@ screen({
         ${afld('Bairro', { id: 'fx-cad-bairro', ph: 'Pinheiros' })}
         <div class="fld-2">${afld('Cidade', { id: 'fx-cad-cidade', ph: 'Cidade' })}${afld('UF', { id: 'fx-cad-uf', ph: 'UF', extra: 'maxlength="2"' })}</div>
         ${afld('Ponto de referência <span class="muted" style="font-weight:400">(opcional)</span>', { id: 'fx-cad-ref', ph: 'Ao lado da padaria' })}
-        <label class="flex" style="font-size:14px;gap:10px;align-items:flex-start">${fxCheck('cadastro-aceite-termos')}<span>Li e aceito os <a class="link" onclick="event.preventDefault();event.stopPropagation();fxEmBreve('Termos de uso')">Termos de uso</a> e a <a class="link" onclick="event.preventDefault();event.stopPropagation();abrirPrivacidadeLgpd()">Política de privacidade</a></span></label>
+        <label class="flex" style="font-size:14px;gap:10px;align-items:flex-start">${fxCheck('cadastro-aceite-termos')}<span>Li e aceito os <a class="link" onclick="event.preventDefault();event.stopPropagation();fxLegalAbrir('termos')">Termos de uso</a> e a <a class="link" onclick="event.preventDefault();event.stopPropagation();fxLegalAbrir('privacidade')">Política de privacidade</a></span></label>
       </div>
     </div>
     <div class="foot"><button type="button" class="btn btn-primary" id="fx-cad-criar" onclick="fxFinalizarCadastro()">Criar minha conta</button></div>`),
@@ -258,7 +258,7 @@ screen({
           ${sizeBtn('sz-pp', 'pp', 'PP/P', 'até 2 kg', 14, 14, true)}${sizeBtn('sz-m', 'm', 'M', 'até 5 kg', 20, 18)}${sizeBtn('sz-g', 'g', 'G', 'até 10 kg', 26, 22)}${sizeBtn('sz-gg', 'gg', 'GG', 'acima de 10 kg', 32, 26)}
         </div>
         <div class="mt16">${afld('O que vai no pacote', { id: 'input-desc', icon: 'box', ph: 'Ex: 2 camisas e 1 calça' })}</div>
-        <div class="flex between card" style="padding:12px 16px"><span style="font-weight:600">Quantidade de volumes</span><div class="stepper" data-fx-stepper><button type="button" onclick="fxStepper(this,-1)">${ic('minus', 16)}</button><b>1</b><button type="button" onclick="fxStepper(this,1)">${ic('plus', 16)}</button></div></div>
+        <div class="flex between card" style="padding:12px 16px"><span style="font-weight:600">Quantidade de volumes</span><div class="stepper" data-fx-stepper><button type="button" onclick="fxStepper(this,-1)" aria-label="Menos">${ic('minus', 16)}</button><b id="fx-volumes">1</b><button type="button" onclick="fxStepper(this,1)">${ic('plus', 16)}</button></div></div>
         <div class="sec"><h2>Embalagem</h2></div>
         <div class="chips" id="grupo-tipo-embalagem" style="margin:0;padding:2px 0;flex-wrap:wrap">
           <button type="button" class="chip radio-pill" id="emb-envelope" onclick="selecionarEmbalagem('envelope', this)">Envelope</button><button type="button" class="chip radio-pill" id="emb-rolo" onclick="selecionarEmbalagem('rolo', this)">Rolo</button><button type="button" class="chip radio-pill" id="emb-sacola" onclick="selecionarEmbalagem('sacola', this)">Sacola</button><button type="button" class="chip radio-pill" id="emb-pacote" onclick="selecionarEmbalagem('pacote', this)">Pacote</button><button type="button" class="chip radio-pill active" id="emb-caixa" onclick="selecionarEmbalagem('caixa', this)">Caixa</button>
@@ -440,8 +440,7 @@ screen({
         <div class="sec"><h2>Veículo</h2></div>
         <!-- Veículo real: vem dos pedidos selecionados (escolhido em "Escolha o transporte"); preenchido por fxMontarOrdemRota -->
         <div class="card flex" id="fx-rota-veiculo-card"><span id="fx-rota-veiculo-ic">${tile('moto', 'brand')}</span><div class="grow"><b style="display:block;font-size:15px" id="fx-rota-veiculo">—</b><small class="muted tiny" id="fx-rota-veiculo-sub"></small></div></div>
-        <!-- ESTÁTICO — backend pendente: etiqueta "Otimizada". A ordem é a da seleção; o app ainda não otimiza (dono pediu manter, fluxo depois). -->
-        <div class="sec"><h2>Ordem das paradas</h2><span class="bd bd-ok">${ic('zap', 12)} Otimizada</span></div>
+        <div class="sec"><h2>Ordem das paradas</h2></div>
         <div class="card"><div class="tl" id="fx-rota-ordem"></div></div>
         <div class="g3 mt12"><div class="kpi" style="padding:12px"><small>Distância</small><b style="font-size:19px" id="fx-rota-dist">—</b></div><div class="kpi" style="padding:12px"><small>Tempo</small><b style="font-size:19px" id="fx-rota-tempo">—</b></div><div class="kpi" style="padding:12px"><small>Cidades</small><b style="font-size:19px" id="fx-rota-cidades">0/3</b></div></div>
         <span style="display:none"><span id="fx-rota-paradas">0</span><span id="fx-rota-frete"></span></span>
@@ -823,6 +822,7 @@ screen({
     <div class="ab"><button type="button" class="ab-btn" onclick="fecharPainelNotificacoes()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"><h1>Notificações</h1></div><div class="ab-r"><button type="button" class="ab-btn" onclick="marcarTodasNotificacoesLidas()" aria-label="Marcar todas como lidas">${ic('check', 20)}</button></div></div>
     <div class="body no-tab">
       <div class="seg" id="fx-notif-filtro">${[['todas', 'Todas'], ['rota', 'Rotas'], ['pag', 'Pagamentos']].map(([k, l], i) => `<button type="button" class="${i ? '' : 'active'}" onclick="fxFiltroNotif(this, '${k}')">${l}</button>`).join('')}</div>
+      <div id="fx-avisos-app"></div>
       <div id="notificacoes-lista"></div>
     </div>
   </div>`,

@@ -202,6 +202,7 @@
             "status": {
               ".write": "(root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || ($uid === auth.uid && newData.val() === 'pendente')"
             },
+            "analisadoEm": { ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))", ".validate": "newData.isNumber()" },
             "motivoRejeicao": { ".write": "(root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))" }
           }
         }
@@ -362,6 +363,9 @@
       ".read": true,
       ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))"
     },
+
+    // Visualizações e cliques por anúncio e por dia: só o master lê, só o servidor grava (/contar-anuncio).
+    "bannersMetricas": { ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))" },
 
     // Pedidos de anúncio das lojas (2026-12-28): a loja envia e acompanha pelo servidor
     // (/anuncios-loja); aqui só o master lê e aprova. Contém a resposta certa do quiz.
