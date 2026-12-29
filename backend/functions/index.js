@@ -3241,9 +3241,9 @@ async function finalizarRotaServer(lojaUid, rotaId) {
 }
 
 // ----- Pausas do entregador (regra do dono, 26/12): desistência e prazo de coleta perdido somam juntos.
-// Na semana: 1ª e 2ª só aviso, 3ª e 4ª param 2 h, da 5ª em diante 24 h. Recusar rota não conta.
+// Na semana: 1ª e 2ª só aviso, 3ª para 2 h, 4ª para 6 h, da 5ª em diante 24 h. Recusar rota não conta.
 const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
-const horasDePausa = (n) => (n >= 5 ? 24 : n >= 3 ? 2 : 0);
+const horasDePausa = (n) => (n >= 5 ? 24 : n === 4 ? 6 : n === 3 ? 2 : 0);
 async function registrarFaltaServer(uid, lojaUid, rotaId, motivo) {
   const agora = Date.now();
   await db.ref(`usuarios/${uid}/rotasNaoConcluidas/${rotaId}`).set({ motivo, em: agora });

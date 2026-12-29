@@ -2929,7 +2929,70 @@ ${xref}
     return !!e && e.style.display !== "none" && e.classList.contains("is-open");
   };
   var FX_FORM_FIN = ["saque", "pix", "banco"];
+  var FX_INFO_TITULOS = { ajuda: "Central de ajuda", privacidade: "Privacidade e LGPD", sobre: "Sobre a Flech" };
+  var fxInfoAberta = () => {
+    if (!fxFormAberto("modal-info-perfil")) return "";
+    const t = document.getElementById("info-perfil-title")?.innerText;
+    return Object.keys(FX_INFO_TITULOS).find((k) => FX_INFO_TITULOS[k] === t) || "";
+  };
   var FX_FORMS = {
+    menus: {
+      ler: () => {
+        const aberto = (id) => {
+          const e = document.getElementById(id);
+          return !!e && e.style.display === "flex";
+        };
+        const pc = document.body.classList.contains("lojista-desktop-mode");
+        const d = {
+          ajuda: document.getElementById("fx-ajuda-grupo")?.classList.contains("hidden") === false,
+          pc: pc ? ["ajuda", "lgpd", "sobre"].filter((k) => document.getElementById(`acc-${k}-body`)?.classList.contains("hidden") === false) : [],
+          info: fxInfoAberta(),
+          avisos: aberto("overlay-notificacoes"),
+          docs: aberto("overlay-documentos-entregador"),
+          ads: fxAds.aberto && !fxAds.form ? { id: fxAds.id, quiz: fxFormLer(document.querySelector("#fx-ads-loja .fx-ads-quiz")), n: document.querySelectorAll("#fx-ads-loja .fx-quiz-p").length } : null,
+          brd: fxBrd.aberto ? { tela: fxBrd.tela, id: fxBrd.id, tipo: document.querySelector("#fx-brd-tipo .chip.on")?.dataset.v, campos: fxFormLer(document.getElementById("fx-brd-loja")) } : null,
+          area: fxAreaTmp ? { bairros: fxAreaTmp.bairros, raio: fxAreaTmp.raio, campos: fxFormLer(document.getElementById("fx-area")) } : null
+        };
+        return d.ajuda || d.pc.length || d.info || d.avisos || d.docs || d.ads || d.brd || d.area ? d : null;
+      },
+      abrir: async (f) => {
+        if (f.ajuda && document.getElementById("fx-ajuda-grupo")?.classList.contains("hidden")) window.fxAlternarAjudaLoja();
+        const acc = { ajuda: alternarAccordionAjuda, lgpd: alternarAccordionLgpd, sobre: alternarAccordionSobre };
+        if (document.body.classList.contains("lojista-desktop-mode")) f.pc.forEach((k) => acc[k]());
+        ({ ajuda: abrirAjuda, privacidade: abrirPrivacidadeLgpd, sobre: abrirSobre })[f.info]?.();
+        if (f.docs) abrirModalDocumentosEntregador();
+        if (f.area) {
+          fxAreaAbrir();
+          fxFormEscrever(document.getElementById("fx-area"), f.area.campos);
+          Object.assign(fxAreaTmp, { bairros: f.area.bairros || [], raio: f.area.raio });
+          fxAreaPintar();
+        }
+        if (f.ads) {
+          fxAdsLojaAbrir();
+          if (f.ads.id) {
+            await fxAdsCarregar();
+            if (fxAds.aberto && !fxAds.form && !fxAds.id) {
+              fxAdsIr(f.ads.id);
+              for (let i = document.querySelectorAll("#fx-ads-loja .fx-quiz-p").length; fxAds.id && i && i < f.ads.n; i++) fxQuizMais();
+              fxFormEscrever(document.querySelector("#fx-ads-loja .fx-ads-quiz"), f.ads.quiz);
+            }
+          }
+        }
+        if (f.brd) {
+          fxBrdLojaAbrir();
+          if (f.brd.tela === "nova") {
+            fxBrdIr("nova");
+            if (f.brd.tipo) fxBrdTipo(f.brd.tipo);
+          } else if (f.brd.tela === "fidelidade") await fxFidAbrir();
+          else if (f.brd.tela === "item") {
+            await fxBrdCarregar();
+            if (fxBrd.aberto && fxBrd.tela === "lista") fxBrdIr("item", f.brd.id);
+          }
+          if (fxBrd.aberto && fxBrd.tela === f.brd.tela) fxFormEscrever(document.getElementById("fx-brd-loja"), f.brd.campos);
+        }
+        if (f.avisos) abrirPainelNotificacoes();
+      }
+    },
     meusClientes: {
       ler: () => fxMcEstado.aberto ? { id: fxMcEstado.clienteId, busca: fxMcEstado.busca, end: fxMcEstado.form ? fxMcLerForm() : null } : null,
       pronto: (f) => !f.id || clientes.some((c) => c.id === f.id),
@@ -3094,7 +3157,7 @@ ${xref}
           const e = document.getElementById("fx-fin-folha-" + k);
           return e && !e.classList.contains("hidden");
         }) || "";
-        return { folha, campos: folha ? fxFormLer(document.getElementById("fx-fin-folha-" + folha)) : [] };
+        return { folha, doPerfil: folha === "pix" && fxPixDoPerfil, campos: folha ? fxFormLer(document.getElementById("fx-fin-folha-" + folha)) : [] };
       },
       abrir: async (f) => {
         window.abrirPagamento();
@@ -3102,6 +3165,7 @@ ${xref}
         await carregarDadosPagamento();
         if (f.folha === "saque" && await fxSaqueTrava().catch(() => "")) return;
         window.fxFinFolha(f.folha);
+        fxPixDoPerfil = !!f.doPerfil;
         fxFormEscrever(document.getElementById("fx-fin-folha-" + f.folha), f.campos);
         window.fxSaqueResumo?.();
       }
@@ -3218,7 +3282,7 @@ ${xref}
     g.aba = clienteAppTabAtual;
     const visivel = (id) => !!document.getElementById(id)?.offsetParent;
     const raiz = document.getElementById(visivel("cliente-suporte-mensagem") ? "modal-info-perfil" : "fx-cli-folha");
-    g.folha = visivel("cliente-suporte-mensagem") ? "suporte" : visivel("cliente-perfil-nome") ? "dados" : visivel("cliente-perfil-cep") ? "endereco" : "";
+    g.folha = visivel("cliente-suporte-mensagem") ? "suporte" : visivel("cliente-perfil-nome") ? "dados" : visivel("cliente-perfil-cep") ? "endereco" : fxInfoAberta();
     if (g.folha) g.campos = fxFormLer(raiz);
     return g;
   }
@@ -26007,7 +26071,7 @@ Detalhe: ${detalhe}`);
       ["Por que n\xE3o consigo aceitar rotas?", "As causas mais comuns s\xE3o: documentos ainda em an\xE1lise, limite de pedidos atingido, entrega Flash pendente ou valor em aberto na carteira. O aviso na tela diz qual \xE9."],
       ["O que \xE9 a taxa de aceita\xE7\xE3o?", "\xC9 a parte das rotas que voc\xEA aceitou, comparada \xE0s que recusou no bot\xE3o Recusar. Fechar o card ou deixar o tempo acabar n\xE3o conta. Ela \xE9 s\xF3 informativa e n\xE3o bloqueia rotas."],
       ["O que \xE9 a taxa de conclus\xE3o?", "\xC9 a parte das rotas aceitas que voc\xEA terminou. Ela cai quando voc\xEA desiste de uma rota ou perde o prazo da coleta. Rota cancelada pela loja n\xE3o conta."],
-      ["Por que novas rotas ficaram pausadas?", "Desistir de uma rota ou perder o prazo da coleta conta como falta. Na 3\xAA e na 4\xAA falta em 7 dias, novas rotas ficam pausadas por 2 horas. Da 5\xAA em diante, por 24 horas. Teve um imprevisto? Envie a justificativa com foto pelo suporte."],
+      ["Por que novas rotas ficaram pausadas?", "Desistir de uma rota ou perder o prazo da coleta conta como falta. Na 3\xAA falta em 7 dias, novas rotas ficam pausadas por 2 horas. Na 4\xAA, por 6 horas. Da 5\xAA em diante, por 24 horas. Teve um imprevisto? Envie a justificativa com foto pelo suporte."],
       ["Como vejo s\xF3 rotas da minha regi\xE3o?", "Em Perfil, abra \xC1rea de atua\xE7\xE3o e escolha a cidade, os bairros e a dist\xE2ncia. Depois, em Rotas, ligue Minha \xE1rea."]
     ])}
       ${g("box", "amber", "Coleta e entrega", [
@@ -26229,7 +26293,7 @@ Detalhe: ${detalhe}`);
       ["Cancelamento e devolu\xE7\xE3o", `Pedido pago e cancelado antes de o entregador iniciar a corrida volta como cr\xE9dito na carteira da loja. Depois disso, h\xE1 taxa de ${precoParaMoeda(TAXA_CANCELAMENTO_ENVIO)}. Se a entrega n\xE3o for poss\xEDvel, o pacote volta para a loja, que paga o frete da volta.`],
       ["O que n\xE3o pode ser enviado", "Armas, drogas, produtos ilegais, inflam\xE1veis ou perigosos, animais, dinheiro e itens sem proced\xEAncia."],
       ["Moedas, cupons e an\xFAncios", "Moedas e recompensas n\xE3o s\xE3o dinheiro e podem mudar ou acabar. Cada loja responde pelos pr\xF3prios an\xFAncios e ofertas."],
-      ["Faltas do entregador", "Desistir de uma rota aceita ou perder o prazo da coleta conta como falta. A 1\xAA e a 2\xAA falta em 7 dias geram aviso. A 3\xAA e a 4\xAA pausam novas rotas por 2 horas. A partir da 5\xAA, por 24 horas. As rotas em andamento continuam. Recusar uma rota n\xE3o conta. Falta com justificativa aceita (pneu, acidente, loja fechada) \xE9 retirada."],
+      ["Faltas do entregador", "Desistir de uma rota aceita ou perder o prazo da coleta conta como falta. A 1\xAA e a 2\xAA falta em 7 dias geram aviso. A 3\xAA pausa novas rotas por 2 horas. A 4\xAA, por 6 horas. A partir da 5\xAA, por 24 horas. As rotas em andamento continuam. Recusar uma rota n\xE3o conta. Falta com justificativa aceita (pneu, acidente, loja fechada) \xE9 retirada."],
       ["Suspens\xE3o", "Podemos suspender contas por fraude, dados falsos, risco a pessoas ou descumprimento destes termos. Voc\xEA pode contestar pelo suporte."],
       ["Responsabilidade", "A Flech responde pelo funcionamento da plataforma, nos limites da lei. Problemas com o pacote devem ser avisados pelo suporte o quanto antes. Nada aqui retira direitos do C\xF3digo de Defesa do Consumidor."],
       ["Mudan\xE7as", "Se estes termos mudarem, avisamos no app. Vale a lei brasileira."],
