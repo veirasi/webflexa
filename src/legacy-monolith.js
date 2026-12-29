@@ -7634,22 +7634,22 @@ function fxAcaoRota(acao, dados = {}, rota = rotaEntSheetRotaAtual) {
 function fxAcaoErro(err, padrao) {
     const falta = Math.ceil(Number(err?.data?.faltaMs || 0) / 60000);
     return {
-        codigo: 'Código errado. Confira e digite de novo.',
+        codigo: 'Código errado.',
         tentativas: `Muitas tentativas. Tente de novo em ${falta || 5} min.`,
-        nao_e_sua: 'Esta rota não está mais com você.',
-        encerrada: 'Esta rota já terminou.',
-        cancelado: 'A loja cancelou este pedido.',
-        entregue: 'Este pedido já foi entregue.',
-        devolvido: 'Este pedido já voltou para a loja.',
-        devolucao: 'Há um pacote em devolução nesta rota.',
-        coletado: 'Você já coletou. Se houver um problema, toque em Relatar problema.',
-        sem_coleta: 'Confirme a coleta na loja primeiro.',
-        chegou: 'Você já chegou. Conclua com o código ou toque em Não consegui entregar.',
-        ja_pago: 'O cliente já pagou nesta entrega. Conclua com o código.',
-        ja_registrado: 'Este pedido já está marcado como não entregue.',
-        respondido: 'Este pedido já foi respondido.',
-        em_andamento: 'O entregador já começou esta rota.',
-        limite: 'Esta rota já tem relatos demais. Fale com o suporte.'
+        nao_e_sua: 'Esta rota não é mais sua.',
+        encerrada: 'Rota encerrada.',
+        cancelado: 'Pedido cancelado pela loja.',
+        entregue: 'Pedido já entregue.',
+        devolvido: 'Pedido já devolvido.',
+        devolucao: 'Termine a devolução primeiro.',
+        coletado: 'Você já coletou esta rota.',
+        sem_coleta: 'Confirme a coleta primeiro.',
+        chegou: 'Você já chegou ao local.',
+        ja_pago: 'O cliente já pagou. Conclua a entrega.',
+        ja_registrado: 'Já registrado.',
+        respondido: 'Já respondido.',
+        em_andamento: 'Rota já em andamento.',
+        limite: 'Limite de relatos. Fale com o suporte.'
     }[err?.motivo] || padrao;
 }
 // Código recusado aparece na própria folha; o resto vira aviso.
@@ -8821,7 +8821,7 @@ function fxEntCodigoPintar() {
     campo.parentElement.classList.toggle('erro', errado);
     const msg = document.getElementById('fx-ent-codigo-msg');
     msg.style.color = errado ? 'var(--danger)' : 'var(--muted)';
-    msg.innerHTML = errado ? `${FX.ic('alert', 18)} Código errado. Confira e digite de novo` : 'Digite o código para confirmar';
+    msg.innerHTML = errado ? `${FX.ic('alert', 18)} Código errado` : 'Digite o código';
     document.getElementById('fx-ent-codigo-ok').disabled = !completo || errado || !!fxEntPainel?.indo;
 }
 function fxEntCodigoDigitou(campo) {
@@ -9070,7 +9070,7 @@ function renderSheetRotaEntregadorConteudo() {
     if (emFaseRetirada) {
         footerPrincipal = bloqueado
             ? codeBoxRetirada
-            : `<button type=\"button\" class=\"flex-btn flex-btn-primary\" onclick=\"iniciarRetiradaPacoteAtual(this)\">Buscar com o cliente <i data-lucide=\"arrow-right\" size=\"16\"></i></button>`;
+            : `<button type=\"button\" class=\"flex-btn flex-btn-primary\" onclick=\"iniciarRetiradaPacoteAtual(this)\">Buscar pedido <i data-lucide=\"arrow-right\" size=\"16\"></i></button>`;
     } else if (devolucaoStatus === 'DEVOLUCAO_SOLICITADA') {
         footerPrincipal = `<div class=\"ent-sheet-status-ok ent-sheet-status-aguardando\"><i data-lucide=\"clock\"></i> Aguardando o lojista confirmar a devolução</div>`;
     } else if (devolucaoStatus === 'DEVOLUCAO_CONFIRMADA') {
@@ -9274,7 +9274,7 @@ async function solicitarDevolucaoPacoteAtual(motivo) {
         renderSheetRotaEntregadorConteudo();
     } catch (err) {
         console.warn('Falha ao solicitar devolução:', err);
-        alert(fxAcaoErro(err, 'Não foi possível registrar a devolução agora. Tente novamente.'));
+        alert(fxAcaoErro(err, 'Não foi possível registrar. Tente de novo.'));
     }
 }
 
@@ -9650,7 +9650,7 @@ function fxCorridaNoServidor(rotaObj, pac, indice) {
         pac.corridaIniciadaEm = null;
         setEstadoPacoteRota(rotaObj.id, pac, { status: 'pendente' }, indice);
         if (rotaEntSheetPacotes.includes(pac)) renderSheetRotaEntregadorConteudo();
-        alert(fxAcaoErro(err, 'Não foi possível iniciar agora. Confira a internet e tente de novo.'));
+        alert(fxAcaoErro(err, 'Não foi possível iniciar. Tente de novo.'));
     });
 }
 function iniciarCorridaPacoteAtual(btn) {
@@ -9781,7 +9781,7 @@ async function confirmarEntregaPacoteAtual() {
         resultadoPersist = fxRotaAcompanhar(rotaObj, r);
     } catch (err) {
         console.warn('Entrega não liberada:', err);
-        if (err?.motivo === 'taxa') alert('Falta o cliente pagar a taxa de espera. Depois do pagamento, ele recebe um código novo.');
+        if (err?.motivo === 'taxa') alert('Falta o cliente pagar a taxa de espera.');
         else fxCodigoFalhou(err, codigo, 'Não foi possível confirmar a entrega agora. Tente novamente.');
         renderSheetRotaEntregadorConteudo();
         return;
@@ -9936,7 +9936,7 @@ function cancelarCorridaPacoteAtual() {
         console.warn('Falha ao cancelar a corrida:', err);
         pac.corridaIniciadaEm = inicioAntes;
         if (rotaEntSheetPacotes.includes(pac)) renderSheetRotaEntregadorConteudo();
-        alert(fxAcaoErro(err, 'Não foi possível cancelar agora. Tente de novo.'));
+        alert(fxAcaoErro(err, 'Não foi possível cancelar. Tente de novo.'));
     });
     pac.esperaEntrega = {};
     if (pac.cobrancaEntrega?.ativa) pac.cobrancaEntrega = { ...pac.cobrancaEntrega, escolhaCliente: null, escolhaClienteEm: null, valorCongelado: null };
@@ -10026,7 +10026,7 @@ async function responderSolicitacaoSubida(aceitar) {
         renderSheetRotaEntregadorConteudo();
     } catch (err) {
         console.warn('Falha ao responder pedido de subida:', err);
-        alert(fxAcaoErro(err, 'Não foi possível registrar sua resposta agora. Tente de novo.'));
+        alert(fxAcaoErro(err, 'Não foi possível responder. Tente de novo.'));
     }
 }
 
@@ -10210,7 +10210,7 @@ async function relatarProblemaRota() {
         alert('Problema relatado ao lojista.');
     } catch (err) {
         console.warn('Falha ao relatar problema da rota:', err);
-        alert(fxAcaoErro(err, 'Não foi possível registrar o problema agora. Tente novamente.'));
+        alert(fxAcaoErro(err, 'Não foi possível enviar. Tente de novo.'));
     }
 }
 function montarOptionsFiltroMarketplace(cidades, valorAtual, labelPadrao) {
@@ -10380,7 +10380,7 @@ function initDropdownBuscaEntregador() {
 // Pausa por faltas (dono, 26/12): vale só para aceitar rotas novas; as atuais continuam.
 async function fxPausaAviso(ate) {
     const quando = ate ? new Date(ate).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-    const r = await fxDialogo({ icone: 'clock', tom: 'amber', titulo: 'Novas rotas pausadas', texto: `${quando ? `Até ${quando}, p` : 'P'}or faltas na semana. Teve um imprevisto? Envie a justificativa com foto.`, botaoCancelar: 'Fechar', botaoOk: 'Justificar' });
+    const r = await fxDialogo({ icone: 'clock', tom: 'amber', titulo: 'Novas rotas pausadas', texto: `${quando ? `Até ${quando}, p` : 'P'}or faltas na semana.`, botaoCancelar: 'Fechar', botaoOk: 'Justificar' });
     if (r?.ok) abrirFaleConosco();
 }
 async function aceitarRotaMarketplaceEntregador(lojistaUid, rotaId, btn = null) {
@@ -12464,7 +12464,7 @@ async function desistirRotaEntregador(rota) {
         await fxDialogo({ icone: 'box', tom: 'amber', titulo: 'Devolução em andamento', texto: 'Você está com um pacote em devolução. Leve-o de volta à loja e confirme o código antes de desistir da rota.', botaoCancelar: 'Fechar', botaoOk: 'Entendi' });
         return;
     }
-    if (!await fxConfirmar('Conta como falta. Na 3ª falta da semana, novas rotas ficam pausadas.', { titulo: 'Desistir da rota?', botaoOk: 'Desistir', tom: 'danger', icone: 'alert' })) {
+    if (!await fxConfirmar('Conta como falta.', { titulo: 'Desistir da rota?', botaoOk: 'Desistir', tom: 'danger', icone: 'alert' })) {
         return;
     }
 
@@ -12486,7 +12486,7 @@ async function desistirRotaEntregador(rota) {
         alert(`Você saiu da rota. ${r.texto || ''}`.trim());
     } catch (err) {
         console.warn('Erro ao desistir da rota:', err);
-        alert(fxAcaoErro(err, 'Não foi possível desistir desta rota agora.'));
+        alert(fxAcaoErro(err, 'Não foi possível desistir. Tente de novo.'));
     }
 }
 
@@ -13025,7 +13025,7 @@ function fxAdmFaltasHtml(uid, u) {
     return `<div class="sec"><h2>Faltas</h2>${ate > Date.now() ? FX.badge(`Pausado até ${hora(ate)}`, 'amber') : ''}</div><div class="card">${l.map(([id, f]) => `<div class="kv" style="align-items:center"><span>${f.motivo === 'prazo' ? 'Perdeu o prazo da coleta' : 'Desistiu da rota'}<br><small class="muted">${hora(f.em)} · #${fxEsc(f.rotaId || '')}</small></span>${f.retiradaEm ? '<b class="muted">Retirada</b>' : `<button type="button" class="btn btn-sm btn-line" onclick="fxAdmFaltaRetirar('${fxAspas(uid)}','${fxAspas(id)}')">Retirar</button>`}</div>`).join('')}</div>`;
 }
 async function fxAdmFaltaRetirar(uid, faltaId) {
-    if (!await fxConfirmar('Use quando a justificativa foi aceita.', { titulo: 'Retirar esta falta?', botaoOk: 'Retirar', tom: 'brand', icone: 'check' })) return;
+    if (!await fxConfirmar('Justificativa aceita?', { titulo: 'Retirar falta?', botaoOk: 'Retirar', tom: 'brand', icone: 'check' })) return;
     try {
         await chamarPaymentsProxy('/retirar-falta', { uid, faltaId });
         const s = await db.ref(`usuarios/${uid}`).once('value');
@@ -19219,7 +19219,7 @@ async function fxCeEnviar(rapida) {
         const m = err?.motivo || err?.message;
         if (m === 'encerrado' || m === 'fora_da_vez') { eu.aberto = false; fxCePe(fxCeFora(m)); return; }
         if (!rapida && campo && !campo.value) campo.value = texto;
-        fxCeErro({ devagar: 'Espere um instante para enviar de novo.', limite: 'Esta conversa chegou ao limite de mensagens. Use a ligação.' }[m] || 'A mensagem não foi enviada. Tente de novo.');
+        fxCeErro({ devagar: 'Espere um instante para enviar de novo.', limite: 'Esta conversa chegou ao limite de mensagens. Use a ligação.' }[m] || 'Mensagem não enviada.');
     } finally { eu.enviando = false; }
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && fxCe && !document.getElementById('fx-menu-detalhe')) fxCeFechar(); });
@@ -19899,7 +19899,7 @@ function solicitarSubidaCliente(rotaId, pacoteId, btn) {
     if (btn) { btn.disabled = true; btn.innerText = 'Enviando...'; }
     if (outroBtn) outroBtn.disabled = true;
     chamarPaymentsProxyPublico('/presenca-entrega', { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: 'porta-sim' }).catch((err) => {
-        alert(err?.message === 'codigo_liberado' ? 'O código já foi liberado. Não dá mais para pedir entrega na porta.' : 'Não foi possível enviar o pedido agora. Tente de novo.');
+        alert(err?.message === 'codigo_liberado' ? 'O código já foi liberado.' : 'Não foi possível enviar o pedido agora. Tente de novo.');
         if (btn) { btn.disabled = false; btn.innerText = textoOriginal || `Sim (+${precoParaMoeda(TAXA_SUBIR_FIXA)})`; }
         if (outroBtn) outroBtn.disabled = false;
     });
@@ -24623,7 +24623,7 @@ async function enviarMensagemChat() {
         limparPreviewImagemChat();
     } catch (err) {
         console.warn('Falha ao enviar mensagem:', err);
-        alert({ encerrada: 'Esta conversa já terminou.', nao_e_sua: 'Esta conversa já terminou.', imagem: 'Esta imagem é grande demais.', devagar: 'Espere um instante e envie de novo.' }[err?.motivo] || 'A mensagem não foi enviada. Tente de novo.');
+        alert({ encerrada: 'Conversa encerrada.', nao_e_sua: 'Conversa encerrada.', imagem: 'Imagem grande demais.', devagar: 'Aguarde um instante.' }[err?.motivo] || 'Mensagem não enviada.');
     } finally { enviarMensagemChat.indo = false; if (btn) btn.disabled = false; }
 }
 
@@ -27746,7 +27746,7 @@ async function liberarRotaParadaLojista() {
         if (typeof renderEnviosHome === 'function') renderEnviosHome();
     } catch (err) {
         console.warn('Falha ao liberar rota parada:', err);
-        alert(fxAcaoErro(err, 'Não foi possível liberar a rota agora. Tente novamente.'));
+        alert(fxAcaoErro(err, 'Não foi possível liberar. Tente de novo.'));
     }
 }
 

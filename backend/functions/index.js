@@ -1599,7 +1599,7 @@ async function liberarRotasAtrasadasServer() {
       await db.ref(`usuarios/${entregadorRevertidoId}/notificacoes`).push({
         tipo: 'rota_liberada_atraso',
         titulo: 'Rota liberada por atraso',
-        mensagem: `Você não confirmou a coleta no prazo. A rota voltou para a lista. ${faltaPrazo.texto}`.trim(),
+        mensagem: `Prazo da coleta perdido. ${faltaPrazo.texto}`.trim(),
         rotaId: String(rotaId),
         lida: false,
         criadoEm: agora
@@ -1969,7 +1969,7 @@ async function cancelarPedidoServer(lojaUid, envioId, motivo = '', semTaxa = fal
   }
   await db.ref().update(updates);
   if (entregadorId) {
-    await avisarServer(entregadorId, { tipo: 'envio_removido', titulo: 'Pacote removido da rota', mensagem: `A loja removeu o pedido de ${textoLimpo(pacote?.destinatario || 'Cliente', 60)} da rota #${rotaId}. Motivo: ${motivo || 'Outro motivo'}.`, rotaId });
+    await avisarServer(entregadorId, { tipo: 'envio_removido', titulo: 'Pacote removido da rota', mensagem: `Pedido de ${textoLimpo(pacote?.destinatario || 'Cliente', 60)}, rota #${rotaId}. Motivo: ${motivo || 'Outro motivo'}.`, rotaId });
     // Era o último pedido em aberto e os outros já foram entregues: a rota fecha e o entregador recebe.
     if (restantes.length) await finalizarRotaServer(lojaUid, rotaId);
   }
@@ -3256,7 +3256,7 @@ async function registrarFaltaServer(uid, lojaUid, rotaId, motivo) {
     const r = await db.ref(`usuarios/${uid}/pausa`).transaction((x) => ({ ate: Math.max(Number(x?.ate) || 0, agora + horas * 3600000), em: agora, faltas: n }));
     ate = Number(r.snapshot.val()?.ate) || 0;
   }
-  const texto = horas ? `É a ${n}ª falta da semana: novas rotas pausadas por ${horas} h.` : n === 2 ? 'É a 2ª falta da semana. Na próxima, novas rotas ficam pausadas por 2 h.' : 'É a 1ª falta da semana.';
+  const texto = horas ? `${n}ª falta da semana. Novas rotas pausadas por ${horas} h.` : n === 2 ? '2ª falta da semana. Na próxima, pausa de 2 h.' : '1ª falta da semana.';
   return { n, horas, ate, texto };
 }
 // Falta justificada (pneu, acidente, loja fechada): o administrador retira e a pausa é refeita.
@@ -3278,7 +3278,7 @@ async function retirarFaltaServer(requester, body) {
     if (horas) ate = Math.max(ate, Number(f.em) + horas * 3600000);
   });
   await db.ref(`usuarios/${uid}/pausa`).set(ate > agora ? { ate, em: agora, faltas: vivas.length } : null);
-  if (!falta.retiradaEm) await avisarServer(uid, { tipo: 'falta_retirada', titulo: 'Falta retirada', mensagem: ate > agora ? 'A Flech aceitou sua justificativa.' : 'A Flech aceitou sua justificativa. Você já pode aceitar rotas.', rotaId: falta.rotaId });
+  if (!falta.retiradaEm) await avisarServer(uid, { tipo: 'falta_retirada', titulo: 'Falta retirada', mensagem: ate > agora ? 'Justificativa aceita.' : 'Justificativa aceita. Você já pode aceitar rotas.', rotaId: falta.rotaId });
   return { ok: true, ate: ate > agora ? ate : 0 };
 }
 
@@ -3358,7 +3358,7 @@ async function acaoRotaServer(requester, body) {
     if (Object.keys(rota.problemasReportados || {}).length >= 20) throw erroDinheiro('limite');
     const ref = db.ref(`${rotaLoja}/problemasReportados`).push();
     await ref.set({ id: ref.key, descricao, entregadorId: eu, entregadorNome: nomeEnt, criadoEm: agora });
-    await avisarServer(lojaUid, { tipo: 'problema_relatado', titulo: 'Problema relatado na rota', mensagem: `${nomeEnt} relatou: ${descricao}`, rotaId });
+    await avisarServer(lojaUid, { tipo: 'problema_relatado', titulo: 'Problema na rota', mensagem: `${nomeEnt}: ${descricao}`, rotaId });
     return { ok: true };
   }
   if (acao === 'ordem') {
@@ -3374,14 +3374,14 @@ async function acaoRotaServer(requester, body) {
       if (agora - inicioColetaMs(rota) < ROTA_PARADA_MS || pedidos.some((p) => p.estado === 'entregue' || p.estado === 'devolvido' || p.dados.corridaIniciadaEm)) throw erroDinheiro('em_andamento');
       const quem = livro.entregadorId;
       await soltarRotaServer(lojaUid, rotaId, livro);
-      await avisarServer(quem, { tipo: 'rota_liberada', titulo: 'Rota removida de você', mensagem: `A loja liberou a rota #${rotaId} para outro entregador por falta de andamento.`, rotaId });
+      await avisarServer(quem, { tipo: 'rota_liberada', titulo: 'Rota removida', mensagem: `A loja liberou a rota #${rotaId} por falta de andamento.`, rotaId });
       return { ok: true };
     }
     // Com pacote na mão a rota não volta para a lista: só dá para desistir antes de coletar.
     if (rota.coletaConfirmada === true || pedidos.some((p) => ['entregue', 'devolvido'].includes(p.estado) || p.dados.retiradaConfirmada === true)) throw erroDinheiro('coletado');
     await soltarRotaServer(lojaUid, rotaId, livro);
     const falta = await registrarFaltaServer(eu, lojaUid, rotaId, 'desistiu');
-    await avisarServer(lojaUid, { tipo: 'rota_desistencia', titulo: 'O entregador saiu da rota', mensagem: `${nomeEnt} desistiu da rota #${rotaId}. Ela voltou para a lista.`, rotaId });
+    await avisarServer(lojaUid, { tipo: 'rota_desistencia', titulo: 'Entregador desistiu', mensagem: `Rota #${rotaId} voltou para a lista.`, rotaId });
     return { ok: true, falta: falta.n, pausadoAte: falta.ate, texto: falta.texto };
   }
 
@@ -3421,8 +3421,8 @@ async function acaoRotaServer(requester, body) {
     const semCodigo = !reversa && (await db.ref('recursosConfig/codigoEntrega').once('value')).val() === false;
     const codigo = semCodigo ? '' : String(pacote.codigoConfirmacaoEntrega || '');
     await avisarServer(lojaUid, reversa
-      ? { tipo: 'corrida_iniciada', titulo: 'Devolução a caminho', mensagem: `${nomeEnt} está levando o pacote de ${nome} para a loja. Código de confirmação: ${codigo}. Diga a ele quando receber.`, rotaId }
-      : { tipo: 'corrida_iniciada', titulo: 'Entrega iniciada', mensagem: `${nomeEnt} iniciou a entrega do pedido de ${nome}.${codigo ? ` Código de confirmação: ${codigo}. Passe ao cliente.` : ''}`, rotaId });
+      ? { tipo: 'corrida_iniciada', titulo: 'Devolução a caminho', mensagem: `Pacote de ${nome}. Código: ${codigo}. Passe ao receber.`, rotaId }
+      : { tipo: 'corrida_iniciada', titulo: 'Entrega iniciada', mensagem: `Pedido de ${nome} a caminho.${codigo ? ` Código do cliente: ${codigo}.` : ''}`, rotaId });
     return { ok: true, em: agora };
   }
   if (acao === 'cancelar-corrida') {
@@ -3459,7 +3459,7 @@ async function acaoRotaServer(requester, body) {
     if (espera.esperaStatus === 'pago' || espera.subirStatus === 'pago' || pacote.cobrancaEntrega?.status === 'pago') throw erroDinheiro('ja_pago');
     await syncEnvioFields(lojaUid, pacoteId, { devolucaoStatus: 'DEVOLUCAO_SOLICITADA', motivoDevolucao: motivo, motivoDevolucaoDetalhe: detalhe, devolucaoSolicitadaEm: agora, 'provaGps/naoEntregue': provaGps(rota) });
     await noPublico.update({ naoEntregueEm: agora, entregadorChegou: false, aCaminhoEm: null });
-    await avisarServer(lojaUid, { tipo: 'devolucao_solicitada', titulo: 'Entrega não realizada', mensagem: `${nomeEnt} não conseguiu entregar o pedido de ${nome}. Confirme a devolução no app.`, rotaId });
+    await avisarServer(lojaUid, { tipo: 'devolucao_solicitada', titulo: 'Entrega não realizada', mensagem: `Pedido de ${nome}. Confirme a devolução.`, rotaId });
     return { ok: true, em: agora };
   }
   throw erroDinheiro('invalido');
@@ -4569,7 +4569,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         await db.ref(`usuarios/${entregadorSubstituidoId}/notificacoes`).push({
           tipo: 'rota_liberada_atraso',
           titulo: 'Rota liberada por atraso',
-          mensagem: `Você não confirmou a coleta da rota #${rotaId} no prazo. Outro entregador aceitou. ${faltaPrazo.texto}`.trim(),
+          mensagem: `Prazo da coleta perdido na rota #${rotaId}. ${faltaPrazo.texto}`.trim(),
           rotaId: String(rotaId),
           lida: false,
           criadoEm: agora
