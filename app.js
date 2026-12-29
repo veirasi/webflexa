@@ -5727,7 +5727,7 @@ ${xref}
     initClienteSearch();
     initClientes();
   });
-  var FX_SPLASH_ANIMACAO_MS = 1500;
+  var FX_SPLASH_ANIMACAO_MS = 1400;
   var FX_SPLASH_ABRIR_MS = 420;
   function finalizarSplash(elemento) {
     if (!elemento || elemento.dataset.fechando === "1") return;
