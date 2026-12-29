@@ -1754,6 +1754,13 @@ body.modo-rastreio-publico .container:has(#view-rastreio-publico.active){padding
 .fxs .fx-fotos-ent :is(b,small){display:block}
 .fxs .fx-fotos-ent small{color:var(--muted)}
 /* Entrada da loja/entregador: caminho para quem recebe encomendas */
+.fxs .fx-bv{overflow-y:auto;scrollbar-width:none}
+.fxs .fx-bv::-webkit-scrollbar{display:none}
+.fxs .fx-bv-mapa{position:relative;flex:1 1 500px;min-height:150px;overflow:hidden}
+.fxs .fx-bv-txt{flex:none;padding-bottom:env(safe-area-inset-bottom,0px)!important}
+@media (max-height:700px){.fxs .fx-bv .h-xl{font-size:29px}.fxs .fx-bv .lead{font-size:14px;line-height:1.4}.fxs .fx-bv .btn{height:48px}}
+@media (max-height:600px){.fxs .fx-bv-2{display:none!important}}
+@media (max-width:340px){.fxs .fx-bv .h-xl{font-size:27px}.fxs .fx-bv .fx-sou-cliente{font-size:12.5px;white-space:nowrap}}
 .fxs .fx-sou-cliente{height:44px;border:0;background:none;color:#cfc8e6;font:500 14.5px var(--font);cursor:pointer}
 .fxs .fx-sou-cliente b{color:#fff;font-weight:650;text-decoration:underline;text-underline-offset:3px}
 `;
@@ -1797,7 +1804,13 @@ if (ids.length) {
     const map = ACTIONS[id] || {};
     html = html.replace(/data-go="([^"]+)"/g, (m, go) => map[go] ? `onclick="${map[go]}"` : m);
     // Quem recebe encomendas tem entrada própria, separada da loja e do entregador.
-    if (id === 'boas-vindas') html = html.replace(/(Já tenho conta<\/button>)/, `$1\n        <button type="button" class="fx-sou-cliente" onclick="location.hash='#/cliente'">Está esperando uma encomenda? <b>Entre aqui</b></button>`).replace('padding-bottom:40px', 'padding-bottom:12px').replace('margin:18px 0 auto', 'margin:16px 0 20px');
+    if (id === 'boas-vindas') html = html.replace(/(Já tenho conta<\/button>)/, `$1\n        <button type="button" class="fx-sou-cliente" onclick="location.hash='#/cliente'">Está esperando uma encomenda? <b>Entre aqui</b></button>`).replace('padding-bottom:40px', 'padding-bottom:12px').replace('margin:18px 0 auto', 'margin:16px 0 20px')
+      // O mapa encolhe conforme a altura da tela: os botões ficam sempre à vista.
+      .replace('class="scr scr-dark ', 'class="scr scr-dark fx-bv ')
+      .replace('<div style="position:relative;height:500px;flex:none;overflow:hidden">', '<div class="fx-bv-mapa">')
+      .replace('class="glass" style="position:absolute;left:20px;top:110px;', 'class="glass" style="position:absolute;left:20px;top:22%;')
+      .replace('class="glass" style="position:absolute;right:18px;top:300px;', 'class="glass fx-bv-2" style="position:absolute;right:18px;top:60%;')
+      .replace('<div style="padding:0 24px;margin-top:-24px;position:relative;flex:1;', '<div class="fx-bv-txt" style="padding:0 24px;margin-top:-24px;position:relative;');
     fs.writeFileSync(path.join(__dirname, 'out', id + '.html'), html);
     const re = new RegExp(`(<!-- fx:${id} -->)[\\s\\S]*?(<!-- /fx:${id} -->)`);
     if (re.test(index_app)) { index_app = index_app.replace(re, (m, a, b) => a + '\n' + html + '\n' + b); console.log('injetado em index.html:', id); }

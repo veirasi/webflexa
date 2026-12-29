@@ -1711,6 +1711,13 @@ body.modo-rastreio-publico .container:has(#view-rastreio-publico.active){padding
 .fxs .fx-fotos-ent :is(b,small){display:block}
 .fxs .fx-fotos-ent small{color:var(--muted)}
 /* Entrada da loja/entregador: caminho para quem recebe encomendas */
+.fxs .fx-bv{overflow-y:auto;scrollbar-width:none}
+.fxs .fx-bv::-webkit-scrollbar{display:none}
+.fxs .fx-bv-mapa{position:relative;flex:1 1 500px;min-height:150px;overflow:hidden}
+.fxs .fx-bv-txt{flex:none;padding-bottom:env(safe-area-inset-bottom,0px)!important}
+@media (max-height:700px){.fxs .fx-bv .h-xl{font-size:29px}.fxs .fx-bv .lead{font-size:14px;line-height:1.4}.fxs .fx-bv .btn{height:48px}}
+@media (max-height:600px){.fxs .fx-bv-2{display:none!important}}
+@media (max-width:340px){.fxs .fx-bv .h-xl{font-size:27px}.fxs .fx-bv .fx-sou-cliente{font-size:12.5px;white-space:nowrap}}
 .fxs .fx-sou-cliente{height:44px;border:0;background:none;color:#cfc8e6;font:500 14.5px var(--font);cursor:pointer}
 .fxs .fx-sou-cliente b{color:#fff;font-weight:650;text-decoration:underline;text-underline-offset:3px}
 
