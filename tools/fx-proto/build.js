@@ -76,6 +76,53 @@ body #main-nav .nav-center-plus span{display:none}
 .fxs .fx-swipe{position:relative;overflow:hidden}
 .fxs .list .fx-swipe+.fx-swipe .row{border-top:1px solid var(--line)}
 .fxs .fx-swipe-c{position:relative;z-index:1;background:var(--surface);cursor:pointer}
+/* Momentos: rota aceita, código certo, entregador encontrado, dinheiro e moto. */
+.fxs .btn.fx-ac{position:relative;overflow:hidden;isolation:isolate}
+.fxs .btn.btn-amber.fx-ac{background:#b77f1c;color:var(--amber-ink)}
+.fxs .btn.btn-amber.fx-ac::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--amber);transform-origin:left;animation:fxAcTempo var(--seg,20s) linear forwards}
+.fxs .btn.fx-ac.indo::before{animation-play-state:paused}
+@keyframes fxAcTempo{to{transform:scaleX(0)}}
+.fxs .btn.fx-ac::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0c9d6c,#19c98b);transform:scaleX(0);transform-origin:left}
+.fxs .btn.fx-ac.ok,.fxs .btn.fx-ac.ok:disabled{color:#fff;opacity:1!important;filter:none!important;box-shadow:0 12px 28px -12px #12b981}
+.fxs .btn.fx-ac.ok::after{transform:none;transition:transform .42s cubic-bezier(.3,.9,.3,1);animation:fxAcEnche .42s cubic-bezier(.3,.9,.3,1)}
+@keyframes fxAcEnche{from{transform:scaleX(0)}}
+.fxs .fx-ac-t{display:flex;align-items:center;gap:8px;animation:fxMoPop .45s .12s cubic-bezier(.2,1.5,.4,1) both}
+.fxs .fx-ac-t svg{width:22px;height:22px}
+:is(.fx-ac-t,.fx-certo-c) svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+:is(.fx-ac-t,.fx-certo-c) path{stroke-dasharray:1;animation:fxMoRisca .4s .22s ease-out both}
+@keyframes fxMoRisca{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes fxMoPop{from{transform:scale(.6);opacity:0}}
+.fxs .fx-ent-otp.cheio span{border-color:var(--brand)}
+.fxs .fx-ent-otp.certo span{border-color:var(--ok);color:var(--ok);background:var(--ok-soft);transition:background .2s,color .2s,border-color .2s;animation:fxCtPulo .42s cubic-bezier(.3,1.4,.5,1)}
+.fxs .fx-ent-otp.certo span:nth-child(2){animation-delay:.07s;transition-delay:.07s}
+.fxs .fx-ent-otp.certo span:nth-child(3){animation-delay:.14s;transition-delay:.14s}
+.fxs .fx-ent-otp.certo span:nth-child(4){animation-delay:.21s;transition-delay:.21s}
+@keyframes fxCtPulo{45%{transform:translateY(-9px)}}
+.fxs .fx-ent-otp.treme{animation:fxCtTreme .42s linear}
+.fxs .fx-ent-otp.treme span{background:var(--danger-soft)}
+@keyframes fxCtTreme{15%,75%{transform:translateX(-9px)}30%,60%{transform:translateX(9px)}45%{transform:translateX(-6px)}90%{transform:translateX(4px)}}
+.fxs .fx-certo{position:absolute;inset:0;z-index:9;border-radius:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:color-mix(in srgb,var(--surface) 97%,transparent);animation:fx-fade .18s}
+.fxs .fx-certo-c{width:92px;height:92px;border-radius:32px;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,#34d399,#0f9c63);box-shadow:0 20px 40px -16px #12a36b;animation:fxMoPop .42s cubic-bezier(.2,1.5,.4,1) both}
+.fxs .fx-certo-c svg{width:52px;height:52px}
+.fxs .fx-certo-g{font-size:34px;font-weight:780;letter-spacing:-.04em;color:var(--ok);font-variant-numeric:tabular-nums;animation:fxCtSobe .6s .3s cubic-bezier(.2,1.2,.4,1) both}
+.fxs .fx-certo-g.so{font-size:20px;letter-spacing:-.02em}
+@keyframes fxCtSobe{from{transform:translateY(34px);opacity:0}}
+.fxs svg.fx-achou .radar{animation:fxAcRadar .45s ease-in forwards!important}
+@keyframes fxAcRadar{from{transform:scale(4);opacity:.7}to{transform:scale(0);opacity:0}}
+.fxs .fx-achou-f{animation:fxMoPop .55s .38s cubic-bezier(.2,1.5,.4,1) both;filter:drop-shadow(0 12px 18px #17132b55)}
+.fxs .fx-achou-a{fill:none;stroke:#12b981;stroke-width:5;stroke-linecap:round;stroke-dasharray:1;animation:fxMoRisca .7s .6s ease-out both}
+.fxs .fx-achou-k{animation:fxMoPop .4s 1.1s cubic-bezier(.2,1.6,.4,1) both}
+.fxs .fx-achou-t{animation:fx-up .4s .45s both}
+.fxs .fx-achou-t b{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-size:18px}
+.fxs .fx-achou-t small{display:block;margin-top:3px}
+.fxs .fx-achou-n{display:inline-flex;align-items:center;gap:3px;font-size:15px;color:var(--amber-text,#a96800)}
+.fxs .fx-brilho{position:absolute;inset:0;pointer-events:none;border-radius:inherit;overflow:hidden}
+.fxs .fx-brilho::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:45%;background:linear-gradient(100deg,transparent,#ffffff4d,transparent);animation:fxMoBrilho 1.1s ease-out both}
+@keyframes fxMoBrilho{from{transform:translateX(-120%)}to{transform:translateX(330%)}}
+.fxs .fx-ent-chip{position:relative;overflow:hidden}
+.fxs .fx-moto-i{animation:fxMoMoto .5s ease-in-out infinite alternate}
+@keyframes fxMoMoto{from{transform:translateY(-1px) rotate(-3deg)}to{transform:translateY(1px) rotate(2deg)}}
+@media (prefers-reduced-motion:reduce){.fxs :is(.fx-ac-t,.fx-ac-t path,.fx-certo,.fx-certo *,.fx-achou-f,.fx-achou-f *,.fx-achou-t,.fx-moto-i,.fx-ent-otp,.fx-ent-otp span){animation:none!important}}
 /* Botão de deslizar (Iniciar corrida): a seta corre e o verde preenche. */
 .fxs .fx-dsl{--x:0px;--f:0;position:relative;display:block;width:100%;height:58px;margin-top:8px;padding:0;border:0;border-radius:19px;overflow:hidden;isolation:isolate;color:#fff;background:linear-gradient(180deg,var(--brand-2),var(--brand));box-shadow:0 12px 28px -12px var(--brand),inset 0 1px 0 #ffffff33;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .fxs .fx-dsl-f{position:absolute;left:0;top:0;bottom:0;z-index:-1;width:calc(var(--x) + 58px);opacity:clamp(0,calc(var(--f)*9),1);border-radius:19px;background:linear-gradient(90deg,#0c9d6c,#19c98b);transition:width .4s cubic-bezier(.3,.9,.3,1),opacity .25s}

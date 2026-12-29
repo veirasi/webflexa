@@ -2700,6 +2700,154 @@
     return `<button type="button" class="fx-dsl" data-acao="${acao}" aria-label="${texto}" ontouchstart="event.stopPropagation()" ontouchend="event.stopPropagation()"><i class="fx-dsl-f"></i><span class="fx-dsl-t">${texto}</span><span class="fx-dsl-t fim" aria-hidden="true">${pronto}</span><i class="fx-dsl-p">${seta}</i></button>`;
   }
 
+  // src/core/momentos.js
+  var parado = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  var espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg>';
+  async function fxBotaoConquista(btn, texto = "Rota sua!") {
+    if (!btn?.isConnected) return;
+    btn.disabled = true;
+    btn.classList.add("fx-ac", "ok");
+    btn.innerHTML = `<span class="fx-ac-t">${CHECK}${texto}</span>`;
+    navigator.vibrate?.([18, 50, 28]);
+    await espera(1250);
+  }
+  async function fxCodigoCerto(folha, ganho = "") {
+    if (!folha?.isConnected) return;
+    folha.querySelector(".fx-ent-otp")?.classList.add("certo");
+    const el = document.createElement("div");
+    el.className = "fx-certo";
+    el.setAttribute("role", "status");
+    el.innerHTML = `<div class="fx-certo-c">${CHECK}</div>${ganho ? `<b class="fx-certo-g">+ ${ganho}</b>` : '<b class="fx-certo-g so">C\xF3digo certo</b>'}`;
+    await espera(parado() ? 0 : 380);
+    if (!folha.isConnected) return;
+    folha.appendChild(el);
+    navigator.vibrate?.([18, 50, 28]);
+    await espera(1250);
+  }
+  function fxRadarViraFoto(svg, [x, y], { foto = "", iniciais = "", cor = 265 }) {
+    if (!svg) return;
+    svg.classList.add("fx-achou");
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const miolo = foto ? `<clipPath id="fxAchouC"><circle r="42"/></clipPath><image href="${esc(foto)}" x="-42" y="-42" width="84" height="84" preserveAspectRatio="xMidYMid slice" clip-path="url(#fxAchouC)"/>` : `<circle r="42" fill="hsl(${Number(cor) || 265} 62% 52%)"/><text y="11" text-anchor="middle" font-size="32" font-weight="750" fill="#fff">${esc(iniciais)}</text>`;
+    svg.insertAdjacentHTML("beforeend", `<g transform="translate(${x} ${y})"><g class="fx-achou-f"><circle r="49" fill="#fff"/>${miolo}<circle r="49" class="fx-achou-a" pathLength="1" transform="rotate(-90)"/><g transform="translate(35 35)"><g class="fx-achou-k"><circle r="14" fill="#12b981" stroke="#fff" stroke-width="3.5"/><path d="m-5.5 0 4 4 7.5-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></g>`);
+    navigator.vibrate?.([18, 50, 28]);
+  }
+  var saldos = /* @__PURE__ */ new Map();
+  var vendo = (el) => {
+    if (!el?.offsetParent || document.hidden) return false;
+    const r = el.getBoundingClientRect();
+    const p = document.elementFromPoint(r.left + Math.min(r.width, 60) / 2, r.top + r.height / 2);
+    return !!p && (el === p || el.contains(p) || p.contains(el));
+  };
+  function brilhar(el) {
+    const card = el.closest(".hero, .fx-ent-chip");
+    if (!card) return;
+    card.querySelector(":scope > .fx-brilho")?.remove();
+    const b = document.createElement("i");
+    b.className = "fx-brilho";
+    card.appendChild(b);
+    setTimeout(() => b.remove(), 1600);
+  }
+  function fxSaldoPartida(chave, valor) {
+    if (!saldos.has(chave)) saldos.set(chave, { v: Number(valor) || 0, alvo: Number(valor) || 0 });
+  }
+  function fxSaldoNum(chave, valor, achar, pintar) {
+    valor = Number(valor) || 0;
+    fxSaldoPartida(chave, valor);
+    const s = saldos.get(chave);
+    if (valor - s.v < 5e-3 || parado()) {
+      s.v = s.alvo = valor;
+      return valor;
+    }
+    if (s.alvo !== valor) {
+      s.alvo = valor;
+      s.de = s.v;
+      s.t0 = 0;
+    }
+    if (s.on) return s.v;
+    s.on = true;
+    const passo = () => {
+      if (s.alvo - s.v < 5e-3) {
+        s.on = false;
+        return;
+      }
+      const el = achar();
+      if (!vendo(el)) {
+        setTimeout(passo, 400);
+        return;
+      }
+      if (!s.t0) {
+        s.t0 = Date.now();
+        s.de = s.v;
+        brilhar(el);
+      }
+      const p = Math.min(1, (Date.now() - s.t0) / 1100);
+      s.v = p >= 1 ? s.alvo : s.de + (s.alvo - s.de) * (1 - (1 - p) ** 3);
+      pintar(el, s.v);
+      if (p >= 1) s.on = false;
+      else requestAnimationFrame(passo);
+    };
+    setTimeout(passo, 250);
+    return s.v;
+  }
+  function fxContar(el, valor, formato, atraso = 500) {
+    if (!el) return;
+    if (parado() || document.hidden) {
+      el.textContent = formato(valor);
+      return;
+    }
+    el.textContent = formato(0);
+    setTimeout(() => {
+      el.textContent = formato(valor);
+    }, atraso + 1e3);
+    setTimeout(() => {
+      const t0 = Date.now();
+      const passo = () => {
+        const p = (Date.now() - t0) / 950;
+        if (p >= 1 || !el.isConnected) return;
+        el.textContent = formato(valor * (1 - (1 - p) ** 3));
+        requestAnimationFrame(passo);
+      };
+      passo();
+    }, atraso);
+  }
+  var motos = /* @__PURE__ */ new Map();
+  function fxMotoNaLinha(caixa, chave, alvo, icone) {
+    const svg = caixa?.querySelector("svg");
+    const trilho = svg?.querySelector('path[stroke-dasharray="1 9"]');
+    if (!trilho?.getTotalLength) return;
+    const d = trilho.getAttribute("d");
+    const total = trilho.getTotalLength();
+    trilho.insertAdjacentHTML("afterend", `<path d="${d}" stroke="#fff" stroke-width="11" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#6a3df0" stroke-width="5.5" fill="none" stroke-linecap="round"/>`);
+    const casca = trilho.nextElementSibling, feito = casca.nextElementSibling;
+    svg.insertAdjacentHTML("beforeend", `<g><circle r="28" fill="#6a3df0" opacity=".16" class="pulse"/><circle r="19" fill="#6a3df0" stroke="#fff" stroke-width="3.5"/><g class="fx-moto-i"><g transform="translate(-12 -12.5)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icone}</g></g></g>`);
+    const moto = svg.lastElementChild;
+    const por2 = (f) => {
+      const p = trilho.getPointAtLength(total * f);
+      moto.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+      [casca, feito].forEach((l) => l.setAttribute("stroke-dasharray", `${(total * f).toFixed(1)} ${total + 20}`));
+      motos.set(chave, f);
+    };
+    if (parado()) {
+      por2(alvo);
+      return;
+    }
+    const de = Math.min(motos.get(chave) ?? 0.03, alvo + 0.1);
+    const t0 = Date.now();
+    por2(de);
+    const passo = () => {
+      if (!svg.isConnected) return;
+      const t = (Date.now() - t0) / 1e3;
+      const p = Math.min(1, t / 2.2);
+      const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+      const f = de >= alvo ? de + (alvo + 0.1 - de) * Math.min(1, t / 45) : p < 1 ? de + (alvo - de) * e : alvo + 0.1 * Math.min(1, (t - 2.2) / 45);
+      por2(f);
+      if (t < 48) requestAnimationFrame(passo);
+    };
+    requestAnimationFrame(passo);
+  }
+
   // src/legacy-monolith.js
   var import_qrcode_generator = __toESM(require_qrcode_generator());
 
@@ -5032,9 +5180,9 @@ ${xref}
   var TAXA_MINIMA = { Standard: 5, Flash: 9 };
   var TAXA_ESPERA_GRACE_MIN = 5;
   var TAXA_ESPERA_POR_MIN = 1;
-  function esperaContadaMs(espera, agora) {
+  function esperaContadaMs(espera2, agora) {
     const n = (v) => Number(v) || 0;
-    const e = espera || {};
+    const e = espera2 || {};
     const inicio = n(e.chegouEm);
     if (!inicio) return 0;
     const fim = n(e.paradaEm) ? Math.min(n(e.paradaEm), agora) : agora;
@@ -5051,8 +5199,8 @@ ${xref}
     });
     return Math.max(0, fim - inicio - pausado);
   }
-  function esperaMinutosTaxa(espera, agora) {
-    const extra = esperaContadaMs(espera, agora) - TAXA_ESPERA_GRACE_MIN * 6e4;
+  function esperaMinutosTaxa(espera2, agora) {
+    const extra = esperaContadaMs(espera2, agora) - TAXA_ESPERA_GRACE_MIN * 6e4;
     return extra < 0 ? 0 : Math.floor(extra / 6e4) + 1;
   }
   var fxDifRelogio = 0;
@@ -5067,9 +5215,9 @@ ${xref}
     }
   }
   setTimeout(fxOuvirRelogio, 0);
-  function fxEspera(espera) {
+  function fxEspera(espera2) {
     const agora = fxAgora();
-    const e = espera || {};
+    const e = espera2 || {};
     const ms = esperaContadaMs(e, agora);
     const minutos = Math.round(ms / 6e4);
     const parada = Number(e.paradaEm || 0);
@@ -5538,6 +5686,21 @@ ${xref}
         if (camada.fxDest) new gm.Marker({ map: camada.fxMapa, position: camada.fxDest, icon: fxAdmIcone(gm, "casa", "", FX_ADM_PINO.cliente) });
         enquadrar();
         camada.fxPino = new gm.Marker({ map: camada.fxMapa, position: camada.fxPos, ...moto ? { icon: fxIconeMotoViva(gm), optimized: false } : {} });
+        if (moto && camada.fxDest) {
+          const ponto = { path: "M 0,0 0,0", strokeColor: "#6a3df0", strokeOpacity: 0.85, strokeWeight: 5, scale: 1 };
+          const linha = new gm.Polyline({ map: camada.fxMapa, path: [camada.fxPos, camada.fxDest], strokeOpacity: 0, icons: [{ icon: ponto, offset: "0", repeat: "14px" }] });
+          camada.fxPino.addListener("position_changed", () => linha.setPath([camada.fxPino.getPosition(), camada.fxDest]));
+          let x = 0;
+          const t = fxSemMovimento() ? 0 : setInterval(() => {
+            if (!camada.isConnected) {
+              clearInterval(t);
+              return;
+            }
+            if (document.hidden) return;
+            x = (x + 1) % 14;
+            linha.set("icons", [{ icon: ponto, offset: `${x}px`, repeat: "14px" }]);
+          }, 70);
+        }
       };
       if (!camada.fxRO && typeof ResizeObserver !== "undefined") {
         camada.fxRO = new ResizeObserver(() => {
@@ -7215,7 +7378,7 @@ ${xref}
     try {
       const v = document.createElement("video");
       Object.assign(v, { muted: true, playsInline: true, preload: "auto" });
-      const espera = (ev) => new Promise((ok, no) => {
+      const espera2 = (ev) => new Promise((ok, no) => {
         const t = setTimeout(() => no(new Error("tempo")), 15e3);
         v.addEventListener(ev, () => {
           clearTimeout(t);
@@ -7226,19 +7389,19 @@ ${xref}
           no(new Error("leitura"));
         }, { once: true });
       });
-      const dados = espera("loadeddata");
+      const dados = espera2("loadeddata");
       v.src = url;
       await dados;
       let dur = v.duration;
       if (!Number.isFinite(dur)) {
-        const m = espera("durationchange");
+        const m = espera2("durationchange");
         v.currentTime = 1e6;
         await m;
         dur = v.duration;
       }
       if (!(dur > 0.9) || !v.videoWidth) throw new Error("leitura");
       if (dur > FX_MID_VIDEO_SEG + 0.9) throw new Error("longo");
-      const pos = espera("seeked");
+      const pos = espera2("seeked");
       v.currentTime = Math.min(0.6, dur / 2);
       await pos;
       const k = Math.min(1, 1080 / v.videoWidth);
@@ -7782,7 +7945,7 @@ ${xref}
       <div id="dividas-entregador-lojista-home" class="dividas-entregador-card hidden"></div>
       <div class="hero mt16">
         <div class="flex between"><small>Saldo dispon\xEDvel</small><span class="bd bd-glass">${FX.ic("zap", 12)} Pix na hora</span></div>
-        <div class="big" id="fx-loja-saldo">${fxMoedaPartida(saldo)}</div>
+        <div class="big" id="fx-loja-saldo">${fxMoedaPartida(fxSaldoInicioLoja(saldo))}</div>
         <div class="btns mt16"><button type="button" class="btn btn-sm btn-amber" onclick="fxAbrirFinanceiro('saldo')">${FX.ic("plus", 16)} Adicionar</button><button type="button" class="btn btn-sm btn-glass" onclick="fxAbrirFinanceiro('extrato')">${FX.ic("receipt", 16)} Extrato</button></div>
       </div>
       <div class="g4 mt20">
@@ -9120,6 +9283,9 @@ ${xref}
     fxTxNotifRef = ref;
     fxTxNotifCb = cb;
   }
+  var fxSaldoInicioLoja = (v) => fxSaldoNum("loja:" + getUsuarioIdAtual(), v, () => document.getElementById("fx-loja-saldo"), (el, x) => {
+    el.innerHTML = fxMoedaPartida(x);
+  });
   var fxSaldoRef = null;
   var fxSaldoCb = null;
   function fxSaldoVivoLigar(uid) {
@@ -9130,7 +9296,7 @@ ${xref}
         if (u) u.financeiro = { ...u.financeiro || {}, saldo: valor };
       });
       const el = document.getElementById("fx-loja-saldo");
-      if (el) el.innerHTML = fxMoedaPartida(valor);
+      if (el) el.innerHTML = fxMoedaPartida(fxSaldoInicioLoja(valor));
     };
     fxSaldoRef = db.ref(`usuarios/${uid}/financeiro/saldo`);
     fxSaldoRef.on("value", fxSaldoCb);
@@ -9589,8 +9755,14 @@ ${xref}
   async function fxAceitarMais(btn) {
     const p = fxMaisPlano;
     if (!p || btn.disabled) return;
-    const ok = await aceitarRotaMarketplaceEntregador(p.rota.lojistaUid, p.rota.id, btn);
-    if (!ok) return;
+    fxOfertaIndo = true;
+    const ok = await aceitarRotaMarketplaceEntregador(p.rota.lojistaUid, p.rota.id, btn, true);
+    if (!ok) {
+      fxOfertaIndo = false;
+      return;
+    }
+    await fxBotaoConquista(btn);
+    fxOfertaIndo = false;
     if (ok.status && window.usuarioLogado && !window.usuarioLogado.rotas?.[ok.id]) window.usuarioLogado.rotas = { ...window.usuarioLogado.rotas || {}, [ok.id]: ok };
     p.caminho.filter((x) => x.tipo === "entrega" && x.pacoteId && !x.flash).forEach((x, i) => entregadorOrdemManual.set(String(x.pacoteId), i));
     fxOrdemGuardar();
@@ -9611,7 +9783,9 @@ ${xref}
   }
   var fxOfertaTimer = null;
   var FX_OFERTA_SEGUNDOS = 20;
+  var fxOfertaIndo = false;
   function fxFecharOferta() {
+    fxOfertaIndo = false;
     clearInterval(fxOfertaTimer);
     document.getElementById("fx-oferta")?.remove();
   }
@@ -9641,7 +9815,7 @@ ${xref}
   function fxOfertaConferir() {
     const aberta = document.getElementById("fx-mais") ? fxMaisPlano?.rota : document.getElementById("fx-oferta") ? fxOfertaRota : null;
     const lista = rotasMarketplaceEntregadorCache || [];
-    if (!aberta || !lista.length) return;
+    if (!aberta || !lista.length || fxOfertaIndo) return;
     const r = lista.find((x) => String(x.id) === String(aberta.id) && String(x.lojistaUid) === String(aberta.lojistaUid));
     const dono = String(r?.entregadorId || "");
     if (dono && dono === String(getUsuarioIdAtual() || "")) return;
@@ -9685,7 +9859,7 @@ ${xref}
         <div class="flex mt16 fx-oferta-box">${rota.lojistaLogo && !rota.ehColetaReversa ? `<span class="tile tile-amber fx-oferta-logo">${FX.ic("store", 20)}<img src="${fxEsc(rota.lojistaLogo)}" alt="" onerror="this.remove()"></span>` : FX.tile("store", "amber")}<div class="grow"><b style="font-size:14.5px">Coleta \xB7 ${fxEsc(rota.lojistaNome || "Loja")}</b><div class="tiny" style="color:#9a95b0">${fxEsc(rota.origemLabel || rota.origemBairro || "Endere\xE7o da loja")} \xB7 ${fxMktDist(rota) === null ? "\u2014 km" : `a ${fxMktKm(fxMktDist(rota))}`}</div>${fxColetaFutura(rota) ? `<div class="fx-oferta-agenda">${FX.ic("calendar", 14)} Coleta marcada: ${fxDiaHora(rota.coletaEm)}</div>` : ""}</div></div>
         <div class="flex mt8 fx-oferta-box">${FX.tile("pin", "brand")}<div class="grow"><b style="font-size:14.5px">${paradas} ${paradas === 1 ? "parada" : "paradas"} \xB7 ${rota.destinos?.length > 1 ? `${rota.destinos.length} cidades` : fxEsc(rota.destinoPrincipal || "")}</b><div class="tiny fx-oferta-bairros" style="color:#9a95b0">${fxBairrosHtml(rota)}</div></div></div>
         <div class="fx-oferta-chips mt8"><span>${FX.ic("box", 13)} Pacote ${fxEsc(tamanhoTxt)}${faixa ? " (" + fxEsc(faixa) + ")" : ""}</span>${rota.volumes > (Number(rota.quantidade) || (rota.paradas || []).length || 1) ? `<span>${rota.volumes} volumes</span>` : ""}<span>${FX.ic(String(rota.veiculoTxt || "Moto") === "Carro" ? "car" : "moto", 13)} ${fxEsc(rota.veiculoTxt || "Moto")}</span><span>Volume: ${fxEsc(rota.embalagemTxt || "N\xE3o informado")}</span>${rota.cobrancaNaEntrega > 0 ? `<span>${FX.ic("dollar", 13)} Cobrar o produto: ${precoParaMoeda(rota.cobrancaNaEntrega)}</span>` : ""}</div>
-        <div class="btns mt20"><button type="button" class="btn btn-glass" onclick="fxRecusarOferta()">Recusar</button><button type="button" class="btn btn-amber" style="flex:2" onclick="${fxMktAtivas().length ? `fxAbrirAceitarMais('${uid}', '${id}')` : `fxFecharOferta(); aceitarRotaMarketplaceEntregador('${uid}', '${id}')`}">${fxMktAtivas().length ? "Ver com minhas rotas" : "Aceitar rota"}</button></div>
+        <div class="btns mt20"><button type="button" class="btn btn-glass" onclick="fxRecusarOferta()">Recusar</button><button type="button" class="btn btn-amber fx-ac" style="flex:2;--seg:${FX_OFERTA_SEGUNDOS}s" onclick="${fxMktAtivas().length ? `fxAbrirAceitarMais('${uid}', '${id}')` : `fxAceitarOferta(this, '${uid}', '${id}')`}">${fxMktAtivas().length ? "Ver com minhas rotas" : "Aceitar rota"}</button></div>
       </div>`;
     document.body.appendChild(el);
     let resta = FX_OFERTA_SEGUNDOS;
@@ -9698,6 +9872,18 @@ ${xref}
     }, 1e3);
   }
   window.fxFecharOferta = fxFecharOferta;
+  async function fxAceitarOferta(btn, uid, id) {
+    if (btn.disabled) return;
+    const tela = btn.closest("#fx-oferta");
+    clearInterval(fxOfertaTimer);
+    fxOfertaIndo = true;
+    btn.classList.add("indo");
+    btn.previousElementSibling?.setAttribute("disabled", "");
+    const ok = await aceitarRotaMarketplaceEntregador(uid, id, btn, true);
+    if (ok) await fxBotaoConquista(btn);
+    if (tela?.isConnected) fxFecharOferta();
+  }
+  window.fxAceitarOferta = fxAceitarOferta;
   function fxRecusarOferta() {
     const id = String(fxOfertaRota?.id || ""), uid = getUsuarioIdAtual();
     fxFecharOferta();
@@ -9970,13 +10156,18 @@ ${xref}
   function fxCodigoFalhou(err, codigo, padrao) {
     if (err?.motivo === "codigo" && fxEntPainel) {
       fxEntPainel.erro = codigo;
+      fxEntPainel.treme = true;
+      navigator.vibrate?.([45, 40, 45]);
       return;
     }
     alert(fxAcaoErro(err, padrao));
   }
-  async function fxCodigoEnviar(btnTxt, enviar) {
+  var fxCodigoNoAr = false;
+  var fxCodigoRefazer = false;
+  async function fxCodigoEnviar(btnTxt, enviar, ganho = "") {
     const btn = document.getElementById("fx-ent-codigo-ok");
-    if (fxEntPainel?.indo) return null;
+    if (fxEntPainel?.indo || fxCodigoNoAr) return null;
+    fxCodigoNoAr = !!btn;
     if (fxEntPainel) {
       fxEntPainel.indo = true;
       fxEntPainel.erro = "";
@@ -9986,8 +10177,18 @@ ${xref}
       btn.textContent = btnTxt;
     }
     try {
-      return await enviar();
+      const r = await enviar();
+      if (r && btn?.isConnected) {
+        btn.textContent = "Confirmado";
+        await fxCodigoCerto(btn.closest(".sheet"), ganho);
+      }
+      return r;
     } finally {
+      fxCodigoNoAr = false;
+      if (fxCodigoRefazer) {
+        fxCodigoRefazer = false;
+        setTimeout(renderSheetRotaEntregadorConteudo, 0);
+      }
       if (fxEntPainel) fxEntPainel.indo = false;
       const b = document.getElementById("fx-ent-codigo-ok");
       if (b) b.textContent = fxCodInfo()?.acao || b.textContent;
@@ -10688,16 +10889,16 @@ ${xref}
       </div>
     </div></div>`;
   }
-  function fxEsperaAnelHtml(espera) {
-    const x = fxEspera(espera);
+  function fxEsperaAnelHtml(espera2) {
+    const x = fxEspera(espera2);
     const passadoSeg = Math.floor(x.ms / 1e3);
     const carenciaSeg = TAXA_ESPERA_GRACE_MIN * 60;
     const dentro = passadoSeg < carenciaSeg;
     const mostra = dentro ? passadoSeg : passadoSeg - carenciaSeg;
     const mmss = (x2) => String(Math.floor(x2 / 60)).padStart(2, "0") + ":" + String(x2 % 60).padStart(2, "0");
-    const congelado = !!espera?.escolhaClienteCongeladoEm;
-    const pago = espera?.esperaStatus === "pago";
-    const valor = pago ? Number(espera?.valorEsperaPago || 0) : congelado ? Number(espera?.valorEsperaCongelado || 0) : x.valor;
+    const congelado = !!espera2?.escolhaClienteCongeladoEm;
+    const pago = espera2?.esperaStatus === "pago";
+    const valor = pago ? Number(espera2?.valorEsperaPago || 0) : congelado ? Number(espera2?.valorEsperaCongelado || 0) : x.valor;
     const rotulo = pago ? "Taxa paga" : congelado ? "Pagamento em andamento" : x.parada ? "Cliente chegou" : x.livreMs ? "Tempo gr\xE1tis" : dentro ? "Car\xEAncia" : "Taxa correndo";
     const fixo = pago || congelado || !!x.parada;
     const numero = fixo ? precoParaMoeda(valor) : x.livreMs ? fxMmSs(x.livreMs) : mmss(mostra);
@@ -10707,8 +10908,8 @@ ${xref}
   var fxEntPainel = null;
   var fxEntPainelTimer = null;
   var FX_AUS = { espera: 6e5, pausa: 3e5, teto: 12e5 };
-  function fxAusencia(espera) {
-    const e = espera || {};
+  function fxAusencia(espera2) {
+    const e = espera2 || {};
     const n = (k) => Number(e[k] || 0);
     const agora = fxAgora();
     const inicio = Math.max(n("chegouEm"), n("avisoEm"));
@@ -10801,8 +11002,8 @@ ${xref}
     const d = fxEntPainelInfo();
     return chamarPaymentsProxy("/presenca-entrega", { lojistaUid: obterLojistaUidDaRota(d.rota, d.pac), rotaId: String(d.rota.id), pacoteId: String(obterIdPacoteConfirmacao(d.pac)), acao });
   }
-  function fxEntTempoHtml(espera) {
-    const e = espera || {};
+  function fxEntTempoHtml(espera2) {
+    const e = espera2 || {};
     if (!e.chegouEm || e.escolhaClienteCongeladoEm || e.esperaStatus === "pago" || e.subirStatus === "pago") return "";
     const x = fxEspera(e);
     return `<div class="fx-ent-tempo${x.parada ? " ok" : ""}">${FX.ic(x.parada ? "check" : "clock", 17)}<span class="fx-espera-txt" id="ent-sheet-cronometro-texto">${x.texto}</span>${x.parada ? '<button type="button" onclick="fxEntVoltarContar(this)">Voltar a contar</button>' : '<button type="button" class="on" onclick="fxEntClienteChegou(this)">Cliente chegou</button>'}</div>`;
@@ -10813,24 +11014,24 @@ ${xref}
     const pac = rotaEntSheetPacotes[rotaEntSheetIndex];
     if (!rota || !pac) return null;
     const retirada = pac.tipoFluxo === "coleta_reversa" && !pac.retiradaConfirmada;
-    const espera = pac.esperaEntrega || {};
+    const espera2 = pac.esperaEntrega || {};
     const cob = pac.cobrancaEntrega;
     const cobrancaPendente = !retirada && !!cob?.ativa && !["pago", "pago_pix", "pago_dinheiro"].includes(cob.status);
     const ativo = rotaSheetBloqueada() && (retirada || !pac.devolucaoStatus) && !["CONCLUIDO", "CANCELADO"].includes(normalizarStatusRotaFiltro(rota.status || rota.pagamentoStatus || "CRIADA"));
-    const quitada = espera.subirStatus === "pago" || espera.esperaStatus === "pago" || !!cob?.ativa && !cobrancaPendente;
-    const taxaPendente = retirada || pac.tipoFluxo === "coleta_reversa" || espera.finalizada ? 0 : (quitada ? 0 : espera.escolhaClienteCongeladoEm ? Number(espera.valorEsperaCongelado || 0) : fxEspera(espera).valor) + (espera.subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0);
+    const quitada = espera2.subirStatus === "pago" || espera2.esperaStatus === "pago" || !!cob?.ativa && !cobrancaPendente;
+    const taxaPendente = retirada || pac.tipoFluxo === "coleta_reversa" || espera2.finalizada ? 0 : (quitada ? 0 : espera2.escolhaClienteCongeladoEm ? Number(espera2.valorEsperaCongelado || 0) : fxEspera(espera2).valor) + (espera2.subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0);
     return {
       rota,
       pac,
       retirada,
-      espera,
+      espera: espera2,
       cobrancaPendente,
       taxaPendente,
       chave: `${rota.id}|${getChavePacoteRota(rota.id, pac, rotaEntSheetIndex)}|${retirada ? "r" : "e"}`,
       nome: obterNomeDestinatarioPacote(pac, rota),
       daLoja: !retirada && pac.tipoFluxo === "coleta_reversa",
-      podeCodigo: ativo && (retirada || !!espera.chegouEm && !cobrancaPendente && !taxaPendente),
-      podeEspera: ativo && !retirada && !!espera.chegouEm && !espera.finalizada
+      podeCodigo: ativo && (retirada || !!espera2.chegouEm && !cobrancaPendente && !taxaPendente),
+      podeEspera: ativo && !retirada && !!espera2.chegouEm && !espera2.finalizada
     };
   }
   var FX_COD_TIPOS = {
@@ -11038,8 +11239,13 @@ ${xref}
       c.textContent = v[i] || "";
       c.classList.toggle("on", focado && i === v.length);
     });
-    campo.parentElement.classList.toggle("ok", completo && !errado);
+    campo.parentElement.classList.toggle("cheio", completo && !errado);
     campo.parentElement.classList.toggle("erro", errado);
+    if (errado && fxEntPainel.treme) {
+      fxEntPainel.treme = false;
+      campo.parentElement.classList.add("treme");
+    }
+    if (!errado) campo.parentElement.classList.remove("treme");
     const msg = document.getElementById("fx-ent-codigo-msg");
     msg.style.color = errado ? "var(--danger)" : "var(--muted)";
     msg.innerHTML = errado ? `${FX.ic("alert", 18)} C\xF3digo errado` : "Digite o c\xF3digo";
@@ -11053,6 +11259,10 @@ ${xref}
   }
   Object.assign(window, { fxEntAbrirPainel, fxEntFecharPainel, fxEntCodigoPintar, fxEntCodigoDigitou, fxEntPresenca, fxEntAusente });
   function renderSheetRotaEntregadorConteudo() {
+    if (fxCodigoNoAr) {
+      fxCodigoRefazer = true;
+      return;
+    }
     const content = document.getElementById("rotas-entregador-sheet-content");
     if (!content || !rotaEntSheetRotaAtual) return;
     if (rotaPrecisaConfirmarColeta(rotaEntSheetRotaAtual)) {
@@ -11091,16 +11301,16 @@ ${xref}
       (_, idx) => `<span class="ent-sheet-dot ${idx === rotaEntSheetIndex ? "active" : ""} ${bloqueado ? "locked" : ""}"></span>`
     ).join("");
     const enderecoExtra = [complemento, obsEndereco].filter(Boolean).join(" \u2022 ");
-    const espera = pac?.esperaEntrega || {};
+    const espera2 = pac?.esperaEntrega || {};
     const cobranca = pac?.cobrancaEntrega;
     const cobrancaAtiva = !!cobranca?.ativa;
     const cobrancaResolvida = !cobrancaAtiva || ["pago", "pago_pix", "pago_dinheiro"].includes(cobranca?.status);
     let blocoEspera = "";
-    if (!emFaseRetirada && bloqueado && !finalizado && !espera.finalizada && espera.chegouEm) {
-      const minutosCobrados = fxEspera(espera).cobrados;
-      const quitada = espera.subirStatus === "pago" || espera.esperaStatus === "pago" || cobrancaAtiva && cobrancaResolvida;
-      blocoEspera = quitada ? "" : espera.escolhaClienteCongeladoEm ? `<div class="ent-sheet-cronometro"><i data-lucide="clock" size="14"></i> <span>Aguardando confirma\xE7\xE3o do pagamento</span></div>` : fxEntTempoHtml(espera);
-      if (espera.subirStatus === "pendente") {
+    if (!emFaseRetirada && bloqueado && !finalizado && !espera2.finalizada && espera2.chegouEm) {
+      const minutosCobrados = fxEspera(espera2).cobrados;
+      const quitada = espera2.subirStatus === "pago" || espera2.esperaStatus === "pago" || cobrancaAtiva && cobrancaResolvida;
+      blocoEspera = quitada ? "" : espera2.escolhaClienteCongeladoEm ? `<div class="ent-sheet-cronometro"><i data-lucide="clock" size="14"></i> <span>Aguardando confirma\xE7\xE3o do pagamento</span></div>` : fxEntTempoHtml(espera2);
+      if (espera2.subirStatus === "pendente") {
         blocoEspera += `
                 <div class="ent-sheet-subir-pedido">
                     <span>Cliente pediu entrega at\xE9 a porta do apartamento</span>
@@ -11111,17 +11321,17 @@ ${xref}
                 </div>`;
       } else {
         const itensChecklist = [];
-        if (espera.subirStatus === "aceito" || espera.subirStatus === "pago") {
+        if (espera2.subirStatus === "aceito" || espera2.subirStatus === "pago") {
           itensChecklist.push(`<div class="ent-sheet-checklist-item done"><i data-lucide="check-circle-2" size="16"></i><span>Entrega na porta aceita</span></div>`);
-        } else if (espera.subirStatus === "recusado") {
+        } else if (espera2.subirStatus === "recusado") {
           itensChecklist.push(`<div class="ent-sheet-checklist-item neg"><i data-lucide="x-circle" size="16"></i><span>Voc\xEA recusou entregar na porta dessa vez</span></div>`);
-        } else if (espera.subirStatus === "dispensado") {
+        } else if (espera2.subirStatus === "dispensado") {
           itensChecklist.push(`<div class="ent-sheet-checklist-item neg"><i data-lucide="x-circle" size="16"></i><span>Sem entrega na porta</span></div>`);
         }
-        const valorEsperaPendente = quitada ? 0 : espera.escolhaClienteCongeladoEm ? Number(espera.valorEsperaCongelado || 0) : Number((minutosCobrados * TAXA_ESPERA_POR_MIN).toFixed(2));
-        const valorSubidaPendente = espera.subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0;
+        const valorEsperaPendente = quitada ? 0 : espera2.escolhaClienteCongeladoEm ? Number(espera2.valorEsperaCongelado || 0) : Number((minutosCobrados * TAXA_ESPERA_POR_MIN).toFixed(2));
+        const valorSubidaPendente = espera2.subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0;
         const valorPendenteTotal = Number((valorEsperaPendente + valorSubidaPendente).toFixed(2));
-        const taxaJaPaga = valorPendenteTotal <= 0 && (espera.subirStatus === "pago" || espera.esperaStatus === "pago");
+        const taxaJaPaga = valorPendenteTotal <= 0 && (espera2.subirStatus === "pago" || espera2.esperaStatus === "pago");
         if (valorPendenteTotal > 0 && !cobrancaAtiva) {
           itensChecklist.push(`<div class="ent-sheet-checklist-item"><i data-lucide="clock" size="16"></i><span>Aguardando pagamento das taxas (${precoParaMoeda(valorPendenteTotal)})</span></div>`);
         } else if (taxaJaPaga && !cobrancaAtiva) {
@@ -11132,13 +11342,13 @@ ${xref}
         }
       }
     }
-    if (!emFaseRetirada && bloqueado && !finalizado && !espera.finalizada && espera.chegouEm) {
+    if (!emFaseRetirada && bloqueado && !finalizado && !espera2.finalizada && espera2.chegouEm) {
       gerenciarListenerEsperaPacote(rotaObj.id, obterIdPacoteConfirmacao(pac));
     } else {
       pararListenerEsperaPacote();
     }
     const ehColetaReversaLabel = pac?.tipoFluxo === "coleta_reversa";
-    const codeBox = !espera.chegouEm ? `<button type="button" class="flex-btn flex-btn-primary" onclick="confirmarCheguei()"><i data-lucide="map-pin" size="16"></i> Cheguei no local</button>
+    const codeBox = !espera2.chegouEm ? `<button type="button" class="flex-btn flex-btn-primary" onclick="confirmarCheguei()"><i data-lucide="map-pin" size="16"></i> Cheguei no local</button>
             <button type="button" class="flex-btn flex-btn-secondary cinza" onclick="cancelarCorridaPacoteAtual()">Cancelar corrida</button>` : cobrancaAtiva && !cobrancaResolvida ? `${blocoEspera}<p class="ent-sheet-cobranca-pendente-aviso">Resolva a cobran\xE7a acima para liberar a confirma\xE7\xE3o da entrega.</p>` : window.FX && fxEntPainelInfo()?.taxaPendente ? `${blocoEspera}<p class="ent-sheet-cobranca-pendente-aviso">O cliente recebe o c\xF3digo depois de pagar a taxa.</p>` : window.FX ? `${blocoEspera}
             <button type="button" class="flex-btn flex-btn-primary" onclick="fxEntAbrirPainel('codigo')">${ehColetaReversaLabel ? "Digitar c\xF3digo da loja" : fxSemCodigo(pac) ? "Confirmar entrega" : "Digitar c\xF3digo do cliente"}</button>` : `
         <div class="ent-sheet-code-box">
@@ -11218,8 +11428,8 @@ ${xref}
         fim: finalizado || !!devolucaoStatus || statusNorm === "CANCELADO" || statusPacoteNorm === "CANCELADO",
         aCaminho: bloqueado && !finalizado && !devolucaoStatus && statusPacoteNorm !== "CANCELADO" && (emFaseRetirada || pac?.tipoFluxo !== "coleta_reversa"),
         // Antes de chegar, avisa que há valor a receber; depois, o cartão de cobrança assume.
-        receber: !espera.chegouEm && cobrancaAtiva && !cobrancaResolvida ? Number(cobranca?.valor || 0) : 0,
-        cobrancaHtml: espera.chegouEm && !emFaseRetirada ? renderBlocoCobrancaEntrega(pac) : "",
+        receber: !espera2.chegouEm && cobrancaAtiva && !cobrancaResolvida ? Number(cobranca?.valor || 0) : 0,
+        cobrancaHtml: espera2.chegouEm && !emFaseRetirada ? renderBlocoCobrancaEntrega(pac) : "",
         footerPrincipal,
         podeDevolver: podeSolicitarDevolucao
       });
@@ -11252,7 +11462,7 @@ ${xref}
             ${obs ? `<div class="ent-sheet-obs"><i data-lucide="alert-triangle" size="16"></i><div><span class="ent-sheet-obs-label">Aten\xE7\xE3o</span><p>${escaparHtmlMarketplace(obs)}</p></div></div>` : ""}
         </div>
 
-        ${espera.chegouEm && !emFaseRetirada ? renderBlocoCobrancaEntrega(pac) : ""}
+        ${espera2.chegouEm && !emFaseRetirada ? renderBlocoCobrancaEntrega(pac) : ""}
 
         <div class="ent-sheet-footer">
             ${footerPrincipal}
@@ -11266,7 +11476,7 @@ ${xref}
     `;
     }
     if (typeof lucide !== "undefined") lucide.createIcons();
-    if (!emFaseRetirada && bloqueado && !finalizado && !espera.finalizada && espera.chegouEm && !espera.escolhaClienteCongeladoEm) {
+    if (!emFaseRetirada && bloqueado && !finalizado && !espera2.finalizada && espera2.chegouEm && !espera2.escolhaClienteCongeladoEm) {
       iniciarCronometroEsperaEntregador(() => pac.esperaEntrega || {});
     } else {
       pararCronometroEsperaEntregador();
@@ -11773,6 +11983,11 @@ ${xref}
     setEstadoPacoteRota(rotaId, pac, { status: "pendente", codigoConfirmacao: "" }, rotaEntSheetIndex);
     renderSheetRotaEntregadorConteudo();
   }
+  function fxGanhoPacote(rotaObj, pac) {
+    const v = Number(pac?.repasseEntregador || 0);
+    if (v > 0) return v;
+    return rotaEntSheetPacotes.length === 1 ? obterValorRepasseRota(rotaObj, Number(rotaObj?.distanciaTotal || 0)) : 0;
+  }
   async function confirmarEntregaPacoteAtual() {
     const rotaId = rotaEntSheetRotaAtual?.id;
     const pac = rotaEntSheetPacotes[rotaEntSheetIndex] || {};
@@ -11790,7 +12005,7 @@ ${xref}
     let resultadoPersist = null;
     const rotaObj = rotaEntSheetRotaAtual;
     try {
-      const r = await fxCodigoEnviar("Confirmando...", () => resolverTaxaEsperaSubidaAntesDeEntregar(rotaObj, pac, codigo));
+      const r = await fxCodigoEnviar("Confirmando...", () => resolverTaxaEsperaSubidaAntesDeEntregar(rotaObj, pac, codigo), fxGanhoPacote(rotaObj, pac) > 0 ? precoParaMoeda(fxGanhoPacote(rotaObj, pac)) : "");
       if (!r) return;
       resultadoPersist = fxRotaAcompanhar(rotaObj, r);
     } catch (err) {
@@ -11842,6 +12057,7 @@ ${xref}
         <h1 class="h-xl center mt24" style="color:#fff">Pedido entregue!</h1>
         <p class="lead center" style="color:#a9a3c2">${fxEsc(obterNomeDestinatarioPacote(pac, rotaObj))}</p>
         <div class="glass mt24" style="padding:18px">
+          ${fxGanhoPacote(rotaObj, pac) > 0 ? linha("Ganho neste pedido", `<span style="color:var(--amber)">+ ${precoParaMoeda(fxGanhoPacote(rotaObj, pac))}</span>`) : ""}
           ${linha("Entregas feitas", `${entregues} de ${total}`)}
           ${devolver ? linha("Para devolver \xE0 loja", devolver) : ""}
         </div>
@@ -11886,7 +12102,7 @@ ${xref}
           <div class="kv" style="color:#fff"><span style="color:#a9a3c2">Espera e entrega na porta</span><b>${taxasPix > 0 ? "+ " : ""}${precoParaMoeda(taxasPix)}</b></div>
           <div class="kv" style="color:#fff"><span style="color:#a9a3c2">Taxa Flech (2%)</span><b>\u2212 ${precoParaMoeda(taxa)}</b></div>
           ${Number(resultado?.abatimentoDivida) > 0 ? `<div class="kv" style="color:#fff"><span style="color:#a9a3c2">Desconto da d\xEDvida em dinheiro</span><b>\u2212 ${precoParaMoeda(resultado.abatimentoDivida)}</b></div>` : ""}
-          <div class="kv total" style="color:#fff;border-color:#ffffff22"><span style="color:#fff">${resultado?.creditado ? "Creditado na carteira" : "Voc\xEA recebe"}</span><b style="color:var(--amber);font-size:24px;white-space:nowrap">${precoParaMoeda(recebe)}</b></div>
+          <div class="kv total" style="color:#fff;border-color:#ffffff22"><span style="color:#fff">${resultado?.creditado ? "Creditado na carteira" : "Voc\xEA recebe"}</span><b id="fx-concluida-valor" class="num" style="color:var(--amber);font-size:24px;white-space:nowrap">${precoParaMoeda(recebe)}</b></div>
         </div>
         <div id="fx-concluida-aval"></div>
         <div style="margin-top:auto;padding:20px 0 10px;display:flex;flex-direction:column;gap:10px">
@@ -11896,6 +12112,7 @@ ${xref}
       </div>
     </div>`;
     document.body.appendChild(el);
+    fxContar(el.querySelector("#fx-concluida-valor"), recebe, precoParaMoeda);
     const loja = String(rotaObj?.lojistaNome || "Loja");
     db.ref(`usuarios/${getUsuarioIdAtual()}/rotas/${rotaObj?.id}/avaliacaoLoja`).once("value").then((s) => {
       const box = el.querySelector("#fx-concluida-aval");
@@ -12319,7 +12536,7 @@ ${xref}
     const r = await fxDialogo({ icone: "clock", tom: "amber", titulo: "Novas rotas pausadas", texto: `${quando ? `At\xE9 ${quando}, p` : "P"}or faltas na semana.`, botaoCancelar: "Fechar", botaoOk: "Justificar" });
     if (r?.ok) abrirFaleConosco();
   }
-  async function aceitarRotaMarketplaceEntregador(lojistaUid, rotaId, btn = null) {
+  async function aceitarRotaMarketplaceEntregador(lojistaUid, rotaId, btn = null, comemora = false) {
     if (!usuarioEhEntregador()) {
       alert("Somente entregador pode aceitar rota.");
       return;
@@ -12350,7 +12567,7 @@ ${xref}
       });
       atualizarListaMarketplaceRotasEntregador();
       iniciarListenerHomeEntregador();
-      alert("Rota aceita com sucesso.");
+      if (!comemora || !btn?.isConnected) alert("Rota aceita.");
       return { ...rotaAtualizada, id: rotaId };
     } catch (err) {
       const motivo = err?.motivo;
@@ -14056,14 +14273,41 @@ ${xref}
       const ref = db.ref(`usuarios/${uid}/rotas/${r.id}/status`);
       const cb = (snap) => {
         const st = normalizarStatusRotaFiltro(snap.val() || "");
-        if (st && st !== "BUSCANDO") {
-          fxFecharBuscando();
-          if (st === "EM_ROTA") abrirModalTrackingLoja(r.id);
-        }
+        if (!st || st === "BUSCANDO") return;
+        ref.off("value", cb);
+        if (st === "EM_ROTA") fxEntregadorEncontrado(wrap, uid, r.id);
+        else fxFecharBuscando();
       };
       ref.on("value", cb);
       fxBuscandoOff = () => ref.off("value", cb);
     }
+  }
+  async function fxEntregadorEncontrado(wrap, uid, rotaId) {
+    clearInterval(fxBuscandoTimer);
+    const rota = (await db.ref(`usuarios/${uid}/rotas/${rotaId}`).once("value").catch(() => null))?.val() || {};
+    const nota = rota.entregadorId ? await Promise.race([db.ref(`avaliacoesResumo/${rota.entregadorId}/media`).once("value").then((s) => Number(s.val() || 0)).catch(() => 0), new Promise((ok) => setTimeout(() => ok(0), 1200))]) : 0;
+    if (!wrap.isConnected) return;
+    const nome = String(rota.entregadorNome || "Entregador");
+    const foto = String(rota.entregadorFoto || "").length > 30 ? String(rota.entregadorFoto) : "";
+    fxRadarViraFoto(wrap.querySelector(".map-full svg"), [195, 330], { foto, iniciais: fxIniciais(nome), cor: fxHue(nome) });
+    const pilula = wrap.querySelector(".float-pill");
+    if (pilula) pilula.innerHTML = `<i class="live"></i>Rota #${fxEsc(rotaId)} aceita`;
+    const veiculo = [rota.entregadorVeiculoModelo, rota.entregadorVeiculoPlaca].filter(Boolean).map(fxEsc).join(" \xB7 ");
+    wrap.querySelector(".sheet-in").innerHTML = `<div class="grab"></div><div class="fx-achou-t center" role="status"><h2 class="h-lg">Entregador encontrado!</h2>
+      <b>${fxEsc(nome)}${nota > 0 ? ` <span class="fx-achou-n">${FX.ic("star", 15)} ${nota.toFixed(1).replace(".", ",")}</span>` : ""}</b>${veiculo ? `<small class="muted">${veiculo}</small>` : ""}</div>
+      <button type="button" class="btn btn-primary mt20" data-vivo-abrir>Acompanhar rota</button>`;
+    let foi = false;
+    const abrir2 = () => {
+      if (foi || !wrap.isConnected) return;
+      foi = true;
+      fxFecharBuscando();
+      abrirModalTrackingLoja(rotaId);
+    };
+    wrap.querySelector("[data-vivo-abrir]").onclick = (e) => {
+      e.stopPropagation();
+      abrir2();
+    };
+    setTimeout(abrir2, 3200);
   }
   window.fxAbrirBuscandoEntregador = fxAbrirBuscandoEntregador;
   function handleRotaCardClick(event, rotaId) {
@@ -16782,8 +17026,8 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
       const u = fxAdmRotas.usersNo?.[r.lojistaUid] || {};
       const tot = Number(r.totalParadas || 0);
       const feitas = Math.min(tot, Number(r.paradasConcluidas || 0));
-      const espera = fxColetaFutura(r) ? `Coleta ${fxDiaHora(r.coletaEm)}` : `H\xE1 ${fxAdmRotaTempo(Date.now() - fxAdmRotaQuando(r))}`;
-      const ent = r.entregadorNome ? fxEsc(r.entregadorNome) : `<span class="muted">${r.statusNorm === "BUSCANDO" ? fxEsc(espera) : "\u2014"}</span>`;
+      const espera2 = fxColetaFutura(r) ? `Coleta ${fxDiaHora(r.coletaEm)}` : `H\xE1 ${fxAdmRotaTempo(Date.now() - fxAdmRotaQuando(r))}`;
+      const ent = r.entregadorNome ? fxEsc(r.entregadorNome) : `<span class="muted">${r.statusNorm === "BUSCANDO" ? fxEsc(espera2) : "\u2014"}</span>`;
       const prob = fxProblemasDaRota(r).length ? `<span class="fx-prob-sinal" title="Problema relatado pelo entregador" aria-label="Problema relatado">${FX.ic("alert", 13)}</span>` : "";
       return [
         [`<b class="mono" title="${fxEsc(r.id)}">${fxEsc(r.id)}</b>`, "c-id"],
@@ -16798,13 +17042,13 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
     },
     cartao: (r) => {
       const ent = String(r.entregadorNome || "").trim();
-      const espera = fxColetaFutura(r) ? `Coleta ${fxDiaHora(r.coletaEm)}` : `Buscando \xB7 ${fxAdmRotaTempo(Date.now() - fxAdmRotaQuando(r))}`;
+      const espera2 = fxColetaFutura(r) ? `Coleta ${fxDiaHora(r.coletaEm)}` : `Buscando \xB7 ${fxAdmRotaTempo(Date.now() - fxAdmRotaQuando(r))}`;
       const tot = Math.max(1, Number(r.totalParadas || 0));
       const feitas = Math.min(tot, Number(r.paradasConcluidas || 0));
       const n = Math.min(tot, 12);
       const prob = fxProblemasDaRota(r).length ? `<span class="fx-prob-sinal" title="Problema relatado pelo entregador" aria-label="Problema relatado">${FX.ic("alert", 14)}</span>` : "";
       return `<div class="flex between"><b class="mono">${fxEsc(r.id)}</b><span class="flex" style="gap:6px">${prob}${fxAdmRotaAtrasada(r) ? FX.badge("Atrasada", "amber") : FX.st(FX_ADM_ROTA_ST[r.statusNorm] || "busca")}</span></div>
-            <div class="flex mt8">${ent ? FX.av(fxIniciais(ent), fxHue(ent), 28) : `<span class="tile tile-amber" style="width:28px;height:28px;border-radius:9px">${FX.ic("search", 14)}</span>`}<div class="grow" style="min-width:0"><div class="fx-corta" style="font-size:13.5px;font-weight:550">${fxEsc(fxAdmRotaLoja(r))}</div><div class="tiny muted fx-corta">${fxEsc(ent || (r.statusNorm === "BUSCANDO" ? espera : "Sem entregador"))}</div></div><span class="tiny muted">${feitas}/${Number(r.totalParadas || 0)}</span></div>
+            <div class="flex mt8">${ent ? FX.av(fxIniciais(ent), fxHue(ent), 28) : `<span class="tile tile-amber" style="width:28px;height:28px;border-radius:9px">${FX.ic("search", 14)}</span>`}<div class="grow" style="min-width:0"><div class="fx-corta" style="font-size:13.5px;font-weight:550">${fxEsc(fxAdmRotaLoja(r))}</div><div class="tiny muted fx-corta">${fxEsc(ent || (r.statusNorm === "BUSCANDO" ? espera2 : "Sem entregador"))}</div></div><span class="tiny muted">${feitas}/${Number(r.totalParadas || 0)}</span></div>
             <div class="prog mt8">${Array.from({ length: n }, (_, i) => `<i class="${i < Math.round(feitas * n / tot) ? "on" : ""}"></i>`).join("")}</div>`;
     },
     depois: () => fxAdmRotasTela(),
@@ -17995,18 +18239,18 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     const pac = rotaEntSheetPacotes[rotaEntSheetIndex] || {};
     const cobranca = pac?.cobrancaEntrega;
     if (!rotaObj || !cobranca?.ativa || cobranca.status !== "pendente") return;
-    const espera = pac?.esperaEntrega || {};
-    const dinheiroCongelado = cobranca.escolhaCliente === "dinheiro" && espera.escolhaClienteCongeladoEm;
+    const espera2 = pac?.esperaEntrega || {};
+    const dinheiroCongelado = cobranca.escolhaCliente === "dinheiro" && espera2.escolhaClienteCongeladoEm;
     let valorEspera;
     let valorSubida;
     let valorCobranca;
     if (dinheiroCongelado) {
-      valorEspera = espera.esperaStatus === "pago" ? 0 : Number(espera.valorEsperaCongelado || 0);
-      valorSubida = espera.subirStatus === "pago" ? 0 : Number(espera.valorSubidaCongelado || 0);
+      valorEspera = espera2.esperaStatus === "pago" ? 0 : Number(espera2.valorEsperaCongelado || 0);
+      valorSubida = espera2.subirStatus === "pago" ? 0 : Number(espera2.valorSubidaCongelado || 0);
       valorCobranca = Number(cobranca.valorCongelado ?? cobranca.valor ?? 0);
     } else {
-      valorEspera = espera.esperaStatus === "pago" ? 0 : fxEspera(espera).valor;
-      valorSubida = espera.subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0;
+      valorEspera = espera2.esperaStatus === "pago" ? 0 : fxEspera(espera2).valor;
+      valorSubida = espera2.subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0;
       valorCobranca = Number(cobranca.valor || 0);
     }
     const valorTotal = Number((valorEspera + valorSubida + valorCobranca).toFixed(2));
@@ -18031,7 +18275,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       });
       const agora = Date.now();
       pac.cobrancaEntrega = { ...cobranca, status: "pago", valorDinheiro: valorCobranca, valorPix: 0, pagoEm: agora };
-      if (valorEspera > 0) pac.esperaEntrega = { ...espera, esperaStatus: "pago", valorEsperaPago: valorEspera, esperaPagoEm: agora };
+      if (valorEspera > 0) pac.esperaEntrega = { ...espera2, esperaStatus: "pago", valorEsperaPago: valorEspera, esperaPagoEm: agora };
       if (valorSubida > 0) pac.esperaEntrega = { ...pac.esperaEntrega, subirStatus: "pago", subidaPagoEm: agora };
       renderSheetRotaEntregadorConteudo();
       const [coberto, falta] = [Number(data?.coberto || 0), Number(data?.falta || 0)];
@@ -18058,18 +18302,18 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (cobranca.status === "pago_dinheiro") {
       return `<div class="ent-sheet-cobranca-box ent-sheet-cobranca-ok"><i data-lucide="check-circle-2"></i> ${precoParaMoeda(cobranca.valor)} recebidos em dinheiro</div>`;
     }
-    const espera = pac?.esperaEntrega || {};
-    const dinheiroCongeladoDisplay = cobranca.escolhaCliente === "dinheiro" && espera.escolhaClienteCongeladoEm;
+    const espera2 = pac?.esperaEntrega || {};
+    const dinheiroCongeladoDisplay = cobranca.escolhaCliente === "dinheiro" && espera2.escolhaClienteCongeladoEm;
     let valorEsperaDisplay;
     let valorSubidaDisplay;
     let valorCobrancaDisplay;
     if (dinheiroCongeladoDisplay) {
-      valorEsperaDisplay = espera.esperaStatus === "pago" ? 0 : Number(espera.valorEsperaCongelado || 0);
-      valorSubidaDisplay = espera.subirStatus === "pago" ? 0 : Number(espera.valorSubidaCongelado || 0);
+      valorEsperaDisplay = espera2.esperaStatus === "pago" ? 0 : Number(espera2.valorEsperaCongelado || 0);
+      valorSubidaDisplay = espera2.subirStatus === "pago" ? 0 : Number(espera2.valorSubidaCongelado || 0);
       valorCobrancaDisplay = Number(cobranca.valorCongelado ?? cobranca.valor ?? 0);
     } else {
-      valorEsperaDisplay = espera.esperaStatus === "pago" ? 0 : fxEspera(espera).valor;
-      valorSubidaDisplay = espera.subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0;
+      valorEsperaDisplay = espera2.esperaStatus === "pago" ? 0 : fxEspera(espera2).valor;
+      valorSubidaDisplay = espera2.subirStatus === "aceito" ? TAXA_SUBIR_FIXA : 0;
       valorCobrancaDisplay = Number(cobranca.valor || 0);
     }
     const valorTotalDisplay = Number((valorEsperaDisplay + valorSubidaDisplay + valorCobrancaDisplay).toFixed(2));
@@ -19339,8 +19583,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   function fxCliAnVideo() {
     const v = document.querySelector("#fx-cli-an video");
     if (!v) return;
-    const parado = document.hidden || document.getElementById("fx-cli-an").classList.contains("fx-an-pausa") || document.querySelector("#fx-cli-an .fx-an-sheet, #fx-cli-tela, #fx-cli-folha");
-    if (parado) {
+    const parado2 = document.hidden || document.getElementById("fx-cli-an").classList.contains("fx-an-pausa") || document.querySelector("#fx-cli-an .fx-an-sheet, #fx-cli-tela, #fx-cli-folha");
+    if (parado2) {
       v.pause();
       return;
     }
@@ -20127,13 +20371,13 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const status = statusPedidoCliente(item);
     const pacote = item.pacote || {};
     const publico = item.pacotePublico || {};
-    const espera = pacote.esperaEntrega || {};
-    const subirStatus = publico.subirStatus || espera.subirStatus || "";
-    const esperaStatus = publico.esperaStatus || espera.esperaStatus || "";
+    const espera2 = pacote.esperaEntrega || {};
+    const subirStatus = publico.subirStatus || espera2.subirStatus || "";
+    const esperaStatus = publico.esperaStatus || espera2.esperaStatus || "";
     const rotaAtiva = ["buscando", "em-rota"].includes(status.classe);
-    const chegouEm = Number(publico.chegouEm || espera.chegouEm || 0);
-    const minutosEspera = chegouEm && rotaAtiva ? fxEspera({ ...espera, ...publico }).cobrados : 0;
-    const taxaEsperaValor = Number(espera.valorEsperaPago || 0) || minutosEspera * TAXA_ESPERA_POR_MIN;
+    const chegouEm = Number(publico.chegouEm || espera2.chegouEm || 0);
+    const minutosEspera = chegouEm && rotaAtiva ? fxEspera({ ...espera2, ...publico }).cobrados : 0;
+    const taxaEsperaValor = Number(espera2.valorEsperaPago || 0) || minutosEspera * TAXA_ESPERA_POR_MIN;
     const taxaPortaValor = subirStatus === "aceito" || subirStatus === "pago" ? TAXA_SUBIR_FIXA : 0;
     const cobrancaAtiva = !!(publico.cobrancaAtiva || pacote.cobrancaEntrega?.ativa);
     const cobrancaPaga = (publico.cobrancaStatus || pacote.cobrancaEntrega?.status) === "pago";
@@ -20576,16 +20820,16 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       cronometroEsperaClienteTimer = null;
     }
   }
-  function iniciarCronometroEsperaCliente(espera, aoVirar) {
+  function iniciarCronometroEsperaCliente(espera2, aoVirar) {
     pararCronometroEsperaCliente();
-    const faseNoInicio = fxEspera(espera).fase;
+    const faseNoInicio = fxEspera(espera2).fase;
     cronometroEsperaClienteTimer = setInterval(() => {
       const el = document.getElementById("rastreio-pub-cronometro-texto");
       if (!el) {
         pararCronometroEsperaCliente();
         return;
       }
-      const x = fxEspera(espera);
+      const x = fxEspera(espera2);
       if (aoVirar && x.fase !== faseNoInicio) {
         aoVirar();
         return;
@@ -20895,7 +21139,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
           <div class="note mt20"><span>${ic("info", 18)}</span><span>Fale com a loja para combinar uma nova entrega.</span></div>
         </div>`;
     }
-    const mapa = d.geo ? '<div class="fx-rastreio-mapa" data-vivo></div>' : `<div class="fx-rastreio-mapa">${FX.mapSVG({ h: 300, route: "M60 240 C 100 200, 150 180, 200 170", ahead: "M200 170 C 250 150, 290 110, 310 80", pts: [{ x: 60, y: 240, t: "store" }, { x: 310, y: 80, t: "dest" }], rider: d.emRota ? [200, 170] : null, heading: 60, seed: 13 })}</div>`;
+    const mapa = d.geo ? '<div class="fx-rastreio-mapa" data-vivo></div>' : `<div class="fx-rastreio-mapa">${FX.mapSVG({ h: 300, ahead: "M60 240 C 100 200, 150 180, 200 170 C 250 150, 290 110, 310 80", pts: [{ x: 60, y: 240, t: "store" }, { x: 310, y: 80, t: "dest" }], seed: 13 })}</div>`;
     const previsao = d.etaMin ? new Date(Date.now() + d.etaMin * 6e4).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
     const grande = d.etaMin ? formatarDuracao(d.etaMin) : d.cancelado ? "Cancelado" : d.buscando ? "Procurando entregador" : !d.coletado ? "Indo \xE0 loja" : "A caminho";
     const sub = [previsao ? "Previs\xE3o " + previsao : "", d.paradasAntes > 0 ? d.paradasAntes + (d.paradasAntes === 1 ? " parada antes da sua" : " paradas antes da sua") : ""].filter(Boolean).join(" \xB7 ");
@@ -21339,6 +21583,10 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         logado: !!clienteDadosAtual
       });
       if (geo && geo.lat && geo.lng) fxRastreioMapa(conteudo, mapaAntigo, geo, pacoteInfo.geo);
+      else if (statusNorm === "EM_ROTA") {
+        const naVez = Number(pacoteInfo.aCaminhoEm) > 0;
+        fxMotoNaLinha(conteudo.querySelector(".fx-rastreio-mapa"), tokenOverride, !dados.coletaConfirmada && !ehColetaReversaTexto ? 0.02 : naVez ? 0.68 : 0.32, FX.ICONS?.[/carro/i.test(dados.veiculoTipo || "") ? "car" : "moto"] || "");
+      }
     } else {
       conteudo.innerHTML = pedidoConcluidoParaCliente ? `
         <div class="rastreio-pub-card">
@@ -26852,7 +27100,10 @@ Detalhe: ${detalhe}`);
   }
   function fxSaldoCartao() {
     const el = document.getElementById("pag-saldo");
-    if (el) el.innerText = formatarSaldoPagamento(usuarioEhEntregador() ? fxDisponivelSaque() : pagamentoPerfilCache?.saldo || 0);
+    const valor = usuarioEhEntregador() ? fxDisponivelSaque() : Number(pagamentoPerfilCache?.saldo || 0);
+    if (el) el.innerText = formatarSaldoPagamento(pagamentoPerfilCache?.carregado && (!usuarioEhEntregador() || pagamentoPerfilCache.saquesPendentesTotal !== void 0) ? fxSaldoNum("cart:" + getUsuarioIdAtual(), valor, () => document.getElementById("pag-saldo"), (x, v) => {
+      x.innerText = formatarSaldoPagamento(v);
+    }) : valor);
     const pend = Number(pagamentoPerfilCache?.saquesPendentesTotal || 0);
     const nota = document.getElementById("fx-saque-pend");
     const linhas = [pend > 0 ? `${precoParaMoeda(pend)} em saque aguardando pagamento` : "", pagamentoPerfilCache?.trava || ""].filter(Boolean);
@@ -27624,7 +27875,9 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
         <div class="fx-ent-map fx-so-escuro">${FX.mapSVG({ dark: true, h: 300, seed: 5, rider: [195, 170] })}</div><div class="fx-ent-map fx-so-claro">${FX.mapSVG({ h: 300, seed: 5, rider: [195, 170] })}</div>
         <div class="fx-ent-top-fade"></div>
         <div class="fx-ent-bar">
-          <button type="button" class="fx-ent-chip" onclick="abrirPagamento()" aria-label="Ganhos de hoje. Abrir a carteira">${avatar}<span><small>Hoje</small><b class="num">${precoParaMoeda(ganhoHoje)}</b></span></button>
+          <button type="button" class="fx-ent-chip" onclick="abrirPagamento()" aria-label="Ganhos de hoje. Abrir a carteira">${avatar}<span><small>Hoje</small><b class="num" id="fx-ent-hoje">${precoParaMoeda(fxSaldoNum(`hoje:${getUsuarioIdAtual()}:${inicioDia.getTime()}`, ganhoHoje, () => document.getElementById("fx-ent-hoje"), (el, x) => {
+      el.textContent = precoParaMoeda(x);
+    }))}</b></span></button>
           <div class="flex" style="gap:8px"><span id="fx-ent-meta">${fxMetaBotaoHtml()}</span><button type="button" class="ab-btn fx-ent-bell fx-sino" onclick="abrirPainelNotificacoes()" aria-label="Notifica\xE7\xF5es">${FX.ic("bell", 20)}${fxSinoBadgeHtml()}</button></div>
         </div>
         ${fxPillOnlineEntregador()}
@@ -27651,6 +27904,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
     const dados = payloadUsuario || entregadorHomeCache || window.usuarioLogado || {};
     const saldo = Number(dados?.financeiro?.saldo || 0);
     const headerHtml = renderHeaderGlobal("entregador", saldo);
+    if (dados?.financeiro) fxSaldoPartida("cart:" + getUsuarioIdAtual(), saldo);
     const metaDia = obterMetaDiaEntregador(dados);
     const rotasNo = dados?.rotas || {};
     const clientesNo = dados?.clientes || {};
