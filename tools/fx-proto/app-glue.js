@@ -151,6 +151,12 @@ window.fxAvancarCadastro = function () {
 };
 
 window.fxFinalizarCadastro = function () {
+  // Recarregou no último passo: a senha não é guardada, então pede de novo no passo dela.
+  if (!document.getElementById('fx-cad-senha-bloco')?.classList.contains('hidden') && !document.getElementById('pass-cad')?.value) {
+    window.mostrarPassoAuth?.('cadastro-dados');
+    fxMostrarErrosCadastro('dados', fxErrosPassoCadastro('dados'));
+    return;
+  }
   const erros = fxErrosPassoCadastro('endereco');
   fxMostrarErrosCadastro('endereco', erros);
   if (erros.length) return;
@@ -250,7 +256,8 @@ function fxRotaRodape() {
 window.fxRotaRodape = fxRotaRodape;
 // "Expira em 29:59" do Pix da rota: o Pix vale 30 min a partir de quando o código aparece.
 (function () {
-  let fim = 0, timer = null;
+  let fim = 0, timer = null, forcado = 0;
+  window.fxRotaPixFim = (v) => { if (v) forcado = v; return fim; }; // Pix devolvido depois de recarregar mantém o prazo dele
   function pintar() {
     const box = document.getElementById('fx-rota-pix-expira'); const t = document.getElementById('fx-rota-pix-expira-t');
     if (!box || !t) return;
@@ -265,7 +272,7 @@ window.fxRotaRodape = fxRotaRodape;
     if (!code) return;
     new MutationObserver(() => {
       const txt = (code.textContent || '').trim();
-      if (txt && txt !== '--' && txt.length > 20) { fim = Date.now() + 30 * 60000; if (!timer) timer = setInterval(pintar, 1000); }
+      if (txt && txt !== '--' && txt.length > 20) { fim = forcado || Date.now() + 30 * 60000; forcado = 0; if (!timer) timer = setInterval(pintar, 1000); }
       else { fim = 0; }
       pintar();
     }).observe(code, { childList: true, characterData: true, subtree: true });
@@ -311,13 +318,40 @@ window.fxColetaModo = (m) => {
   }
   window.fxColetaPintar();
 };
+// Lê (sem argumento) ou devolve o "Quando coletar" escolhido.
+window.fxColetaEstado = (e) => {
+  const v = (id) => document.getElementById(id)?.value || '';
+  const hoje = new Date().toDateString();
+  if (!e) return { modo: fxColetaM, dia: v('fx-coleta-dia'), hora: v('fx-coleta-hora'), hoje };
+  window.fxColetaModo(e.modo || 'agora');
+  if (e.modo !== 'agenda' || e.hoje !== hoje) return e;
+  document.getElementById('fx-coleta-dia').value = e.dia; document.getElementById('fx-coleta-hora').value = e.hora;
+  window.fxColetaPintar();
+  return e;
+};
+// Põe a rota no passo "coleta" ou "pagamento" (a rota já está calculada).
+window.fxRotaNoPasso = (passo) => {
+  window.fxMontarOrdemRota();
+  const coleta = passo === 'coleta';
+  document.getElementById('rota-flow-step-2').classList.toggle('hidden', coleta);
+  document.getElementById('fx-rota-step-coleta').classList.toggle('hidden', !coleta);
+  if (coleta) fxRotaCabecalho('Passo 2 de 3 · Coleta e ordem', 'Criar rota', 'Ir para pagamento');
+  else { fxRotaCabecalho('Passo 3 de 3', 'Pagamento', null); document.getElementById('rota-flow-action-btn').textContent = 'Já paguei · publicar rota'; window.fxPintarResumoPagamentoRota?.(); }
+  fxRotaRodape();
+};
 window.fxAcaoRota = async function () {
   if (fxVis('fx-rota-step-coleta')) {
     if (fxColetaM === 'agenda' && !window.fxColetaEm()) { window.notificarErro?.('Escolha um horário de coleta que ainda não passou.'); return; }
     document.getElementById('fx-rota-step-coleta').classList.add('hidden');
     document.getElementById('rota-flow-step-2').classList.remove('hidden');
     fxRotaCabecalho('Passo 3 de 3', 'Pagamento', null);
-    const b = document.getElementById('rota-flow-action-btn'); if (b) b.textContent = 'Já paguei · publicar rota';
+    const b = document.getElementById('rota-flow-action-btn'); if (b) { b.textContent = 'Já paguei · publicar rota'; b.disabled = true; }
+    fxRotaRodape();
+    await window.fxRotaPagamento();
+    if (fxVis('fx-rota-step-coleta')) { window.fxRotaNoPasso('coleta'); return; } // voltou enquanto o Pix era gerado
+    if (!fxVis('rota-flow-step-2')) return;
+    fxRotaCabecalho('Passo 3 de 3', 'Pagamento', null);
+    if (b) b.textContent = 'Já paguei · publicar rota';
     window.fxPintarResumoPagamentoRota?.();
     fxRotaRodape();
     return;
@@ -784,6 +818,7 @@ async function fxPosGoogle(user) {
   if (snap.exists()) return; // já tem conta: o app abre a tela inicial sozinho
   window.fxGoogleCadastro = true;
   if (typeof window.alternarAuth === 'function') window.alternarAuth('cadastrar');
+  window.fxCadRetomarGoogle?.(user.email || '');
   fxModoCadastroGoogle(user);
 }
 window.fxEntrarComGoogle = async function () {

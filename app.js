@@ -2709,11 +2709,11 @@ ${xref}
   document.addEventListener("DOMContentLoaded", ativarModoAdminSeNecessario);
   window.addEventListener("hashchange", ativarModoAdminSeNecessario);
   ativarModoAdminSeNecessario();
-  function fxLimparCampos(raiz) {
+  function fxLimparCampos(raiz, tudo) {
     (raiz || document).querySelectorAll("input, textarea, select").forEach((el) => {
       if (el.type === "hidden") return;
       try {
-        if (el.matches(":autofill")) return;
+        if (!tudo && el.matches(":autofill")) return;
       } catch (_) {
       }
       if (el.type === "checkbox" || el.type === "radio") el.checked = el.defaultChecked;
@@ -2728,11 +2728,33 @@ ${xref}
   document.querySelectorAll("input:not([autocomplete]), textarea:not([autocomplete]), select:not([autocomplete])").forEach((el) => {
     if (!el.closest("#view-auth, #view-recuperar, #view-admin-login")) el.autocomplete = "off";
   });
-  document.addEventListener("DOMContentLoaded", () => fxLimparCampos());
-  window.addEventListener("load", () => ["view-auth", "view-recuperar", "view-admin-login"].forEach((id) => {
+  document.addEventListener("DOMContentLoaded", () => {
+    if (!fxRetomarPronto) fxLimparCampos();
+  });
+  window.addEventListener("load", () => !fxRetomarPronto && ["view-auth", "view-recuperar", "view-admin-login"].forEach((id) => {
     const v = document.getElementById(id);
     if (v) fxLimparCampos(v);
   }));
+  function fxZerarAuth() {
+    ["view-auth", "view-recuperar", "view-admin-login"].forEach((id) => {
+      const v = document.getElementById(id);
+      if (v) fxLimparCampos(v, true);
+    });
+    window.fxLogoArquivo = null;
+    window.fxCadCepCamposDe = "";
+    const logo = document.getElementById("fx-logo-box");
+    if (logo) {
+      logo.dataset.vazio ||= logo.innerHTML;
+      logo.style.backgroundImage = "";
+      logo.innerHTML = logo.dataset.vazio;
+    }
+    document.getElementById("cadastro-aceite-termos")?.classList.remove("on", "fx-on");
+    ["fx-cep-card", "fx-cep-badge", "fx-cep-geral"].forEach((id) => document.getElementById(id)?.classList.add("hidden"));
+    document.querySelectorAll("#view-auth .fx-erro").forEach((x) => x.classList.remove("fx-erro"));
+    document.querySelectorAll("#view-auth .fx-erro-msg").forEach((x) => x.remove());
+    window.fxForcaSenha?.("");
+    window.fxSelecionarTipo?.("loja");
+  }
   var FX_RETOMAR_CHAVE = "fxRetomar";
   function fxRetomarLer() {
     try {
@@ -2749,31 +2771,44 @@ ${xref}
   var fxRetomarPendente = fxRetomarLer();
   var fxRetomarPronto = false;
   var fxRetomarAbrindo = false;
+  var fxRetomarForm = false;
   function fxRetomarAgora() {
     const visto = (id) => {
       const e = document.getElementById(id);
       return !!e && !e.classList.contains("hidden") && getComputedStyle(e).display !== "none";
     };
-    if (modoRastreioPublico) return obterClienteAuth()?.currentUser && !tokenRastreioAtual ? { area: "cliente", aba: clienteAppTabAtual } : null;
+    if (modoRastreioPublico) return fxRetomarCliente();
     const tela = document.querySelector(".view.active")?.id || "";
     const uid = window.usuarioLogado?.id || "";
     if (!uid) {
       const passo = document.querySelector("#view-auth [data-auth-step]:not(.hidden)")?.dataset.authStep || "";
-      if (tela === "view-recuperar" || tela === "view-auth" && passo === "login") return { area: "auth", aba: "entrar" };
-      return tela === "view-auth" && passo.startsWith("cadastro") ? { area: "auth", aba: "cadastrar" } : null;
+      const campos = (id) => fxFormLer(document.getElementById(id));
+      if (tela === "view-recuperar") return { area: "auth", aba: "recuperar", campos: campos("view-recuperar") };
+      if (tela === "view-auth" && passo === "login") return { area: "auth", aba: "entrar", campos: campos("form-entrar"), cad: fxCadGuardado || void 0 };
+      return tela === "view-auth" && passo.startsWith("cadastro") ? {
+        area: "auth",
+        aba: "cadastrar",
+        passo,
+        tipo: window.fxTipoCadastro,
+        cep: window.fxCadCepCamposDe || "",
+        campos: campos("form-cadastrar"),
+        google: !!window.fxGoogleCadastro,
+        aceite: document.getElementById("cadastro-aceite-termos")?.classList.contains("fx-on")
+      } : null;
     }
     if (usuarioEhMaster()) return { area: "app", uid, aba: document.querySelector(".admin-tab.active")?.dataset.tab || "" };
-    const g = { area: "app", uid, tela, y: Math.round(window.scrollY) };
+    const g = { area: "app", uid, tela, y: Math.round(window.scrollY), forms: fxFormsAbertos() };
     if (visto("rotas-painel-historico")) g.aba = "historico";
     if (rotaEntSheetRotaAtual && visto("rotas-entregador-sheet-overlay")) g.det = ["ent", rotaEntSheetRotaAtual.id];
-    else if (chatAtualId && tela === "view-chat") g.det = ["chat", chatAtualId];
+    else if (chatAtualId && tela === "view-chat") g.det = ["chat", chatAtualId, document.getElementById("chat-input-text")?.value || ""];
     else if (trackLojaIdAtual && visto("overlay-tracking-loja")) g.det = ["track", trackLojaIdAtual];
     else if (envioDetalheAtualId && visto("modal-detalhe-envio")) g.det = ["envio", envioDetalheAtualId];
     else if (rotaDetalheAtual && visto("overlay-rota-detalhe")) g.det = ["rota", rotaDetalheAtual.id];
     return g;
   }
   function fxRetomarGuardar() {
-    if (!fxRetomarPronto && !modoRastreioPublico || fxRetomarAbrindo) return;
+    if (!fxRetomarPronto && !modoRastreioPublico || fxRetomarAbrindo || fxRetomarForm) return;
+    if (modoRastreioPublico && fxRetomarPendente && !fxRetomarPronto) return;
     try {
       const g = fxRetomarAgora();
       if (g) sessionStorage.setItem(FX_RETOMAR_CHAVE, JSON.stringify({ ...g, em: Date.now() }));
@@ -2785,13 +2820,19 @@ ${xref}
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) fxRetomarGuardar();
   });
+  var fxRetomarTimer = null;
+  ["input", "click"].forEach((t) => document.addEventListener(t, () => {
+    clearTimeout(fxRetomarTimer);
+    fxRetomarTimer = setTimeout(fxRetomarGuardar, 700);
+  }, true));
   function fxRetomarTela(uid) {
     const g = fxRetomarPendente;
     fxRetomarPendente = null;
     fxRetomarPronto = true;
+    if (uid) fxZerarAuth();
     if (!g || fxAvisosPend) return;
     if (!uid) {
-      if (g.area === "auth" && sessionStorage.getItem("fxGoogleRedirect") !== "1") alternarAuth(g.aba === "cadastrar" ? "cadastrar" : "entrar");
+      if (g.area === "auth" && sessionStorage.getItem("fxGoogleRedirect") !== "1") fxRetomarAuth(g);
       return;
     }
     if (g.area !== "app" || g.uid !== uid) return;
@@ -2803,10 +2844,10 @@ ${xref}
     if (g.aba === "historico" && g.tela === "view-rotas" && window.fxIrRotasEntregador) window.fxIrRotasEntregador("historico");
     else if (telas.includes(g.tela)) navegar(g.tela);
     const tela = document.querySelector(".view.active")?.id;
-    const [tipo, id] = g.det || [];
+    const [tipo, id, texto] = g.det || [];
     const abrir = {
       ent: () => !!window.usuarioLogado?.rotas?.[id] && (abrirSheetRotaEntregador(id), true),
-      chat: () => chatConversasCache.some((c) => c.chatId === id) && (abrirThreadChat(id), true),
+      chat: () => chatConversasCache.some((c) => c.chatId === id) && (abrirThreadChat(id), fxFormPor("chat-input-text", texto), true),
       track: () => rotasHomeCache.some((r) => String(r.id) === String(id)) && (abrirModalTrackingLoja(id), true),
       rota: () => rotasHomeCache.some((r) => String(r.id) === String(id)) && (abrirModalDetalheRota(id), true),
       envio: () => coletarEnviosDaBase().some((e) => e.id === id) && (abrirModalDetalheEnvio(id), true)
@@ -2830,6 +2871,383 @@ ${xref}
       fim();
     }, 300);
     ["pointerdown", "keydown"].forEach((t) => window.addEventListener(t, fim, true));
+    if (Array.isArray(g.forms) && g.forms.length) fxFormsDevolver(g.forms, tela);
+  }
+  var fxDormir = (ms) => new Promise((r) => setTimeout(r, ms));
+  function fxFormLer(raiz) {
+    if (!raiz) return [];
+    return [...raiz.querySelectorAll("input, textarea, select")].map((el, i) => {
+      if (["password", "file", "hidden"].includes(el.type) || /senha|pass-|codigo|code/i.test(el.id)) return null;
+      return [el.id || i, el.type === "checkbox" || el.type === "radio" ? el.checked : el.value];
+    }).filter(Boolean);
+  }
+  function fxFormEscrever(raiz, campos) {
+    if (!raiz || !Array.isArray(campos)) return;
+    const todos = [...raiz.querySelectorAll("input, textarea, select")];
+    campos.forEach(([ref, v]) => {
+      const el = typeof ref === "number" ? todos[ref] : todos.find((x) => x.id === ref);
+      if (!el || ["password", "file", "hidden"].includes(el.type)) return;
+      if (typeof v === "boolean") el.checked = v;
+      else el.value = v;
+    });
+  }
+  function fxFormPor(id, v) {
+    const el = document.getElementById(id);
+    if (el && v !== void 0 && v !== null) el.value = v;
+  }
+  var fxCadGuardado = null;
+  function fxRetomarAuth(g) {
+    if (g.aba === "recuperar") {
+      navegar("view-recuperar");
+      fxFormEscrever(document.getElementById("view-recuperar"), g.campos);
+      return;
+    }
+    if (g.aba !== "cadastrar" || g.google) {
+      alternarAuth("entrar");
+      if (g.google) fxCadGuardado = g;
+      else {
+        fxCadGuardado = g.cad || null;
+        fxFormEscrever(document.getElementById("form-entrar"), g.campos);
+      }
+      return;
+    }
+    alternarAuth("cadastrar");
+    fxCadDevolver(g);
+  }
+  function fxCadDevolver(g) {
+    window.fxSelecionarTipo?.(g.tipo === "entrega" ? "entrega" : "loja");
+    fxFormEscrever(document.getElementById("form-cadastrar"), g.campos);
+    window.fxCadCepCamposDe = g.cep || "";
+    ["on", "fx-on"].forEach((c) => document.getElementById("cadastro-aceite-termos")?.classList.toggle(c, !!g.aceite));
+    mostrarPassoAuth(g.passo || "cadastro-tipo");
+    window.fxValidarCadastroAoVivo?.();
+  }
+  window.fxCadRetomarGoogle = (email) => {
+    const g = fxCadGuardado;
+    fxCadGuardado = null;
+    if (g && (g.campos || []).some(([id, v]) => id === "fx-cad-email" && v === email)) fxCadDevolver(g);
+  };
+  var fxFormAberto = (id) => {
+    const e = document.getElementById(id);
+    return !!e && e.style.display !== "none" && e.classList.contains("is-open");
+  };
+  var FX_FORM_FIN = ["saque", "pix", "banco"];
+  var FX_FORMS = {
+    meusClientes: {
+      ler: () => fxMcEstado.aberto ? { id: fxMcEstado.clienteId, busca: fxMcEstado.busca, end: fxMcEstado.form ? fxMcLerForm() : null } : null,
+      pronto: (f) => !f.id || clientes.some((c) => c.id === f.id),
+      abrir: async (f) => {
+        await window.fxAbrirMeusClientes();
+        Object.assign(fxMcEstado, { clienteId: f.id || "", busca: f.busca || "", form: f.end || null });
+        window.fxMeusClientesRender();
+      }
+    },
+    escolha: {
+      ler: () => fxFormAberto("modal-seletor-cliente") ? { busca: document.getElementById("buscar-cliente")?.value || "" } : null,
+      pronto: () => clientes.length > 0,
+      abrir: async (f) => {
+        fxFormPor("buscar-cliente", f.busca);
+        await abrirSeletorCliente();
+      }
+    },
+    pedido: {
+      ler: () => {
+        if (!fxFormAberto("modal-envio-detalhes") || document.getElementById("envio-detalhes-conteudo")?.classList.contains("hidden") || envioStepAtual > 3 || !clienteSelecionadoId) return null;
+        const ativo = (sel) => document.querySelector(sel)?.id || "";
+        const r = resumoRevisaoAtual;
+        return {
+          cliente: clienteSelecionadoId,
+          passo: envioStepAtual,
+          campos: fxFormLer(document.getElementById("modal-envio-detalhes")),
+          nome: document.getElementById("card-nome")?.innerText,
+          end: document.getElementById("card-endereco")?.innerText,
+          whats: document.getElementById("card-whatsapp")?.innerText,
+          tam: ativo("#grupo-tamanho-volume .active").replace("sz-", ""),
+          emb: ativo("#grupo-tipo-embalagem .active"),
+          volumes: document.getElementById("fx-volumes")?.textContent,
+          servico: getServicoSelecionadoAtual(),
+          fluxo: tipoFluxoEnvioAtual,
+          veiculo: veiculoSelecionado,
+          preco: veiculoPrecoSelecionado,
+          cobrar: !!document.getElementById("cobranca-entrega-sim")?.classList.contains("active"),
+          formas: ["dinheiro", "pix"].filter((k) => document.getElementById("cobranca-forma-" + k)?.classList.contains("active")),
+          outroEnd: r.destinoPersonalizado ? { destino: r.destino, geo: r.destinoGeo } : null,
+          editandoEnd: !document.getElementById("edicao-destino-envio")?.classList.contains("hidden")
+        };
+      },
+      pronto: (f) => !!getClienteById(f.cliente),
+      abrir: async (f) => {
+        if (document.body.classList.contains("lojista-desktop-mode")) await abrirSeletorCliente();
+        irParaPasso2(f.cliente, f.nome, f.end, f.whats);
+        fxFormEscrever(document.getElementById("modal-envio-detalhes"), f.campos);
+        selecionarTamanho(f.tam || "pp");
+        const emb = document.getElementById(f.emb);
+        if (emb) selecionarEmbalagem("", emb);
+        const vol = document.getElementById("fx-volumes");
+        if (vol && f.volumes) vol.textContent = f.volumes;
+        selecionarTipoFluxoEnvio(f.fluxo);
+        selecionarServico(f.servico);
+        definirCobrancaEntregaAtiva(!!f.cobrar);
+        ["dinheiro", "pix"].forEach((k) => document.getElementById("cobranca-forma-" + k)?.classList.toggle("active", (f.formas || []).includes(k)));
+        if (f.outroEnd) {
+          Object.assign(resumoRevisaoAtual, { destino: f.outroEnd.destino, destinoGeo: f.outroEnd.geo, destinoPersonalizado: true });
+          document.getElementById("destino-personalizado-badge")?.classList.remove("hidden");
+        }
+        document.getElementById("edicao-destino-envio")?.classList.toggle("hidden", !f.editandoEnd);
+        selecionarVeiculo(f.veiculo || "Moto", f.preco);
+        if (f.passo < 2) return;
+        await carregarPrecoLivreDoUsuario(getUsuarioIdAtual());
+        await irParaVeiculos();
+        if (envioStepAtual !== 2) return;
+        selecionarVeiculo(f.veiculo || "Moto");
+        if (f.passo < 3) return;
+        await irParaRevisao();
+        const livre = (f.campos || []).find(([id]) => id === "rev-frete-livre-input")?.[1];
+        if (envioStepAtual === 3 && livre && lojaTemPrecoLivre()) {
+          fxFormPor("rev-frete-livre-input", livre);
+          fxFreteLivreRevisao(livre);
+        }
+      }
+    },
+    cliente: {
+      ler: () => fxFormAberto("modal-novo-cliente") ? { id: clienteEmEdicaoId, campos: fxFormLer(document.getElementById("modal-novo-cliente")), manual: !document.getElementById("new-cli-cidade")?.readOnly, geo: fxGeoPendenteValido() } : null,
+      pronto: (f) => !f.id || clientes.some((c) => c.id === f.id),
+      abrir: async (f) => {
+        if (f.id) abrirEditarCliente(f.id);
+        else abrirNovoCliente();
+        await fxDormir(30);
+        fxFormEscrever(document.getElementById("modal-novo-cliente"), f.campos.filter(([id]) => id !== "new-cli-busca"));
+        liberarCidadeEstadoManual(!!f.manual);
+        fxGeoPendenteCliente = f.geo || null;
+        window.fxCepClienteSincronizar?.();
+        fxAtualizarBotaoPino();
+      }
+    },
+    rota: {
+      ler: () => {
+        if (overlayRota?.style.display !== "flex" || !sheetRota?.classList.contains("show") || rotaModalStep > 2) return null;
+        const folha = document.getElementById("fx-coleta-sheet");
+        return {
+          ids: [...rotaSelecaoIds],
+          passo: rotaModalStep === 1 ? "pacotes" : document.getElementById("fx-rota-step-coleta")?.classList.contains("hidden") ? "pagamento" : "coleta",
+          local: fxColetaLocal,
+          quando: window.fxColetaEstado?.(),
+          folha: folha ? fxFormLer(folha) : null,
+          draft: rotaModalStep === 2 ? rotaDraftAtual : null,
+          pixAte: window.fxRotaPixFim?.() || 0
+        };
+      },
+      pronto: (f, n) => {
+        const l = coletarEnviosPendentesParaRota();
+        const achou = f.ids.filter((id) => l.some((p) => p.id === id)).length;
+        return f.ids.length ? achou === f.ids.length || achou > 0 && n > 12 : l.length > 0;
+      },
+      abrir: async (f) => {
+        openModal();
+        fxColetaLocal = f.local || null;
+        const aqui = new Set(rotaPendentesCache.map((p) => p.id));
+        f.ids.filter((id) => aqui.has(id)).forEach((id) => rotaSelecaoIds.add(id));
+        renderListaPendentesRota();
+        renderEtapaModalRota();
+        window.fxRotaRodape?.();
+        window.fxColetaEstado?.(f.quando);
+        const d = f.draft;
+        if (!d || rotaSelecaoIds.size !== f.ids.length) return;
+        const pix = d.pagamentoMercadoPago?.pixCode;
+        if (pix && f.pixAte > Date.now()) fxRotaPixDevolver(d, f.pixAte);
+        else if (f.passo === "coleta") await irParaPagamentoRota(true);
+        else await fxRotaPagamento();
+        if (rotaModalStep !== 2) return;
+        window.fxRotaNoPasso?.(f.passo);
+        if (f.folha && f.passo === "coleta") {
+          fxTrocarColetaRota();
+          fxFormEscrever(document.getElementById("fx-coleta-sheet"), f.folha);
+        }
+      }
+    },
+    perfil: {
+      ler: () => fxFormAberto("overlay-perfil") ? { campos: fxFormLer(document.getElementById("sheet-perfil")) } : null,
+      abrir: async (f) => {
+        abrirModalPerfil();
+        fxFormEscrever(document.getElementById("sheet-perfil"), f.campos);
+      }
+    },
+    endereco: {
+      ler: () => fxFormAberto("modal-endereco") ? { campos: fxFormLer(document.getElementById("modal-endereco")) } : null,
+      abrir: async (f) => {
+        abrirModalEndereco();
+        fxFormEscrever(document.getElementById("modal-endereco"), f.campos);
+        fxAtualizarMapaEndereco();
+      }
+    },
+    contaPc: {
+      ler: () => {
+        const abertos = ["acc-dados-conta", "acc-endereco"].filter((k) => document.getElementById(k + "-body")?.classList.contains("hidden") === false);
+        return document.body.classList.contains("lojista-desktop-mode") && document.querySelector(".view.active")?.id === "view-perfil" && abertos.length ? { abertos, campos: fxFormLer(document.getElementById("view-perfil")) } : null;
+      },
+      abrir: async (f) => {
+        f.abertos.forEach((k) => document.getElementById(k + "-header")?.click());
+        fxFormEscrever(document.getElementById("view-perfil"), f.campos);
+      }
+    },
+    financeiro: {
+      ler: () => {
+        if (!fxFormAberto("modal-pagamento")) return null;
+        const folha = FX_FORM_FIN.find((k) => {
+          const e = document.getElementById("fx-fin-folha-" + k);
+          return e && !e.classList.contains("hidden");
+        }) || "";
+        return { folha, campos: folha ? fxFormLer(document.getElementById("fx-fin-folha-" + folha)) : [] };
+      },
+      abrir: async (f) => {
+        window.abrirPagamento();
+        if (!f.folha) return;
+        await carregarDadosPagamento();
+        if (f.folha === "saque" && await fxSaqueTrava().catch(() => "")) return;
+        window.fxFinFolha(f.folha);
+        fxFormEscrever(document.getElementById("fx-fin-folha-" + f.folha), f.campos);
+        window.fxSaqueResumo?.();
+      }
+    },
+    chamado: {
+      ler: () => {
+        const e = document.getElementById("chamado-mensagem");
+        return e?.offsetParent ? { txt: e.value, cat: document.getElementById("chamado-categoria")?.value, rota: document.getElementById("chamado-rota")?.value } : null;
+      },
+      abrir: async (f) => {
+        alternarAccordionSuporteChamados();
+        fxFormPor("chamado-mensagem", f.txt);
+        fxFormPor("chamado-categoria", f.cat);
+        for (let i = 0; f.rota && i < 20; i++) {
+          if ([...document.getElementById("chamado-rota")?.options || []].some((o) => o.value === f.rota)) {
+            fxFormPor("chamado-rota", f.rota);
+            break;
+          }
+          await fxDormir(250);
+        }
+      }
+    },
+    anuncio: {
+      ler: () => fxAds.aberto && fxAds.form ? {
+        midia: fxMid.tipo,
+        arquivos: !!fxMidCapa(),
+        perguntas: document.querySelectorAll("#fx-quiz-pergs .fx-quiz-p").length,
+        chips: [...document.querySelectorAll("#fx-ads-loja [data-grupo] .chip.on")].map((c) => [c.parentElement.dataset.grupo, c.dataset.v]),
+        campos: ["fx-ads-titulo", "fx-ads-link", "fx-ads-cupom", "fx-ads-cupom-txt"].map((id) => [id, document.getElementById(id)?.value || ""]),
+        quiz: fxFormLer(document.getElementById("fx-quiz-pergs"))
+      } : null,
+      abrir: async (f) => {
+        fxAdsLojaAbrir();
+        fxAdsCriar();
+        fxMidTipo(f.midia);
+        const raiz = document.getElementById("fx-ads-loja");
+        for (let i = 1; i < f.perguntas; i++) fxQuizMais();
+        fxFormEscrever(raiz, f.campos);
+        fxFormEscrever(document.getElementById("fx-quiz-pergs"), f.quiz);
+        f.chips.forEach(([g, v]) => {
+          const b = [...raiz.querySelectorAll(`[data-grupo="${g}"] .chip`)].find((c) => c.dataset.v === v);
+          if (b) fxAdsChip(b);
+        });
+        if (f.arquivos) window.fxToast?.(f.midia === "video" ? "Escolha o v\xEDdeo de novo." : "Escolha a imagem de novo.");
+      }
+    }
+  };
+  function fxFormsAbertos() {
+    const l = [];
+    Object.entries(FX_FORMS).forEach(([k, def]) => {
+      try {
+        const d = def.ler();
+        if (d) l.push({ k, d });
+      } catch (err) {
+        console.warn("Formul\xE1rio n\xE3o guardado:", k, err);
+      }
+    });
+    return l.some((x) => x.k === "pedido") ? l.filter((x) => x.k !== "escolha") : l;
+  }
+  async function fxFormsDevolver(forms, tela) {
+    fxRetomarForm = true;
+    try {
+      await fxDormir(420);
+      for (const { k, d } of forms) {
+        const def = FX_FORMS[k];
+        if (!def) continue;
+        let n = 0;
+        while (def.pronto && !def.pronto(d, n) && n < 66) {
+          if (document.querySelector(".view.active")?.id !== tela) return;
+          n++;
+          await fxDormir(300);
+        }
+        if (document.querySelector(".view.active")?.id !== tela) return;
+        if (n < 66) await def.abrir(d);
+      }
+    } catch (err) {
+      console.warn("Formul\xE1rio n\xE3o devolvido:", err);
+    } finally {
+      fxRetomarForm = false;
+    }
+  }
+  function fxRotaPixDevolver(d, ate) {
+    const pg = d.pagamentoMercadoPago;
+    rotaDraftAtual = d;
+    rotaPixCodigoRawAtual = pg.pixCode;
+    window.fxRotaPixFim?.(ate);
+    const por = (id, t) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = t;
+    };
+    por("rota-pix-code", pg.pixCode);
+    por("rota-pix-qtd", d.qtd);
+    por("rota-pix-total", precoParaMoeda(d.valorRestantePix > 0 ? d.valorRestantePix : d.totalFrete));
+    const saldo = document.getElementById("rota-saldo-pagamento-card");
+    if (saldo) saldo.style.display = "none";
+    setTicketPagamentoPixRota(pg.ticketUrl || "");
+    setRotaPixQrImg(pg.qrCodeBase64 || "");
+    atualizarAvisoAmbientePix();
+    setStatusPagamentoPixRota("Pix gerado com sucesso. Aguardando pagamento...", "pending");
+    rotaModalStep = 2;
+    renderEtapaModalRota();
+  }
+  function fxRetomarCliente() {
+    const uid = obterClienteAuth()?.currentUser?.uid || "";
+    const completar = document.getElementById("form-cliente-completar");
+    const g = { area: "cliente", uid };
+    if (completar?.offsetParent) return { ...g, completar: fxFormLer(completar) };
+    if (fxRetomarPendente?.completar && fxRetomarPendente.uid === uid) return fxRetomarPendente;
+    if (tokenRastreioAtual) return null;
+    if (!uid) {
+      const fone = document.getElementById("fx-cla-fone")?.value || fxCla.fone;
+      return fone ? { ...g, fone } : null;
+    }
+    g.aba = clienteAppTabAtual;
+    const visivel = (id) => !!document.getElementById(id)?.offsetParent;
+    const raiz = document.getElementById(visivel("cliente-suporte-mensagem") ? "modal-info-perfil" : "fx-cli-folha");
+    g.folha = visivel("cliente-suporte-mensagem") ? "suporte" : visivel("cliente-perfil-nome") ? "dados" : visivel("cliente-perfil-cep") ? "endereco" : "";
+    if (g.folha) g.campos = fxFormLer(raiz);
+    return g;
+  }
+  async function fxRetomarClienteTela(uid) {
+    const g = fxRetomarPendente;
+    if (fxRetomarPronto) return;
+    fxRetomarPronto = true;
+    if (g?.area !== "cliente" || g.uid !== uid || !g.folha) return;
+    fxRetomarForm = true;
+    try {
+      for (let i = 0; g.folha === "endereco" && !clienteEnderecoAtual && i < 15; i++) await fxDormir(200);
+      abrirSheetPerfilCliente(g.folha);
+      fxFormEscrever(document.getElementById(g.folha === "suporte" ? "modal-info-perfil" : "fx-cli-folha"), g.campos);
+      if (g.folha === "endereco") {
+        fxCliEndCepDe = (document.getElementById("cliente-perfil-cep")?.value || "").replace(/\D/g, "");
+        fxCliEndResumo();
+      }
+    } finally {
+      fxRetomarForm = false;
+    }
+  }
+  function fxRetomarCompletar() {
+    const g = fxRetomarPendente;
+    if (!g?.completar || g.uid !== (obterClienteAuth()?.currentUser?.uid || "")) return;
+    fxRetomarPendente = null;
+    fxFormEscrever(document.getElementById("form-cliente-completar"), g.completar);
   }
   var modoRastreioPublico = false;
   var tokenRastreioAtual = "";
@@ -3500,6 +3918,7 @@ ${xref}
     const modal = document.getElementById("modal-novo-cliente");
     if (!modal) return;
     setTimeout(() => window.fxMeusClientesRender?.(), 300);
+    resetClienteForm();
     modal.classList.remove("is-open");
     setTimeout(() => {
       modal.style.display = "none";
@@ -3660,6 +4079,14 @@ ${xref}
     if (volEl) volEl.textContent = "1";
     resetarCobrancaEntregaFormulario();
     selecionarTipoFluxoEnvio("entrega");
+    selecionarTamanho("pp");
+    selecionarEmbalagem("caixa", document.getElementById("emb-caixa"));
+    selecionarServico("Standard");
+    document.getElementById("v-moto")?.classList.remove("disabled");
+    selecionarVeiculo("Moto");
+    document.querySelectorAll("#edicao-destino-envio input").forEach((el) => {
+      el.value = "";
+    });
     if (cliente && !resumoRevisaoAtual.destinoGeo) {
       garantirGeoClienteSelecionado().catch(() => {
       });
@@ -17829,7 +18256,19 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     q("cep").focus();
   }
   window.fxTrocarColetaRota = fxTrocarColetaRota;
-  async function irParaPagamentoRota() {
+  async function fxRotaPagamento() {
+    const q = window.fxColetaEstado?.() || {};
+    const sig = JSON.stringify([[...rotaSelecaoIds].sort(), fxColetaLocal?.texto || "", q.modo, q.modo === "agenda" ? [q.dia, q.hora] : 0]);
+    const d = rotaDraftAtual;
+    if (d?.pagSig === sig && d.pagamentoMercadoPago?.pixCode && window.fxRotaPixFim?.() > Date.now()) {
+      renderEtapaModalRota();
+      return;
+    }
+    await irParaPagamentoRota();
+    if (rotaDraftAtual) rotaDraftAtual.pagSig = sig;
+  }
+  window.fxRotaPagamento = fxRotaPagamento;
+  async function irParaPagamentoRota(semPix = false) {
     if (!await fxColetaConferir()) return;
     const selecionados = rotaPendentesCache.filter((item) => rotaSelecaoIds.has(item.id));
     if (!selecionados.length) {
@@ -17922,6 +18361,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       setStatusPagamentoPixRota('Saldo cobre o valor total. Use "Pagar com saldo" acima.', "approved");
       return;
     }
+    if (semPix) return;
     setStatusPagamentoPixRota("Gerando cobran\xE7a Pix no Mercado Pago...", "loading");
     try {
       const pixPagamento = await criarPagamentoPixMercadoPago(rotaDraftAtual);
@@ -18078,7 +18518,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   function obterClienteDb() {
     return obterClienteAuthApp().database();
   }
-  var fxCla = { passo: "fone", fone: "", email: "", aviso: "", indo: false };
+  var fxCla = { passo: "fone", fone: fxRetomarPendente?.area === "cliente" && fxRetomarPendente.fone || "", email: "", aviso: "", indo: false };
   var fxCliPendente = null;
   function fxClaFone(v) {
     let d = String(v || "").replace(/\D/g, "");
@@ -18198,6 +18638,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   function fxClaPronto() {
     Object.assign(fxCla, { passo: "fone", fone: "", email: "", aviso: "" });
     fxCliPendente = null;
+    const cadastro = document.getElementById("form-cliente-completar");
+    if (cadastro) fxLimparCampos(cadastro, true);
     clienteAppTabAtual = "pedidos";
     fecharModalClienteAuth();
     atualizarUiClienteAuth();
@@ -18273,6 +18715,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       }).catch(() => {
       });
     }
+    fxRetomarCompletar();
   }
   function fxClaPreencherEndereco(end) {
     const campos = {
@@ -18440,6 +18883,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (!user) {
       limparEstadoCliente();
       fxCliVisitante();
+      fxRetomarClienteTela("");
       deslogado.style.display = "flex";
       if (!tokenRastreioAtual) renderBemVindoClienteDeslogado();
       return;
@@ -18450,11 +18894,13 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         limparEstadoCliente();
         fxCliPendente = dados?.tipo === "cliente" ? { nome: dados.nome || "", whatsapp: String(dados.whatsapp || "") } : null;
         fxCliVisitante();
+        fxRetomarClienteTela("");
         deslogado.style.display = "flex";
         if (!tokenRastreioAtual) renderBemVindoClienteDeslogado();
         return;
       }
       clienteDadosAtual = { id: user.uid, ...dados || {} };
+      setTimeout(() => fxRetomarClienteTela(user.uid), 0);
       logado.innerHTML = fxCliEuHtml();
       logado.style.display = "flex";
       deslogado.style.display = "none";
@@ -23102,7 +23548,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
   }
   async function acaoPrincipalModalRota() {
     if (rotaModalStep === 1) {
-      await irParaPagamentoRota();
+      await irParaPagamentoRota(true);
       return;
     }
     if (rotaModalStep === 2) {
@@ -23654,6 +24100,11 @@ Pague usando a chave Pix dele (veja no in\xEDcio da tela) e aguarde ele confirma
   function fecharSeletorCliente() {
     const modal = document.getElementById("modal-seletor-cliente");
     if (!modal) return;
+    const busca = document.getElementById("buscar-cliente");
+    if (busca?.value) {
+      busca.value = "";
+      renderClientes("");
+    }
     fecharSwipesClientesSelector();
     modal.classList.remove("is-open");
     setTimeout(() => {
@@ -25076,6 +25527,7 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
   async function abrirThreadChat(chatId) {
     const conversa = chatConversasCache.find((c) => c.chatId === chatId);
     if (!conversa) return;
+    if (chatAtualId !== chatId) fxFormPor("chat-input-text", "");
     chatAtualId = chatId;
     window.__fxChatConversa = conversa;
     const title = document.getElementById("chat-thread-title");
@@ -26789,6 +27241,8 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
     aplicarTipoCadastroNaTela();
   }
   function mostrarPassoAuth(passo) {
+    const antes = document.querySelector("#view-auth [data-auth-step]:not(.hidden)")?.dataset.authStep || "";
+    if (antes.startsWith("cadastro") && !passo.startsWith("cadastro")) fxZerarAuth();
     document.querySelectorAll("#view-auth [data-auth-step]").forEach((el) => {
       el.classList.toggle("hidden", el.getAttribute("data-auth-step") !== passo);
       el.querySelectorAll(".body").forEach((b) => {
