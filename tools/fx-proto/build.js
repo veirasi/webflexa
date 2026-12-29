@@ -1571,7 +1571,7 @@ body:has(#splash-screen:not([style*="display: none"])) #fx-demo-btn{display:none
 @property --sp-r{syntax:'<length>';inherits:false;initial-value:0px}
 #splash-screen{--sp-a:#0e0a1c;--sp-b:#6a3df0;display:block;overflow:hidden;background:var(--sp-a)!important;transition:none}
 #splash-screen *{box-sizing:border-box}
-#splash-screen .sp-cena{--w:clamp(120px,40vw,168px);position:absolute;left:50%;top:50%;width:var(--w);height:var(--w);margin:calc(var(--w)/-2) 0 0 calc(var(--w)/-2)}
+#splash-screen .sp-cena{--w:clamp(94px,31vw,130px);position:absolute;left:50%;top:50%;width:var(--w);height:var(--w);margin:calc(var(--w)/-2) 0 0 calc(var(--w)/-2)}
 #splash-screen .sp-cena svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #splash-screen .sp-cor{position:absolute;left:69.3%;top:81.2%;width:260vmax;height:260vmax;margin:-130vmax 0 0 -130vmax;border-radius:50%;background:var(--sp-b);transform:scale(0);animation:spCor .6s cubic-bezier(.2,.7,.2,1) .46s forwards}
 #splash-screen .sp-vento{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(51.3deg)}
