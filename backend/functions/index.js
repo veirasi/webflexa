@@ -3377,6 +3377,8 @@ async function acaoRotaServer(requester, body) {
       await avisarServer(quem, { tipo: 'rota_liberada', titulo: 'Rota removida de você', mensagem: `A loja liberou a rota #${rotaId} para outro entregador por falta de andamento.`, rotaId });
       return { ok: true };
     }
+    // Com pacote na mão a rota não volta para a lista: só dá para desistir antes de coletar.
+    if (rota.coletaConfirmada === true || pedidos.some((p) => ['entregue', 'devolvido'].includes(p.estado) || p.dados.retiradaConfirmada === true)) throw erroDinheiro('coletado');
     await soltarRotaServer(lojaUid, rotaId, livro);
     const falta = await registrarFaltaServer(eu, lojaUid, rotaId, 'desistiu');
     await avisarServer(lojaUid, { tipo: 'rota_desistencia', titulo: 'O entregador saiu da rota', mensagem: `${nomeEnt} desistiu da rota #${rotaId}. Ela voltou para a lista.`, rotaId });

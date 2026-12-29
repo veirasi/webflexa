@@ -7642,6 +7642,7 @@ function fxAcaoErro(err, padrao) {
         entregue: 'Este pedido já foi entregue.',
         devolvido: 'Este pedido já voltou para a loja.',
         devolucao: 'Há um pacote em devolução nesta rota.',
+        coletado: 'Você já coletou. Se houver um problema, toque em Relatar problema.',
         sem_coleta: 'Confirme a coleta na loja primeiro.',
         chegou: 'Você já chegou. Conclua com o código ou toque em Não consegui entregar.',
         ja_pago: 'O cliente já pagou nesta entrega. Conclua com o código.',
@@ -8139,6 +8140,12 @@ function fxCorridaAberta(rotaId, pac, idx) {
 // Passo obrigatorio entre aceitar a rota e "Iniciar Corrida" ate o cliente:
 // o entregador precisa ir na loja e confirmar com codigo que retirou os
 // pacotes fisicamente. Ver memoria project-flexa-cobranca-entrega-dinheiro.
+// Desistir só antes de coletar (dono, 29/12): na coleta com o cliente, antes da primeira retirada.
+function fxPodeDesistir() {
+    return !!rotaEntSheetPacotes.length && rotaEntSheetPacotes.every((p, i) => p?.tipoFluxo === 'coleta_reversa' && !p.retiradaConfirmada && !pacoteConcluidoOuCanceladoNoSheet(rotaEntSheetRotaAtual?.id, p, i)) && normalizarStatusRotaFiltro(rotaEntSheetRotaAtual?.status || '') === 'EM_ROTA';
+}
+async function fxEntDesistir() { if (rotaEntSheetRotaAtual) await desistirRotaEntregador({ ...rotaEntSheetRotaAtual }); }
+window.fxEntDesistir = fxEntDesistir;
 function rotaPrecisaConfirmarColeta(rotaObj) {
     if (!rotaObj) return false;
     // Coleta reversa não passa por aqui (bug corrigido 2026-09-26): não tem
@@ -8250,6 +8257,7 @@ function fxColetaHtml(rotaObj, nomeLoja, enderecoLoja, pacotes) {
         <div class="sec"><h2>Confira os pacotes</h2><span class="tiny muted"><b style="color:var(--ink)" id="fx-coleta-conf">${pacotes.filter((p, i) => conferidos.includes(chave(p, i))).length}</b> de ${pacotes.length}</span></div>
         <div class="list">${linhas || '<p class="muted tiny" style="padding:12px">Nenhum pacote nesta rota.</p>'}</div>
         <button type="button" class="btn btn-md btn-line mt12" onclick="relatarProblemaRota()">${FX.ic('alert', 18)} Relatar problema</button>
+        <button type="button" class="btn btn-md btn-danger mt12" onclick="fxEntDesistir()">Desistir da rota</button>
       </div>
       <div class="foot"><button type="button" class="btn btn-primary" onclick="fxEntAbrirPainel('coleta')">Digitar código da loja</button></div>
     </div></div>`;
@@ -8478,7 +8486,7 @@ function fxEntregaHtml(d) {
         ${d.aCaminho ? `<div class="g3 mt12 fx-ent-contato">${contato}${d.ehRetirada ? '' : `<button type="button" class="btn btn-md btn-ghost" onclick="fxEntAbrirPainel('espera')" aria-label="Espera">${FX.ic('clock', 18)}</button>`}</div>` : ''}
         ${d.cobrancaHtml ? `<div class="fx-entrega-legado mt12">${d.cobrancaHtml}</div>` : ''}
         <div class="fx-entrega-legado mt12" id="fx-entrega-acoes">${d.footerPrincipal}</div>
-        <div class="fx-entrega-links"><button type="button" onclick="relatarProblemaRota()">${FX.ic('alert', 15)} Relatar problema</button>${d.podeDevolver ? `<button type="button" onclick="iniciarFluxoDevolucao()">Não consegui entregar</button>` : ''}</div>
+        <div class="fx-entrega-links"><button type="button" onclick="relatarProblemaRota()">${FX.ic('alert', 15)} Relatar problema</button>${d.podeDevolver ? `<button type="button" onclick="iniciarFluxoDevolucao()">Não consegui entregar</button>` : ''}${fxPodeDesistir() ? '<button type="button" onclick="fxEntDesistir()">Desistir da rota</button>' : ''}</div>
         ${d.total > 1 ? `<div class="ent-sheet-dots fx-entrega-dots">${d.dots}</div>` : ''}
       </div>
     </div></div>`;
@@ -12445,7 +12453,7 @@ async function desistirRotaEntregador(rota) {
         alert('Só é possível desistir de rotas que estejam em rota.');
         return;
     }
-    const lojistaUid = rota?.origemLojistaUid || rota?.lojistaId || rota?.lojistaUid;
+    const lojistaUid = obterLojistaUidDaRota(rota, {});
     if (!lojistaUid) {
         alert('Não foi possível identificar o lojista desta rota.');
         return;
@@ -12456,7 +12464,7 @@ async function desistirRotaEntregador(rota) {
         await fxDialogo({ icone: 'box', tom: 'amber', titulo: 'Devolução em andamento', texto: 'Você está com um pacote em devolução. Leve-o de volta à loja e confirme o código antes de desistir da rota.', botaoCancelar: 'Fechar', botaoOk: 'Entendi' });
         return;
     }
-    if (!await fxConfirmar('A rota volta para a lista e conta como falta. Com 3 faltas na semana, novas rotas ficam pausadas.', { titulo: 'Desistir da rota?', botaoOk: 'Desistir', tom: 'danger', icone: 'alert' })) {
+    if (!await fxConfirmar('Conta como falta. Na 3ª falta da semana, novas rotas ficam pausadas.', { titulo: 'Desistir da rota?', botaoOk: 'Desistir', tom: 'danger', icone: 'alert' })) {
         return;
     }
 
@@ -12474,6 +12482,7 @@ async function desistirRotaEntregador(rota) {
         renderHistoricoRotasEntregador();
         renderizarDashboardEntregador(window.usuarioLogado || entregadorHomeCache || {});
         fecharModalDetalheRota();
+        if (String(rotaEntSheetRotaAtual?.id || '') === String(rota.id)) fecharSheetRotaEntregador();
         alert(`Você saiu da rota. ${r.texto || ''}`.trim());
     } catch (err) {
         console.warn('Erro ao desistir da rota:', err);
