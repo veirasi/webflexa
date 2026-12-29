@@ -1580,7 +1580,7 @@ body:has(#splash-screen:not([style*="display: none"])) #fx-demo-btn{display:none
 #splash-screen .sp-flecha{position:absolute;inset:0;transform-origin:70.3% 82.4%;animation:spVoo .62s cubic-bezier(.4,.25,.75,.8) .14s both,spTreme .55s ease-out .76s}
 #splash-screen .sp-rastro{position:absolute;right:29.7%;top:82.4%;width:130vmax;height:5.4%;margin-top:-2.7%;border-radius:99px;background:linear-gradient(90deg,transparent 20%,#ffb02000 40%,#ffb020aa 75%,#fff);transform-origin:100% 50%;transform:rotate(51.3deg);animation:spRastro .28s ease-out .76s forwards}
 #splash-screen .sp-onda{position:absolute;left:69.3%;top:81.2%;width:44%;height:15%;margin:-7.5% 0 0 -22%;border-radius:50%;border:3px solid var(--o,#ffb020);opacity:0;animation:spOnda .7s ease-out var(--d,.76s)}
-#splash-screen .sp-onda.carrega{animation:spOnda 1.3s ease-out 1.55s infinite}
+#splash-screen .sp-onda.carrega{animation:spOnda 1.3s ease-out 1.45s infinite}
 #splash-screen .sp-lasca{position:absolute;left:69.3%;top:81.2%;width:13%;height:2.6%;margin-top:-1.3%;border-radius:9px;background:var(--c,#ffb020);opacity:0;transform-origin:0 50%;animation:spLasca .42s ease-out .76s}
 @keyframes spCor{to{transform:scale(1)}}
 @keyframes spVento{from{transform:translateX(-130vmax)}to{transform:translateX(90vmax)}}

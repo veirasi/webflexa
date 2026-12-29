@@ -3760,7 +3760,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 // Fecha a abertura: espera a flecha cravar (FX_SPLASH_ANIMACAO_MS) e abre o app a partir do alvo.
-const FX_SPLASH_ANIMACAO_MS = 1600;
+const FX_SPLASH_ANIMACAO_MS = 1500;
 const FX_SPLASH_ABRIR_MS = 420;
 function finalizarSplash(elemento) {
     if (!elemento || elemento.dataset.fechando === '1') return;
