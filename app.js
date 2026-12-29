@@ -1944,7 +1944,6 @@
     formatarTamanhoTotalRota: () => formatarTamanhoTotalRota,
     formatarTempoCompacto: () => formatarTempoCompacto,
     formatarTempoPainel: () => formatarTempoPainel,
-    garantirCodigosConfirmacaoEntrega: () => garantirCodigosConfirmacaoEntrega,
     garantirEstimativaAtual: () => garantirEstimativaAtual,
     garantirGeoClienteSelecionado: () => garantirGeoClienteSelecionado,
     garantirPacotesDaRota: () => garantirPacotesDaRota,
@@ -2015,7 +2014,6 @@
     mapearCategoriaEnvio: () => mapearCategoriaEnvio,
     marcarEnviosEmRota: () => marcarEnviosEmRota,
     marcarNotificacaoLida: () => marcarNotificacaoLida,
-    marcarRotaCanceladaSeVazia: () => marcarRotaCanceladaSeVazia,
     marcarSaqueComoPago: () => marcarSaqueComoPago,
     marcarSidebarLojaAtivoPorId: () => marcarSidebarLojaAtivoPorId,
     marcarTodasNotificacoesLidas: () => marcarTodasNotificacoesLidas,
@@ -2090,7 +2088,6 @@
     pararRastreioGpsEntregador: () => pararRastreioGpsEntregador,
     parseDurationSecondsGoogle: () => parseDurationSecondsGoogle,
     parseMensagensChatDoBanco: () => parseMensagensChatDoBanco,
-    persistirEntregaPacoteAtual: () => persistirEntregaPacoteAtual,
     persistirFinanceiroUsuario: () => persistirFinanceiroUsuario,
     podeSelecionarPacoteRota: () => podeSelecionarPacoteRota,
     preencherPerfilEntregador: () => preencherPerfilEntregador,
@@ -3329,7 +3326,8 @@ ${xref}
           try {
             const tokenInfo = (await db.ref(`rastreioToken/${tokenRastreioAtual}`).once("value")).val();
             if (tokenInfo?.rotaId && tokenInfo?.pacoteId) {
-              const pacoteInfo = (await db.ref(`rastreioPublico/${tokenInfo.rotaId}/pacotes/${tokenInfo.pacoteId}`).once("value")).val();
+              await fxLerPrivado(tokenRastreioAtual);
+              const pacoteInfo = fxPrivado[tokenRastreioAtual]?.enderecoDestino ? fxPrivado[tokenRastreioAtual] : (await db.ref(`rastreioPublico/${tokenInfo.rotaId}/pacotes/${tokenInfo.pacoteId}`).once("value")).val();
               if (pacoteInfo?.enderecoDestino) enderecoDestinoRastreioAtual = pacoteInfo.enderecoDestino;
             }
           } catch (e) {
@@ -7700,7 +7698,7 @@ ${xref}
       const historico = Array.isArray(c.historico) ? c.historico : [];
       if (!historico.length) return null;
       const totalGasto = historico.reduce((acc, h) => acc + (Number.isFinite(Number(h.valorFrete)) ? Number(h.valorFrete) : parseMoedaParaNumero(h.valor || 0)), 0);
-      const maisRecente = Math.max(...historico.map((h) => Number(h.criadoEm || 0)));
+      const maisRecente = Math.max(...historico.map((h) => Number(h?.criadoEm || 0)));
       return { nome: (c.nome || "Cliente").toString(), totalGasto, maisRecente };
     }).filter(Boolean);
     const clienteMaisAtivo = statsClientes.length ? statsClientes.reduce((max, cur) => cur.totalGasto > (max?.totalGasto || 0) ? cur : max, null) : null;
@@ -8031,6 +8029,7 @@ ${xref}
       const historico = Array.isArray(cliente?.historico) ? cliente.historico : [];
       const cidadeCliente = (cliente?.cidade || extrairCamposEnderecoCliente(cliente || {}).cidade || "").trim();
       historico.forEach((h, idx) => {
+        if (!h) return;
         const idAtual = h?.id || "envio-" + cliente.id + "-" + idx;
         const codigo = idAtual.replace("envio-", "").slice(-4);
         mapa.set(idAtual, {
@@ -8184,10 +8183,13 @@ ${xref}
   }
   var fxPacotesLojistaRef = null;
   var fxPacotesLojistaCb = null;
+  var fxPararCodigosLojista = null;
   function fxPararListenerPacotesLojista() {
     if (fxPacotesLojistaRef && fxPacotesLojistaCb) fxPacotesLojistaRef.off("value", fxPacotesLojistaCb);
     fxPacotesLojistaRef = null;
     fxPacotesLojistaCb = null;
+    fxPararCodigosLojista?.();
+    fxPararCodigosLojista = null;
   }
   function fxIniciarListenerPacotesLojista(uid) {
     fxPararListenerPacotesLojista();
@@ -8197,6 +8199,7 @@ ${xref}
     const cb = (snap) => {
       if (!window.pacotesRaizCache) window.pacotesRaizCache = {};
       window.pacotesRaizCache[uid] = snap.val() || {};
+      fxJuntarCodigos(uid);
       if (primeira) {
         primeira = false;
         return;
@@ -8211,8 +8214,16 @@ ${xref}
       }
     };
     ref.on("value", cb);
+    const refCod = db.ref(`usuarios/${uid}/codigos`);
+    const cbCod = refCod.on("value", (snap) => {
+      fxCodigosLoja[uid] = snap.val() || {};
+      fxJuntarCodigos(uid);
+      fxAtualizarDetalhesAbertosLojista();
+    }, () => {
+    });
     fxPacotesLojistaRef = ref;
     fxPacotesLojistaCb = cb;
+    fxPararCodigosLojista = () => refCod.off("value", cbCod);
   }
   function fxAtualizarDetalhesAbertosLojista() {
     const ovRota = document.getElementById("overlay-rota-detalhe");
@@ -8268,6 +8279,8 @@ ${xref}
       const snap = await db.ref(`usuarios/${uid}/pacotes`).once("value");
       if (!window.pacotesRaizCache) window.pacotesRaizCache = {};
       window.pacotesRaizCache[uid] = snap.exists() ? snap.val() || {} : {};
+      await fxLerCodigosLoja(uid);
+      fxJuntarCodigos(uid);
     } catch (err) {
       console.warn("Falha ao carregar pacotes raiz", err);
     }
@@ -8294,6 +8307,7 @@ ${xref}
       const historico = Array.isArray(cliente?.historico) ? cliente.historico : [];
       const cidadeCliente = (cliente?.cidade || extrairCamposEnderecoCliente(cliente || {}).cidade || "").trim();
       historico.forEach((h, idx) => {
+        if (!h) return;
         const idEnvio = h?.id || "envio-" + cliente.id + "-" + idx;
         mapa.set(idEnvio, {
           id: idEnvio,
@@ -9583,9 +9597,9 @@ ${xref}
       const lojistaUid = rotaObj?.origemLojistaUid || rotaObj?.lojistaUid || rotaObj?.lojistaId || rotaObj?.uidLojista;
       if (!ids.length || !lojistaUid) return getPacotesDaRota(rotaObj);
       {
-        const snap = await db.ref(`usuarios/${lojistaUid}/pacotes`).once("value");
         window.pacotesRaizCache = window.pacotesRaizCache || {};
-        window.pacotesRaizCache[lojistaUid] = snap.exists() ? snap.val() || {} : {};
+        const lidos = await Promise.all(ids.map((pid) => db.ref(`usuarios/${lojistaUid}/pacotes/${pid}`).once("value").then((x) => [String(pid), x.val()]).catch(() => [String(pid), null])));
+        window.pacotesRaizCache[lojistaUid] = { ...window.pacotesRaizCache[lojistaUid] || {}, ...Object.fromEntries(lidos.filter(([, v]) => v)) };
       }
       const mapa = /* @__PURE__ */ new Map();
       const pacsLojista = window.pacotesRaizCache?.[lojistaUid] || {};
@@ -9617,34 +9631,76 @@ ${xref}
       return getPacotesDaRota(rotaObj);
     }
   }
-  async function garantirCodigosConfirmacaoEntrega(rotaObj, pacotes = []) {
-    const lojistaUid = obterLojistaUidDaRota(rotaObj);
-    if (!lojistaUid || !pacotes.length) return;
-    const updates = {};
-    for (const pac of pacotes) {
-      if (obterCodigoConfirmacaoEsperado(pac)) continue;
-      const pacoteId = obterIdPacoteConfirmacao(pac);
-      if (!pacoteId) continue;
-      let codigoReal = "";
-      try {
-        const snap = await db.ref(`usuarios/${lojistaUid}/pacotes/${pacoteId}/codigoConfirmacaoEntrega`).once("value");
-        codigoReal = (snap.val() || "").toString().trim();
-      } catch (err) {
-      }
-      if (codigoReal) {
-        pac.codigoConfirmacaoEntrega = codigoReal;
-        continue;
-      }
-      const novoCodigo = gerarCodigoConfirmacaoEntrega();
-      pac.codigoConfirmacaoEntrega = novoCodigo;
-      updates[`usuarios/${lojistaUid}/pacotes/${pacoteId}/codigoConfirmacaoEntrega`] = novoCodigo;
+  var fxAcaoFila = Promise.resolve();
+  function fxAcaoRota(acao, dados = {}, rota = rotaEntSheetRotaAtual) {
+    const corpo = { lojistaUid: String(obterLojistaUidDaRota(rota, {}) || ""), rotaId: String(rota?.id || ""), acao, ...dados };
+    const p = fxAcaoFila.then(() => chamarPaymentsProxy("/acao-rota", corpo));
+    fxAcaoFila = p.catch(() => {
+    });
+    return p;
+  }
+  function fxAcaoErro(err, padrao) {
+    const falta = Math.ceil(Number(err?.data?.faltaMs || 0) / 6e4);
+    return {
+      codigo: "C\xF3digo errado. Confira e digite de novo.",
+      tentativas: `Muitas tentativas. Tente de novo em ${falta || 5} min.`,
+      nao_e_sua: "Esta rota n\xE3o est\xE1 mais com voc\xEA.",
+      encerrada: "Esta rota j\xE1 terminou.",
+      cancelado: "A loja cancelou este pedido.",
+      entregue: "Este pedido j\xE1 foi entregue.",
+      devolvido: "Este pedido j\xE1 voltou para a loja.",
+      devolucao: "H\xE1 um pacote em devolu\xE7\xE3o nesta rota.",
+      sem_coleta: "Confirme a coleta na loja primeiro.",
+      chegou: "Voc\xEA j\xE1 chegou. Conclua com o c\xF3digo ou toque em N\xE3o consegui entregar.",
+      ja_pago: "O cliente j\xE1 pagou nesta entrega. Conclua com o c\xF3digo.",
+      ja_registrado: "Este pedido j\xE1 est\xE1 marcado como n\xE3o entregue.",
+      respondido: "Este pedido j\xE1 foi respondido.",
+      em_andamento: "O entregador j\xE1 come\xE7ou esta rota.",
+      limite: "Esta rota j\xE1 tem relatos demais. Fale com o suporte."
+    }[err?.motivo] || padrao;
+  }
+  function fxCodigoFalhou(err, codigo, padrao) {
+    if (err?.motivo === "codigo" && fxEntPainel) {
+      fxEntPainel.erro = codigo;
+      return;
     }
-    if (Object.keys(updates).length) {
-      try {
-        await db.ref().update(updates);
-      } catch (err) {
-        console.warn("Falha ao gerar c\xF3digo de confirma\xE7\xE3o para pacote legado:", err);
-      }
+    alert(fxAcaoErro(err, padrao));
+  }
+  async function fxCodigoEnviar(btnTxt, enviar) {
+    const btn = document.getElementById("fx-ent-codigo-ok");
+    if (fxEntPainel?.indo) return null;
+    if (fxEntPainel) {
+      fxEntPainel.indo = true;
+      fxEntPainel.erro = "";
+    }
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = btnTxt;
+    }
+    try {
+      return await enviar();
+    } finally {
+      if (fxEntPainel) fxEntPainel.indo = false;
+      const b = document.getElementById("fx-ent-codigo-ok");
+      if (b) b.textContent = fxCodInfo()?.acao || b.textContent;
+      fxEntCodigoPintar();
+    }
+  }
+  var fxCodigosLoja = {};
+  function fxJuntarCodigos(uid) {
+    const pacs = window.pacotesRaizCache?.[uid];
+    if (!pacs) return;
+    Object.entries(fxCodigosLoja[uid] || {}).forEach(([id, c]) => {
+      if (pacs[id]) ["codigoConfirmacaoEntrega", "codigoConfirmacaoRetirada", "codigoConfirmacaoDevolucao", "tokenRastreio"].forEach((k) => {
+        if (c?.[k]) pacs[id][k] = c[k];
+      });
+    });
+  }
+  async function fxLerCodigosLoja(uid) {
+    if (!uid || uid !== getUsuarioIdAtual() || usuarioEhEntregador()) return;
+    try {
+      fxCodigosLoja[uid] = (await db.ref(`usuarios/${uid}/codigos`).once("value")).val() || {};
+    } catch (_) {
     }
   }
   async function obterLogoLojista(lojistaUid) {
@@ -9681,7 +9737,6 @@ ${xref}
       pacotes = prepararPacotesRotaEntregador(rotaObj);
     }
     rotaEntSheetPacotes = fxOrdenarPacotesDaRota(pacotes);
-    await garantirCodigosConfirmacaoEntrega(rotaObj, rotaEntSheetPacotes);
     registrarEstadosPacotesRota(rotaObj.id, rotaEntSheetPacotes);
     const primeiroPendente = obterProximoIndicePacotePendente(rotaObj.id, rotaEntSheetPacotes, 0);
     const emCorrida = fxParadaEmCorrida();
@@ -9798,9 +9853,7 @@ ${xref}
         vivas.forEach(([rotaId, a]) => {
           db.ref(`usuarios/${a.lojistaUid}/rotas/${rotaId}/entregadorGeo`).set(payload).catch(() => {
           });
-          db.ref(`usuarios/${uid}/rotas/${rotaId}/entregadorGeo`).set(payload).catch(() => {
-          });
-          db.ref(`rastreioPublico/${rotaId}`).update({ entregadorGeo: payload, atualizadoEm: agora }).catch(() => {
+          db.ref(`rastreioPublico/${rotaId}/entregadorGeo`).set(payload).catch(() => {
           });
         });
       },
@@ -9987,143 +10040,24 @@ ${xref}
       el.textContent = precoParaMoeda(Number(saldo) || 0);
     });
   }
-  async function finalizarRotaSeCompleta(rotaObj, pacotes, { forcarEntregueIdx = -1 } = {}) {
-    const rotaId = String(rotaObj?.id || "").trim();
-    const semDesfecho = { todosPacotesConcluidos: false, statusRota: "EM_ROTA", creditado: false, saldoAtualizado: Number(window.usuarioLogado?.financeiro?.saldo || 0), valorCreditado: 0 };
-    if (!rotaId || !Array.isArray(pacotes) || !pacotes.length) return semDesfecho;
-    const desfechos = pacotes.map((p, idx) => idx === forcarEntregueIdx ? "entregue" : obterDesfechoPacoteNoSheet(rotaId, p, idx));
-    const todosPacotesConcluidos = desfechos.every((d) => d !== "pendente");
-    if (!todosPacotesConcluidos) return { ...semDesfecho, todosPacotesConcluidos: false };
-    const teveEntrega = desfechos.some((d) => d === "entregue" || d === "devolvido");
-    const statusRota = teveEntrega ? "CONCLUIDO" : "CANCELADA";
-    const lojistaUid = obterLojistaUidDaRota(rotaObj, pacotes[0] || {});
-    const uidEntregador = getUsuarioIdAtual();
+  function fxRotaAcompanhar(rotaObj, fim = {}) {
+    const rotaId = String(rotaObj?.id || "");
+    const saldoAgora = Number(window.usuarioLogado?.financeiro?.saldo || 0);
+    if (!rotaId || !fim.concluida) return { todosPacotesConcluidos: false, statusRota: "EM_ROTA", creditado: false, saldoAtualizado: saldoAgora, valorCreditado: 0 };
     const agora = Date.now();
-    const updatesRota = {};
-    if (lojistaUid) {
-      const rotaLojistaPath = `usuarios/${lojistaUid}/rotas/${rotaId}`;
-      updatesRota[`${rotaLojistaPath}/status`] = statusRota;
-      updatesRota[`${rotaLojistaPath}/pagamentoStatus`] = statusRota;
-      updatesRota[`${rotaLojistaPath}/atualizadoEm`] = agora;
-      updatesRota[`${rotaLojistaPath}/concluidaEm`] = agora;
+    const campos = { status: fim.statusRota, pagamentoStatus: fim.statusRota, atualizadoEm: agora, concluidaEm: agora };
+    [window.usuarioLogado, entregadorHomeCache].forEach((u) => {
+      if (u?.rotas?.[rotaId]) u.rotas[rotaId] = { ...u.rotas[rotaId], ...campos };
+    });
+    const saldo = Number.isFinite(Number(fim.saldoAtualizado)) ? Number(fim.saldoAtualizado) : saldoAgora;
+    if (fim.creditado) {
+      [window.usuarioLogado, entregadorHomeCache].forEach((u) => {
+        if (u) u.financeiro = { ...u.financeiro || {}, saldo, atualizadoEm: agora };
+      });
+      pagamentoPerfilCache.saldo = saldo;
+      atualizarWalletChipEntregadorUI(saldo);
     }
-    if (uidEntregador) {
-      const rotaEntregadorPath = `usuarios/${uidEntregador}/rotas/${rotaId}`;
-      updatesRota[`${rotaEntregadorPath}/status`] = statusRota;
-      updatesRota[`${rotaEntregadorPath}/pagamentoStatus`] = statusRota;
-      updatesRota[`${rotaEntregadorPath}/atualizadoEm`] = agora;
-      updatesRota[`${rotaEntregadorPath}/concluidaEm`] = agora;
-    }
-    updatesRota[`rastreioPublico/${rotaId}/statusRota`] = statusRota;
-    updatesRota[`rastreioPublico/${rotaId}/atualizadoEm`] = agora;
-    if (Object.keys(updatesRota).length) {
-      try {
-        await db.ref().update(updatesRota);
-      } catch (err) {
-        console.warn("Falha ao gravar status final da rota:", err);
-      }
-    }
-    if (window.usuarioLogado?.rotas?.[rotaId]) {
-      window.usuarioLogado.rotas[rotaId] = {
-        ...window.usuarioLogado.rotas[rotaId] || {},
-        status: statusRota,
-        pagamentoStatus: statusRota,
-        atualizadoEm: agora,
-        concluidaEm: agora
-      };
-    }
-    if (entregadorHomeCache?.rotas?.[rotaId]) {
-      entregadorHomeCache.rotas[rotaId] = {
-        ...entregadorHomeCache.rotas[rotaId] || {},
-        status: statusRota,
-        pagamentoStatus: statusRota,
-        atualizadoEm: agora,
-        concluidaEm: agora
-      };
-    }
-    let creditoResumo = { creditado: false, saldoAtualizado: Number(window.usuarioLogado?.financeiro?.saldo || 0), valorCreditado: 0 };
-    if (teveEntrega && lojistaUid) {
-      try {
-        const resp = await chamarPaymentsProxy("/creditar-rota-finalizada", { tenantId: lojistaUid, rotaId });
-        if (resp?.creditado) {
-          creditoResumo = { creditado: true, saldoAtualizado: Number(resp.saldoAtualizado || 0), valorCreditado: Number(resp.valorCreditado || 0), abatimentoDivida: Number(resp.abatimentoDivida || 0) };
-          if (!window.usuarioLogado) window.usuarioLogado = {};
-          window.usuarioLogado.financeiro = { ...window.usuarioLogado.financeiro || {}, saldo: creditoResumo.saldoAtualizado, atualizadoEm: Date.now() };
-          if (entregadorHomeCache) {
-            entregadorHomeCache.financeiro = { ...entregadorHomeCache.financeiro || {}, saldo: creditoResumo.saldoAtualizado, atualizadoEm: Date.now() };
-          }
-          pagamentoPerfilCache.saldo = creditoResumo.saldoAtualizado;
-          atualizarWalletChipEntregadorUI(creditoResumo.saldoAtualizado);
-        }
-      } catch (err) {
-        console.warn("Falha ao creditar carteira do entregador na conclus\xE3o da rota:", err);
-      }
-    }
-    return { todosPacotesConcluidos, statusRota, ...creditoResumo };
-  }
-  async function persistirEntregaPacoteAtual(rotaObj = {}, pac = {}, codigoConfirmacao = "") {
-    const rotaId = String(rotaObj?.id || "").trim();
-    const pacoteId = obterIdPacoteConfirmacao(pac);
-    const lojistaUid = obterLojistaUidDaRota(rotaObj, pac);
-    const agora = Date.now();
-    const updates = {};
-    if (!rotaId || !pacoteId) {
-      throw new Error("Rota ou pacote inv\xE1lido para confirma\xE7\xE3o.");
-    }
-    if (lojistaUid) {
-      const basePacoteUsuario = `usuarios/${lojistaUid}/pacotes/${pacoteId}`;
-      updates[`${basePacoteUsuario}/status`] = "ENTREGUE";
-      updates[`${basePacoteUsuario}/statusRaw`] = "ENTREGUE";
-      updates[`${basePacoteUsuario}/rotaId`] = rotaId;
-      updates[`${basePacoteUsuario}/codigoConfirmacaoEntrega`] = codigoConfirmacao;
-      updates[`${basePacoteUsuario}/entregueEm`] = agora;
-      updates[`${basePacoteUsuario}/atualizadoEm`] = agora;
-    }
-    updates[`rastreioPublico/${rotaId}/pacotes/${pacoteId}/status`] = "ENTREGUE";
-    updates[`rastreioPublico/${rotaId}/pacotes/${pacoteId}/entregueEm`] = agora;
-    if (lojistaUid) {
-      try {
-        const clientesSnap = await db.ref(`usuarios/${lojistaUid}/clientes`).once("value");
-        const clientesNo = clientesSnap.val() || {};
-        Object.keys(clientesNo).forEach((clienteId) => {
-          const historico = Array.isArray(clientesNo[clienteId]?.historico) ? clientesNo[clienteId].historico : [];
-          historico.forEach((h, idx) => {
-            const idAtual = String(h?.id || `envio-${clienteId}-${idx}`);
-            if (idAtual !== pacoteId) return;
-            const baseHistorico = `usuarios/${lojistaUid}/clientes/${clienteId}/historico/${idx}`;
-            updates[`${baseHistorico}/id`] = idAtual;
-            updates[`${baseHistorico}/status`] = "ENTREGUE";
-            updates[`${baseHistorico}/statusRaw`] = "ENTREGUE";
-            updates[`${baseHistorico}/rotaId`] = rotaId;
-            updates[`${baseHistorico}/codigoConfirmacaoEntrega`] = codigoConfirmacao;
-            updates[`${baseHistorico}/entregueEm`] = agora;
-            updates[`${baseHistorico}/atualizadoEm`] = agora;
-          });
-        });
-      } catch (err) {
-        console.warn("Falha ao sincronizar hist\xF3rico do cliente na confirma\xE7\xE3o de entrega:", err);
-      }
-    }
-    if (Object.keys(updates).length) {
-      await db.ref().update(updates);
-    }
-    window.pacotesRaizCache = window.pacotesRaizCache || {};
-    if (lojistaUid) {
-      window.pacotesRaizCache[lojistaUid] = window.pacotesRaizCache[lojistaUid] || {};
-      const atual = window.pacotesRaizCache[lojistaUid][pacoteId] || {};
-      window.pacotesRaizCache[lojistaUid][pacoteId] = {
-        ...atual,
-        ...pac,
-        id: pacoteId,
-        status: "ENTREGUE",
-        statusRaw: "ENTREGUE",
-        rotaId,
-        codigoConfirmacaoEntrega: codigoConfirmacao,
-        entregueEm: agora,
-        atualizadoEm: agora
-      };
-    }
-    return finalizarRotaSeCompleta(rotaObj, rotaEntSheetPacotes, { forcarEntregueIdx: rotaEntSheetIndex });
+    return { todosPacotesConcluidos: true, statusRota: fim.statusRota, creditado: !!fim.creditado, saldoAtualizado: saldo, valorCreditado: Number(fim.valorCreditado || 0), abatimentoDivida: Number(fim.abatimentoDivida || 0) };
   }
   function rotaSheetBloqueada() {
     if (!rotaEntSheetRotaAtual || !rotaEntSheetPacotes.length) return false;
@@ -10178,48 +10112,21 @@ ${xref}
       alert("Digite o c\xF3digo de coleta informado pelo lojista.");
       return;
     }
-    const codigoEsperado = String(rotaObj.codigoConfirmacaoColeta || "").trim();
-    if (!codigoEsperado) {
-      alert("Rota sem c\xF3digo de coleta gerado. Feche e reabra a rota.");
-      return;
-    }
-    if (normalizarCodigoConfirmacaoEntrega(codigo) !== normalizarCodigoConfirmacaoEntrega(codigoEsperado)) {
-      alert("C\xF3digo inv\xE1lido. Pe\xE7a o c\xF3digo de coleta ao lojista.");
-      return;
-    }
-    const lojistaUid = obterLojistaUidDaRota(rotaObj, {});
-    const uidEntregador = getUsuarioIdAtual();
-    const agora = Date.now();
-    const updates = {};
-    if (lojistaUid) {
-      updates[`usuarios/${lojistaUid}/rotas/${rotaObj.id}/coletaConfirmada`] = true;
-      updates[`usuarios/${lojistaUid}/rotas/${rotaObj.id}/coletaConfirmadaEm`] = agora;
-    }
-    if (uidEntregador) {
-      updates[`usuarios/${uidEntregador}/rotas/${rotaObj.id}/coletaConfirmada`] = true;
-      updates[`usuarios/${uidEntregador}/rotas/${rotaObj.id}/coletaConfirmadaEm`] = agora;
-    }
-    updates[`rastreioPublico/${rotaObj.id}/coletaConfirmada`] = true;
-    updates[`rastreioPublico/${rotaObj.id}/coletaConfirmadaEm`] = agora;
+    let agora = 0;
     try {
-      await db.ref().update(updates);
+      const r = await fxCodigoEnviar("Confirmando...", () => fxAcaoRota("coleta", { codigo }, rotaObj));
+      if (!r) return;
+      agora = Number(r.em) || Date.now();
     } catch (err) {
       console.warn("Falha ao confirmar coleta:", err);
-      alert("N\xE3o foi poss\xEDvel confirmar a coleta agora. Tente novamente.");
+      fxCodigoFalhou(err, codigo, "N\xE3o foi poss\xEDvel confirmar a coleta agora. Tente novamente.");
+      fxEntCodigoPintar();
       return;
     }
     rotaObj.coletaConfirmada = true;
     rotaObj.coletaConfirmadaEm = agora;
     if (window.usuarioLogado?.rotas?.[rotaObj.id]) {
       window.usuarioLogado.rotas[rotaObj.id].coletaConfirmada = true;
-    }
-    if (lojistaUid) {
-      criarNotificacao(lojistaUid, {
-        tipo: "coleta_confirmada",
-        titulo: "Pacotes retirados",
-        mensagem: `${window.usuarioLogado?.nome || "O entregador"} retirou os pacotes da rota #${rotaObj.id}.`,
-        rotaId: String(rotaObj.id)
-      });
     }
     pararCronometroColetaEntregador();
     renderSheetRotaEntregadorConteudo();
@@ -10606,7 +10513,6 @@ ${xref}
       chave: `${rota.id}|${getChavePacoteRota(rota.id, pac, rotaEntSheetIndex)}|${retirada ? "r" : "e"}`,
       nome: obterNomeDestinatarioPacote(pac, rota),
       daLoja: !retirada && pac.tipoFluxo === "coleta_reversa",
-      esperado: retirada ? String(pac.codigoConfirmacaoRetirada || "").trim() : obterCodigoConfirmacaoEsperado(pac),
       podeCodigo: ativo && (retirada || !!espera.chegouEm && !cobrancaPendente && !taxaPendente),
       podeEspera: ativo && !retirada && !!espera.chegouEm && !espera.finalizada
     };
@@ -10622,12 +10528,12 @@ ${xref}
     if (!rota || !tipo) return null;
     const loja = String(rota.lojistaNome || "A loja");
     if (tipo === "coleta") {
-      return { ...FX_COD_TIPOS.coleta, tipo, chave: `${rota.id}|coleta`, esperado: String(rota.codigoConfirmacaoColeta || "").trim(), pode: rotaPrecisaConfirmarColeta(rota), sub: `${loja} v\xEA o c\xF3digo na rota.`, digitado: fxEntPainel?.valor || "" };
+      return { ...FX_COD_TIPOS.coleta, tipo, chave: `${rota.id}|coleta`, pode: rotaPrecisaConfirmarColeta(rota), sub: `${loja} v\xEA o c\xF3digo na rota.`, digitado: fxEntPainel?.valor || "" };
     }
     const d = fxEntPainelInfo();
     if (!d) return null;
     if (tipo === "devolucao") {
-      return { ...FX_COD_TIPOS.devolucao, tipo, chave: d.chave, esperado: String(d.pac.codigoConfirmacaoDevolucao || "").trim(), pode: d.pac.devolucaoStatus === "DEVOLUCAO_PIX_PAGO", sub: `${loja} v\xEA o c\xF3digo no pedido.`, digitado: fxEntPainel?.valor || "" };
+      return { ...FX_COD_TIPOS.devolucao, tipo, chave: d.chave, pode: d.pac.devolucaoStatus === "DEVOLUCAO_PIX_PAGO", sub: `${loja} v\xEA o c\xF3digo no pedido.`, digitado: fxEntPainel?.valor || "" };
     }
     const t = d.retirada ? "retirada" : d.daLoja ? "devolucao" : "entrega";
     return {
@@ -10635,7 +10541,6 @@ ${xref}
       ...d.daLoja ? { fn: FX_COD_TIPOS.entrega.fn } : {},
       tipo: t,
       chave: d.chave,
-      esperado: d.esperado,
       pode: d.podeCodigo,
       sub: d.daLoja ? `${loja} v\xEA o c\xF3digo no pedido.` : `${String(d.nome).split(" ")[0]} v\xEA o c\xF3digo no link de rastreio.`,
       espera: d.podeEspera ? d.espera : null,
@@ -10684,16 +10589,13 @@ ${xref}
     const f = fxEntFotoAtual(i);
     const rota = rotaEntSheetRotaAtual;
     const pacId = i.tipo === "coleta" ? "" : String(obterIdPacoteConfirmacao(f.alvo));
-    const lojistaUid = obterLojistaUidDaRota(rota, i.tipo === "coleta" ? {} : f.alvo);
     fxEntFotos[f.chave] = "indo";
     fxEntFotoPintar();
     try {
       const ref = firebase.storage().ref(`fotosEntrega/${uid}/${i.tipo}-${String(pacId || rota.id).replace(/[^\w-]/g, "")}-${Date.now()}.jpg`);
       await ref.put(await fxFotoReduzir(arquivo), { contentType: "image/jpeg" });
-      const foto = { url: await ref.getDownloadURL(), em: fxAgora() };
-      if (pacId) await sincronizarCamposEnvioLojista(lojistaUid, pacId, { [f.campo]: foto });
-      else await db.ref(`usuarios/${lojistaUid}/rotas/${rota.id}/${f.campo}`).set(foto);
-      f.alvo[f.campo] = foto;
+      const r = await fxAcaoRota("foto", { tipo: i.tipo, url: await ref.getDownloadURL(), ...pacId ? { pacoteId: pacId } : {} }, rota);
+      f.alvo[f.campo] = r.foto;
     } catch (err) {
       console.warn("Foto n\xE3o enviada:", err);
       notificarErro("A foto n\xE3o foi enviada. Tente de novo.");
@@ -10755,7 +10657,7 @@ ${xref}
     const el = document.createElement("div");
     el.id = "fx-ent-painel";
     if (i) {
-      const tam = /^\d{4,6}$/.test(i.esperado) ? i.esperado.length : i.esperado ? 0 : 4;
+      const tam = 4;
       el.className = "fx-ent-codigo-wrap";
       el.innerHTML = `<div class="scrim" onclick="fxEntFecharPainel()"></div><div class="sheet" role="dialog" aria-modal="true">
           <div class="grab"></div>
@@ -10813,19 +10715,19 @@ ${xref}
     if (!d) return;
     const caixas = [...campo.parentElement.querySelectorAll("span")];
     const v = campo.value;
-    const certo = !!v && !!d.esperado && normalizarCodigoConfirmacaoEntrega(v) === normalizarCodigoConfirmacaoEntrega(d.esperado);
-    const errado = !certo && !!d.esperado && caixas.length > 0 && v.length >= caixas.length;
+    const completo = v.length >= caixas.length && !!v;
+    const errado = !!v && v === fxEntPainel?.erro;
     const focado = document.activeElement === campo;
     caixas.forEach((c, i) => {
       c.textContent = v[i] || "";
       c.classList.toggle("on", focado && i === v.length);
     });
-    campo.parentElement.classList.toggle("ok", certo);
+    campo.parentElement.classList.toggle("ok", completo && !errado);
     campo.parentElement.classList.toggle("erro", errado);
     const msg = document.getElementById("fx-ent-codigo-msg");
-    msg.style.color = certo ? "var(--ok)" : errado ? "var(--danger)" : "var(--muted)";
-    msg.innerHTML = certo ? `${FX.ic("check", 18)} C\xF3digo correto` : errado ? `${FX.ic("alert", 18)} C\xF3digo errado. Confira e digite de novo` : "Digite o c\xF3digo para confirmar";
-    document.getElementById("fx-ent-codigo-ok").disabled = !!d.esperado && !certo;
+    msg.style.color = errado ? "var(--danger)" : "var(--muted)";
+    msg.innerHTML = errado ? `${FX.ic("alert", 18)} C\xF3digo errado. Confira e digite de novo` : "Digite o c\xF3digo para confirmar";
+    document.getElementById("fx-ent-codigo-ok").disabled = !completo || errado || !!fxEntPainel?.indo;
   }
   function fxEntCodigoDigitou(campo) {
     if (campo.parentElement.querySelector("span")) campo.value = campo.value.replace(/\D/g, "");
@@ -11125,32 +11027,17 @@ ${xref}
     if (!await fxConfirmar("Confirma que n\xE3o conseguiu entregar este pedido? O lojista vai precisar confirmar a devolu\xE7\xE3o antes de voc\xEA levar o pacote de volta.", { titulo: "N\xE3o conseguiu entregar?", tom: "amber", icone: "box" })) {
       return;
     }
-    const lojistaUid = obterLojistaUidDaRota(rotaObj, pac);
     const envioId = obterIdPacoteConfirmacao(pac);
-    if (!lojistaUid || !envioId) return;
-    const agora = Date.now();
+    if (!envioId) return;
     try {
-      await sincronizarCamposEnvioLojista(lojistaUid, envioId, {
-        devolucaoStatus: "DEVOLUCAO_SOLICITADA",
-        motivoDevolucao: motivo,
-        motivoDevolucaoDetalhe: motivoDetalhe,
-        devolucaoSolicitadaEm: agora
-      });
-      db.ref(`rastreioPublico/${rotaObj.id}/pacotes/${envioId}`).update({ naoEntregueEm: agora, entregadorChegou: false }).catch(() => {
-      });
-      criarNotificacao(lojistaUid, {
-        tipo: "devolucao_solicitada",
-        titulo: "Entrega n\xE3o realizada",
-        mensagem: `${window.usuarioLogado?.nome || "O entregador"} n\xE3o conseguiu entregar o pedido de ${obterNomeDestinatarioPacote(pac, rotaObj)}. Confirme a devolu\xE7\xE3o no app.`,
-        rotaId: String(rotaObj.id)
-      });
+      await fxAcaoRota("nao-entregue", { pacoteId: String(envioId), motivo, detalhe: motivoDetalhe }, rotaObj);
       pac.devolucaoStatus = "DEVOLUCAO_SOLICITADA";
       pac.motivoDevolucao = motivo;
       pac.motivoDevolucaoDetalhe = motivoDetalhe;
       renderSheetRotaEntregadorConteudo();
     } catch (err) {
       console.warn("Falha ao solicitar devolu\xE7\xE3o:", err);
-      alert("N\xE3o foi poss\xEDvel registrar a devolu\xE7\xE3o agora. Tente novamente.");
+      alert(fxAcaoErro(err, "N\xE3o foi poss\xEDvel registrar a devolu\xE7\xE3o agora. Tente novamente."));
     }
   }
   function renderBlocoDevolucaoConfirmada(pac) {
@@ -11176,29 +11063,22 @@ ${xref}
       alert("Digite o c\xF3digo de devolu\xE7\xE3o informado pelo lojista.");
       return;
     }
-    const codigoEsperado = String(pac.codigoConfirmacaoDevolucao || "").trim();
-    if (!codigoEsperado) {
-      alert("O c\xF3digo aparece depois que a loja pagar o frete de volta.");
-      return;
-    }
-    if (normalizarCodigoConfirmacaoEntrega(codigo) !== normalizarCodigoConfirmacaoEntrega(codigoEsperado)) {
-      alert("C\xF3digo inv\xE1lido. Pe\xE7a o c\xF3digo de devolu\xE7\xE3o ao lojista.");
-      return;
-    }
     const lojistaUid = obterLojistaUidDaRota(rotaObj, pac);
     const envioId = obterIdPacoteConfirmacao(pac);
     if (!lojistaUid || !envioId) return;
     try {
-      await chamarPaymentsProxy("/confirmar-devolucao", { tenantId: lojistaUid, rotaId: String(rotaObj.id), envioId, codigo });
+      const r = await fxCodigoEnviar("Confirmando...", () => chamarPaymentsProxy("/confirmar-devolucao", { tenantId: lojistaUid, rotaId: String(rotaObj.id), envioId, codigo }));
+      if (!r) return;
       pac.devolucaoStatus = "DEVOLVIDO";
       pac.status = "PACOTE_NOVO";
       pac.statusRaw = "PACOTE_NOVO";
-      const fim = await finalizarRotaSeCompleta(rotaObj, rotaEntSheetPacotes);
+      const fim = fxRotaAcompanhar(rotaObj, r);
       renderSheetRotaEntregadorConteudo();
       if (window.FX && fim?.todosPacotesConcluidos && fim.statusRota === "CONCLUIDO") fxMostrarRotaConcluida(rotaObj, rotaEntSheetPacotes, fim);
     } catch (err) {
       console.warn("Falha ao confirmar c\xF3digo de devolu\xE7\xE3o:", err);
-      alert("N\xE3o foi poss\xEDvel confirmar a devolu\xE7\xE3o agora. Tente novamente.");
+      fxCodigoFalhou(err, codigo, "N\xE3o foi poss\xEDvel confirmar a devolu\xE7\xE3o agora. Tente novamente.");
+      fxEntCodigoPintar();
     }
   }
   async function criarPagamentoPixDevolucaoTesteLocal(pac, rotaId) {
@@ -11455,11 +11335,6 @@ ${xref}
       if (i === rotaEntSheetIndex || p.esperaEntrega?.chegouEm || p.devolucaoStatus || pacoteConcluidoOuCanceladoNoSheet(rotaId, p, i)) return;
       setEstadoPacoteRota(rotaId, p, { status: "pendente", codigoConfirmacao: "" }, i);
       p.corridaIniciadaEm = null;
-      const uid = obterLojistaUidDaRota(rotaEntSheetRotaAtual, p);
-      const id = obterIdPacoteConfirmacao(p);
-      if (uid && id) db.ref(`usuarios/${uid}/pacotes/${id}/corridaIniciadaEm`).set(null).catch(() => {
-      });
-      fxMarcarACaminho(rotaId, id, null);
     });
   }
   function entSheetPrev() {
@@ -11493,8 +11368,13 @@ ${xref}
     if (dx < 0) entSheetNext();
     else entSheetPrev();
   }
-  function fxMarcarACaminho(rotaId, pacoteId, em) {
-    if (rotaId && pacoteId) db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}/aCaminhoEm`).set(em).catch(() => {
+  function fxCorridaNoServidor(rotaObj, pac, indice) {
+    fxAcaoRota("corrida", { pacoteId: String(obterIdPacoteConfirmacao(pac)) }, rotaObj).catch((err) => {
+      console.warn("Falha ao iniciar a corrida:", err);
+      pac.corridaIniciadaEm = null;
+      setEstadoPacoteRota(rotaObj.id, pac, { status: "pendente" }, indice);
+      if (rotaEntSheetPacotes.includes(pac)) renderSheetRotaEntregadorConteudo();
+      alert(fxAcaoErro(err, "N\xE3o foi poss\xEDvel iniciar agora. Confira a internet e tente de novo."));
     });
   }
   function iniciarCorridaPacoteAtual(btn) {
@@ -11507,21 +11387,7 @@ ${xref}
     }
     fxEncerrarOutrasCorridas();
     setEstadoPacoteRota(rotaId, pac, { status: "em_corrida" }, rotaEntSheetIndex);
-    const lojistaUidCorrida = obterLojistaUidDaRota(rotaEntSheetRotaAtual, pac);
-    const pacoteIdCorrida = obterIdPacoteConfirmacao(pac);
-    if (lojistaUidCorrida && pacoteIdCorrida) {
-      db.ref(`usuarios/${lojistaUidCorrida}/pacotes/${pacoteIdCorrida}/corridaIniciadaEm`).set(Date.now()).catch(() => {
-      });
-      if (pac?.tipoFluxo !== "coleta_reversa") fxMarcarACaminho(rotaId, pacoteIdCorrida, fxAgora());
-      const ehColetaReversaAviso = pac?.tipoFluxo === "coleta_reversa";
-      const codigoEntregaAviso = fxSemCodigo(pac) ? "" : obterCodigoConfirmacaoEsperado(pac);
-      criarNotificacao(lojistaUidCorrida, {
-        tipo: "corrida_iniciada",
-        titulo: ehColetaReversaAviso ? "Devolu\xE7\xE3o a caminho" : "Entrega iniciada",
-        mensagem: ehColetaReversaAviso ? `${window.usuarioLogado?.nome || "O entregador"} est\xE1 a caminho da loja pra devolver o pacote de ${obterNomeDestinatarioPacote(pac, rotaEntSheetRotaAtual)}. C\xF3digo de confirma\xE7\xE3o: ${codigoEntregaAviso} \u2014 informe esse c\xF3digo a ele quando receber.` : codigoEntregaAviso ? `${window.usuarioLogado?.nome || "O entregador"} iniciou a entrega do pedido de ${obterNomeDestinatarioPacote(pac, rotaEntSheetRotaAtual)}. C\xF3digo de confirma\xE7\xE3o: ${codigoEntregaAviso} \u2014 repasse ao cliente, ele deve informar ao entregador na entrega.` : `${window.usuarioLogado?.nome || "O entregador"} iniciou a entrega do pedido de ${obterNomeDestinatarioPacote(pac, rotaEntSheetRotaAtual)}.`,
-        rotaId: String(rotaId)
-      });
-    }
+    fxCorridaNoServidor(rotaEntSheetRotaAtual, pac, rotaEntSheetIndex);
     if (btn) {
       btn.classList.add("sliding");
       setTimeout(() => btn.classList.remove("sliding"), 800);
@@ -11547,7 +11413,7 @@ ${xref}
     if (!rotaId || !pac) return;
     fxEncerrarOutrasCorridas();
     fxRetiradaIniciada.add(String(rotaId));
-    fxMarcarACaminho(rotaId, obterIdPacoteConfirmacao(pac), fxAgora());
+    fxCorridaNoServidor(rotaEntSheetRotaAtual, pac, rotaEntSheetIndex);
     setEstadoPacoteRota(rotaId, pac, { status: "em_corrida" }, rotaEntSheetIndex);
     if (btn) {
       btn.classList.add("sliding");
@@ -11578,41 +11444,13 @@ ${xref}
       alert("Digite o c\xF3digo de retirada informado pelo cliente.");
       return;
     }
-    const codigoEsperado = String(pac?.codigoConfirmacaoRetirada || "").trim();
-    if (!codigoEsperado) {
-      alert("Pacote sem c\xF3digo de retirada gerado. Feche e reabra a rota.");
-      return;
-    }
-    if (normalizarCodigoConfirmacaoEntrega(codigo) !== normalizarCodigoConfirmacaoEntrega(codigoEsperado)) {
-      alert("C\xF3digo inv\xE1lido. Pe\xE7a o c\xF3digo de retirada ao cliente.");
-      return;
-    }
-    const lojistaUid = obterLojistaUidDaRota(rotaEntSheetRotaAtual, pac);
-    const envioId = obterIdPacoteConfirmacao(pac);
-    const agora = Date.now();
     try {
-      if (lojistaUid && envioId) {
-        await sincronizarCamposEnvioLojista(lojistaUid, envioId, {
-          retiradaConfirmada: true,
-          retiradaConfirmadaEm: agora
-        });
-        criarNotificacao(lojistaUid, {
-          tipo: "retirada_confirmada",
-          titulo: "Pacote retirado",
-          mensagem: `${window.usuarioLogado?.nome || "O entregador"} retirou o pacote de ${obterNomeDestinatarioPacote(pac, rotaEntSheetRotaAtual)} e est\xE1 a caminho da loja.`,
-          rotaId: String(rotaId)
-        });
-      }
-      if (envioId) {
-        await db.ref(`rastreioPublico/${rotaId}/pacotes/${envioId}`).update({
-          retiradaConfirmada: true,
-          aCaminhoEm: null
-        }).catch(() => {
-        });
-      }
+      const r = await fxCodigoEnviar("Confirmando...", () => fxAcaoRota("retirada", { pacoteId: String(obterIdPacoteConfirmacao(pac)), codigo }));
+      if (!r) return;
     } catch (err) {
       console.warn("Falha ao confirmar retirada:", err);
-      alert("N\xE3o foi poss\xEDvel confirmar a retirada agora. Tente novamente.");
+      fxCodigoFalhou(err, codigo, "N\xE3o foi poss\xEDvel confirmar a retirada agora. Tente novamente.");
+      fxEntCodigoPintar();
       return;
     }
     pac.retiradaConfirmada = true;
@@ -11628,34 +11466,22 @@ ${xref}
       return;
     }
     const estado = obterEstadoPacoteRota(rotaId, pac, rotaEntSheetIndex);
-    const codigoEsperado = obterCodigoConfirmacaoEsperado(pac);
-    const codigo = fxSemCodigo(pac) ? codigoEsperado : (estado.codigoConfirmacao || "").trim();
-    if (!codigo && codigoEsperado) {
+    const codigo = fxSemCodigo(pac) ? "" : (estado.codigoConfirmacao || "").trim();
+    if (!codigo && !fxSemCodigo(pac)) {
       alert("Digite o c\xF3digo de confirma\xE7\xE3o.");
       return;
     }
-    if (!codigoEsperado) {
-      alert("Pacote sem c\xF3digo de confirma\xE7\xE3o gerado. Feche e reabra a rota para gerar um.");
-      return;
-    }
-    if (normalizarCodigoConfirmacaoEntrega(codigo) !== normalizarCodigoConfirmacaoEntrega(codigoEsperado)) {
-      alert("C\xF3digo inv\xE1lido para este pacote. Pe\xE7a o c\xF3digo de confirma\xE7\xE3o ao destinat\xE1rio.");
-      return;
-    }
+    let resultadoPersist = null;
+    const rotaObj = rotaEntSheetRotaAtual;
     try {
-      await resolverTaxaEsperaSubidaAntesDeEntregar(rotaEntSheetRotaAtual, pac, codigo);
+      const r = await fxCodigoEnviar("Confirmando...", () => resolverTaxaEsperaSubidaAntesDeEntregar(rotaObj, pac, codigo));
+      if (!r) return;
+      resultadoPersist = fxRotaAcompanhar(rotaObj, r);
     } catch (err) {
       console.warn("Entrega n\xE3o liberada:", err);
-      alert({ taxa: "Falta o cliente pagar a taxa de espera. Depois do pagamento, ele recebe um c\xF3digo novo.", codigo: "Este c\xF3digo n\xE3o vale mais. Pe\xE7a ao cliente o c\xF3digo que est\xE1 na tela dele.", cancelado: "A loja cancelou este pedido." }[err?.motivo] || "N\xE3o foi poss\xEDvel confirmar a entrega agora. Tente novamente.");
+      if (err?.motivo === "taxa") alert("Falta o cliente pagar a taxa de espera. Depois do pagamento, ele recebe um c\xF3digo novo.");
+      else fxCodigoFalhou(err, codigo, "N\xE3o foi poss\xEDvel confirmar a entrega agora. Tente novamente.");
       renderSheetRotaEntregadorConteudo();
-      return;
-    }
-    let resultadoPersist = null;
-    try {
-      resultadoPersist = await persistirEntregaPacoteAtual(rotaEntSheetRotaAtual, pac, codigo);
-    } catch (err) {
-      console.warn("Falha ao confirmar entrega do pacote:", err);
-      alert("N\xE3o foi poss\xEDvel confirmar a entrega agora. Tente novamente.");
       return;
     }
     setEstadoPacoteRota(rotaId, pac, { status: "concluido", codigoConfirmacao: codigo }, rotaEntSheetIndex);
@@ -11663,27 +11489,8 @@ ${xref}
       ...pac,
       status: "ENTREGUE",
       statusRaw: "ENTREGUE",
-      codigoConfirmacaoEntrega: codigo,
       entregueEm: Date.now()
     };
-    const lojistaUidEntrega = obterLojistaUidDaRota(rotaEntSheetRotaAtual, pac);
-    if (lojistaUidEntrega) {
-      if (resultadoPersist?.todosPacotesConcluidos) {
-        criarNotificacao(lojistaUidEntrega, {
-          tipo: "rota_concluida",
-          titulo: "Rota conclu\xEDda",
-          mensagem: `Todos os pacotes da rota #${rotaId} foram entregues.`,
-          rotaId: String(rotaId)
-        });
-      } else {
-        criarNotificacao(lojistaUidEntrega, {
-          tipo: "pacote_entregue",
-          titulo: "Pacote entregue",
-          mensagem: `O pedido de ${obterNomeDestinatarioPacote(pac, rotaEntSheetRotaAtual)} foi entregue.`,
-          rotaId: String(rotaId)
-        });
-      }
-    }
     if (window.FX && resultadoPersist?.todosPacotesConcluidos) {
       fxMostrarRotaConcluida(rotaEntSheetRotaAtual, rotaEntSheetPacotes, resultadoPersist);
     } else if (resultadoPersist?.todosPacotesConcluidos && resultadoPersist?.creditado && Number(resultadoPersist?.valorCreditado || 0) > 0) {
@@ -11803,36 +11610,15 @@ ${xref}
       return;
     }
     setEstadoPacoteRota(rotaId, pac, { status: "pendente", codigoConfirmacao: "" }, rotaEntSheetIndex);
-    pac.corridaIniciadaEm = null;
-    const lojistaUidCancelar = obterLojistaUidDaRota(rotaEntSheetRotaAtual, pac);
     const pacoteIdCancelar = obterIdPacoteConfirmacao(pac);
-    if (lojistaUidCancelar && pacoteIdCancelar) {
-      db.ref(`usuarios/${lojistaUidCancelar}/pacotes/${pacoteIdCancelar}/corridaIniciadaEm`).set(null).catch(() => {
-      });
-      sincronizarCamposEnvioLojista(lojistaUidCancelar, pacoteIdCancelar, {
-        esperaEntrega: null,
-        ...pac.cobrancaEntrega?.ativa ? { "cobrancaEntrega/escolhaCliente": null, "cobrancaEntrega/escolhaClienteEm": null, "cobrancaEntrega/valorCongelado": null } : {}
-      }).catch(() => {
-      });
-      db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteIdCancelar}`).update({
-        entregadorChegou: false,
-        aCaminhoEm: null,
-        chegouEm: null,
-        avisoEm: null,
-        chatEm: null,
-        ligouEm: null,
-        aquiEm: null,
-        clienteFalouEm: null,
-        paradaEm: null,
-        paradas: null,
-        subirStatus: null,
-        esperaStatus: null,
-        codigoLiberado: null,
-        cobrancaEscolha: null,
-        valorTotalCongelado: null
-      }).catch(() => {
-      });
-    }
+    const inicioAntes = pac.corridaIniciadaEm || fxAgora();
+    pac.corridaIniciadaEm = null;
+    fxAcaoRota("cancelar-corrida", { pacoteId: String(pacoteIdCancelar) }).catch((err) => {
+      console.warn("Falha ao cancelar a corrida:", err);
+      pac.corridaIniciadaEm = inicioAntes;
+      if (rotaEntSheetPacotes.includes(pac)) renderSheetRotaEntregadorConteudo();
+      alert(fxAcaoErro(err, "N\xE3o foi poss\xEDvel cancelar agora. Tente de novo."));
+    });
     pac.esperaEntrega = {};
     if (pac.cobrancaEntrega?.ativa) pac.cobrancaEntrega = { ...pac.cobrancaEntrega, escolhaCliente: null, escolhaClienteEm: null, valorCongelado: null };
     pararListenerEsperaPacote();
@@ -11881,6 +11667,7 @@ ${xref}
     const atual = rotaEntSheetPacotes[rotaEntSheetIndex];
     if (!confirmou || String(rotaEntSheetRotaAtual?.id) !== String(rotaId) || !atual || String(obterIdPacoteConfirmacao(atual)) !== String(envioId)) return;
     try {
+      await fxAcaoFila;
       const r = await chamarPaymentsProxy("/presenca-entrega", { lojistaUid, rotaId: String(rotaId), pacoteId: String(envioId), acao: "chegou" });
       atual.esperaEntrega = { ...atual.esperaEntrega || {}, chegouEm: Number(r.em) };
       renderSheetRotaEntregadorConteudo();
@@ -11896,21 +11683,14 @@ ${xref}
     const pac = rotaEntSheetPacotes[rotaEntSheetIndex] || {};
     const rotaId = rotaObj?.id;
     if (!rotaId || !pac) return;
-    const lojistaUid = obterLojistaUidDaRota(rotaObj, pac);
-    const envioId = obterIdPacoteConfirmacao(pac);
-    const novoStatus = aceitar ? "aceito" : "recusado";
     try {
-      if (lojistaUid && envioId) {
-        await sincronizarCamposEnvioLojista(lojistaUid, envioId, { "esperaEntrega/subirStatus": novoStatus, "esperaEntrega/subirRespondidoEm": Date.now() });
-      }
-      await db.ref(`rastreioPublico/${rotaId}/pacotes/${envioId}`).update({ subirStatus: novoStatus }).catch(() => {
-      });
-      pac.esperaEntrega = { ...pac.esperaEntrega || {}, subirStatus: novoStatus };
+      const r = await fxAcaoRota("porta", { pacoteId: String(obterIdPacoteConfirmacao(pac)), aceitar: aceitar === true }, rotaObj);
+      pac.esperaEntrega = { ...pac.esperaEntrega || {}, subirStatus: r.subirStatus };
       pararListenerEsperaPacote();
       renderSheetRotaEntregadorConteudo();
     } catch (err) {
       console.warn("Falha ao responder pedido de subida:", err);
-      alert("N\xE3o foi poss\xEDvel registrar sua resposta agora. Tente de novo.");
+      alert(fxAcaoErro(err, "N\xE3o foi poss\xEDvel registrar sua resposta agora. Tente de novo."));
     }
   }
   function aceitarSolicitacaoSubida() {
@@ -11954,8 +11734,10 @@ ${xref}
       }
       const aqui = Number(dados.aquiEm || 0);
       if (aqui > Number(pacAtual.esperaEntrega?.aquiEm || 0) && fxAgora() - aqui < 6e4) notificarSucesso(`${String(obterNomeDestinatarioPacote(pacAtual, rotaEntSheetRotaAtual)).split(" ")[0]} avisou: "Estou aqui".`);
-      if (dados.codigoTrocadoEm && dados.codigoConfirmacaoEntrega && String(dados.codigoConfirmacaoEntrega) !== obterCodigoConfirmacaoEsperado(pacAtual)) {
-        pacAtual.codigoConfirmacaoEntrega = String(dados.codigoConfirmacaoEntrega);
+      const trocou = Number(dados.codigoTrocadoEm || 0);
+      const trocouAntes = pacAtual.codigoTrocadoVisto;
+      pacAtual.codigoTrocadoVisto = trocou;
+      if (trocou && trocouAntes !== void 0 && trocou !== trocouAntes) {
         atualizarCodigoConfirmacaoAtual("");
         notificarSucesso("Taxa paga. Pe\xE7a o c\xF3digo novo ao cliente.");
         mudou = true;
@@ -12003,9 +11785,7 @@ ${xref}
       if (!real || fxDevChave !== chave || !rotaEntSheetPacotes.includes(pac)) return;
       if ((real.devolucaoStatus || "") === (pac.devolucaoStatus || "")) return;
       pac.devolucaoStatus = real.devolucaoStatus || "";
-      ["codigoConfirmacaoDevolucao", "devolucaoConfirmadaEm"].forEach((k) => {
-        if (real[k] !== void 0) pac[k] = real[k];
-      });
+      if (real.devolucaoConfirmadaEm !== void 0) pac.devolucaoConfirmadaEm = real.devolucaoConfirmadaEm;
       renderSheetRotaEntregadorConteudo();
     };
     fxDevRef.on("value", fxDevCb);
@@ -12036,7 +11816,8 @@ ${xref}
     const envioId = obterIdPacoteConfirmacao(pac);
     const rotaId = rotaObj?.id;
     if (!lojistaUid || !envioId || !rotaId) throw new Error("Rota ou pacote inv\xE1lido.");
-    await chamarPaymentsProxy("/resolver-taxa-espera", { tenantId: lojistaUid, rotaId, envioId, codigo });
+    await fxAcaoFila;
+    return chamarPaymentsProxy("/resolver-taxa-espera", { tenantId: lojistaUid, rotaId, envioId, codigo });
   }
   function fxProblemasDaRota(rota) {
     return Object.values(rota?.problemasReportados || {}).filter((p) => p && p.descricao).sort((a, b) => Number(b.criadoEm || 0) - Number(a.criadoEm || 0));
@@ -12070,30 +11851,12 @@ ${xref}
       return;
     }
     const descricao = [resp.opcao, resp.texto].filter(Boolean).join(": ");
-    const lojistaUid = obterLojistaUidDaRota(rotaObj, {});
-    if (!lojistaUid) {
-      alert("N\xE3o foi poss\xEDvel identificar o lojista desta rota.");
-      return;
-    }
     try {
-      const ref = db.ref(`usuarios/${lojistaUid}/rotas/${rotaId}/problemasReportados`).push();
-      await ref.set({
-        id: ref.key,
-        descricao,
-        entregadorId: getUsuarioIdAtual() || "",
-        entregadorNome: window.usuarioLogado?.nome || "Entregador",
-        criadoEm: Date.now()
-      });
-      await criarNotificacao(lojistaUid, {
-        tipo: "problema_relatado",
-        titulo: "Problema relatado na rota",
-        mensagem: `${window.usuarioLogado?.nome || "O entregador"} relatou: ${descricao}`,
-        rotaId: String(rotaId)
-      });
+      await fxAcaoRota("problema", { texto: descricao }, rotaObj);
       alert("Problema relatado ao lojista.");
     } catch (err) {
       console.warn("Falha ao relatar problema da rota:", err);
-      alert("N\xE3o foi poss\xEDvel registrar o problema agora. Tente novamente.");
+      alert(fxAcaoErro(err, "N\xE3o foi poss\xEDvel registrar o problema agora. Tente novamente."));
     }
   }
   function montarOptionsFiltroMarketplace(cidades, valorAtual, labelPadrao) {
@@ -12235,6 +11998,11 @@ ${xref}
       document.addEventListener("click", window._buscarDropdownOutsideHandler);
     }
   }
+  async function fxPausaAviso(ate) {
+    const quando = ate ? new Date(ate).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+    const r = await fxDialogo({ icone: "clock", tom: "amber", titulo: "Novas rotas pausadas", texto: `${quando ? `At\xE9 ${quando}, p` : "P"}or faltas na semana. Teve um imprevisto? Envie a justificativa com foto.`, botaoCancelar: "Fechar", botaoOk: "Justificar" });
+    if (r?.ok) abrirFaleConosco();
+  }
   async function aceitarRotaMarketplaceEntregador(lojistaUid, rotaId, btn = null) {
     if (!usuarioEhEntregador()) {
       alert("Somente entregador pode aceitar rota.");
@@ -12284,6 +12052,10 @@ ${xref}
       } else if (motivo === "limite_carga") {
         const d = err?.data || {};
         alert(fxCargaMsg(d.limite, Number(d.pedidosAtuais || 0), Number(d.pedidosDepois || 0), Number(d.minutosDepois || 0)));
+      } else if (motivo === "pausado") {
+        await fxPausaAviso(Number(err?.data?.ate || 0));
+      } else if (motivo === "suspensa") {
+        alert("Sua conta est\xE1 suspensa. Fale com o suporte.");
       } else if (motivo === "documentos_pendentes") {
         alert("Seus documentos ainda n\xE3o foram aprovados pela Flech \u2014 envie comprovante de endere\xE7o, CNH e documento do ve\xEDculo em Perfil > Documentos e aguarde a aprova\xE7\xE3o.");
       } else {
@@ -13300,15 +13072,14 @@ ${xref}
   }
   function fxOrdemPublicar() {
     fxOrdemGuardar();
-    const up = {};
     const porRota = {};
     (window.entregadorStopsOrdenadosCache || []).forEach((s) => {
       (porRota[s.rotaId] = porRota[s.rotaId] || []).push(s);
     });
-    Object.entries(porRota).forEach(([rid, l]) => l.forEach((s, i) => {
-      up[`rastreioPublico/${rid}/pacotes/${s.pacoteId}/ordem`] = 100 + i;
-    }));
-    if (Object.keys(up).length) db.ref().update(up).catch((err) => console.warn("Ordem no rastreio:", err));
+    Object.entries(porRota).forEach(([rid, l]) => {
+      const rota = window.usuarioLogado?.rotas?.[rid];
+      if (rota) fxAcaoRota("ordem", { ids: l.map((x) => String(x.pacoteId)) }, { ...rota, id: rid }).catch((err) => console.warn("Ordem no rastreio:", err));
+    });
   }
   function fxOrdenarPacotesDaRota(pacotes) {
     fxOrdemLer();
@@ -14086,8 +13857,11 @@ ${xref}
     }
     if (confirmar && !await fxConfirmar(`Deseja excluir a rota ${rota.id}?`, { titulo: "Excluir rota?", botaoOk: "Excluir", tom: "danger", icone: "trash" })) return;
     const uid = getUsuarioIdAtual();
-    if (uid) {
+    try {
       await db.ref("usuarios/" + uid + "/rotas/" + rota.id).remove();
+    } catch (_) {
+      alert("Esta rota n\xE3o pode ser exclu\xEDda.");
+      return;
     }
     if (rotaDetalheAtual && String(rotaDetalheAtual.id) === String(rota.id)) {
       fecharModalDetalheRota();
@@ -14107,6 +13881,7 @@ ${xref}
     clientes.forEach((cliente) => {
       const historico = Array.isArray(cliente.historico) ? cliente.historico : [];
       historico.forEach((h, idx) => {
+        if (!h) return;
         const idAtual = h.id || "envio-" + cliente.id + "-" + idx;
         if (alvos.has(normalizarIdPacoteBusca(idAtual))) {
           h.id = idAtual;
@@ -14212,7 +13987,6 @@ ${xref}
   async function desistirRotaEntregador(rota) {
     const uidEnt = getUsuarioIdAtual();
     if (!uidEnt || !usuarioEhEntregador()) return;
-    const aceitoEm = Number(rota?.aceitoEm || rota?.aceitoPorEm || rota?.atualizadoEm || 0);
     const agora = Date.now();
     const statusNorm = normalizarStatusRotaFiltro(rota?.status || rota?.pagamentoStatus || "CRIADA");
     if (statusNorm !== "EM_ROTA") {
@@ -14230,59 +14004,26 @@ ${xref}
       await fxDialogo({ icone: "box", tom: "amber", titulo: "Devolu\xE7\xE3o em andamento", texto: "Voc\xEA est\xE1 com um pacote em devolu\xE7\xE3o. Leve-o de volta \xE0 loja e confirme o c\xF3digo antes de desistir da rota.", botaoCancelar: "Fechar", botaoOk: "Entendi" });
       return;
     }
-    if (!await fxConfirmar("A rota volta para a lista e outro entregador pode aceitar. A desist\xEAncia reduz sua taxa de conclus\xE3o.", { titulo: "Desistir da rota?", botaoOk: "Desistir", tom: "danger", icone: "alert" })) {
+    if (!await fxConfirmar("A rota volta para a lista e conta como falta. Com 3 faltas na semana, novas rotas ficam pausadas.", { titulo: "Desistir da rota?", botaoOk: "Desistir", tom: "danger", icone: "alert" })) {
       return;
     }
-    const updates = {};
-    updates[`usuarios/${lojistaUid}/rotas/${rota.id}/status`] = "BUSCANDO";
-    updates[`usuarios/${lojistaUid}/rotas/${rota.id}/pagamentoStatus`] = "BUSCANDO";
-    updates[`usuarios/${lojistaUid}/rotas/${rota.id}/entregadorId`] = null;
-    updates[`usuarios/${lojistaUid}/rotas/${rota.id}/aceitoPor`] = null;
-    updates[`usuarios/${lojistaUid}/rotas/${rota.id}/aceitoEm`] = null;
-    updates[`usuarios/${lojistaUid}/rotas/${rota.id}/atualizadoEm`] = agora;
-    const pacotesIds = Array.isArray(rota?.pacoteIds) ? rota.pacoteIds : Array.isArray(rota?.pacotes) ? rota.pacotes : [];
-    if (pacotesIds.length) {
-      const clientesSnap = await db.ref(`usuarios/${lojistaUid}/clientes`).once("value");
-      const clientesNo = clientesSnap.val() || {};
-      const idsSet = new Set(pacotesIds.map((id) => String(id)));
-      Object.keys(clientesNo).forEach((clienteId) => {
-        const historico = Array.isArray(clientesNo[clienteId]?.historico) ? clientesNo[clienteId].historico : [];
-        historico.forEach((h, idx) => {
-          const idAtual = String(h?.id || "envio-" + clienteId + "-" + idx);
-          if (!idsSet.has(idAtual) || estadoDes.finalizados.has(idAtual)) return;
-          updates[`usuarios/${lojistaUid}/clientes/${clienteId}/historico/${idx}/status`] = "BUSCANDO";
-          updates[`usuarios/${lojistaUid}/clientes/${clienteId}/historico/${idx}/rotaId`] = null;
-          updates[`usuarios/${lojistaUid}/clientes/${clienteId}/historico/${idx}/atualizadoEm`] = agora;
-        });
-      });
-      pacotesIds.forEach((pid) => {
-        if (estadoDes.finalizados.has(String(pid))) return;
-        updates[`usuarios/${lojistaUid}/pacotes/${pid}/status`] = "BUSCANDO";
-        updates[`usuarios/${lojistaUid}/pacotes/${pid}/statusRaw`] = "BUSCANDO";
-        updates[`usuarios/${lojistaUid}/pacotes/${pid}/rotaId`] = null;
-        updates[`usuarios/${lojistaUid}/pacotes/${pid}/atualizadoEm`] = agora;
-      });
-    }
-    updates[`usuarios/${uidEnt}/rotas/${rota.id}`] = null;
-    updates[`usuarios/${uidEnt}/rotasNaoConcluidas/${rota.id}`] = { motivo: "desistiu", em: agora };
     try {
-      await chamarPaymentsProxy("/liberar-rota", { lojistaUid, rotaId: String(rota.id) });
-      await db.ref().update(updates);
+      const r = await fxAcaoRota("desistir", {}, { ...rota, origemLojistaUid: lojistaUid });
       if (window.usuarioLogado?.rotas) {
         delete window.usuarioLogado.rotas[rota.id];
       }
       if (window.usuarioLogado) window.usuarioLogado.rotasNaoConcluidas = { ...window.usuarioLogado.rotasNaoConcluidas || {}, [rota.id]: { motivo: "desistiu", em: agora } };
       if (Array.isArray(rotasHomeCache)) {
-        rotasHomeCache = rotasHomeCache.filter((r) => String(r.id) !== String(rota.id));
+        rotasHomeCache = rotasHomeCache.filter((r2) => String(r2.id) !== String(rota.id));
       }
       entregadorHomeCache = { ...entregadorHomeCache || {}, rotas: window.usuarioLogado?.rotas || {} };
       renderHistoricoRotasEntregador();
       renderizarDashboardEntregador(window.usuarioLogado || entregadorHomeCache || {});
       fecharModalDetalheRota();
-      alert("Rota liberada e removida do seu painel.");
+      alert(`Voc\xEA saiu da rota. ${r.texto || ""}`.trim());
     } catch (err) {
       console.warn("Erro ao desistir da rota:", err);
-      alert("N\xE3o foi poss\xEDvel desistir desta rota agora.");
+      alert(fxAcaoErro(err, "N\xE3o foi poss\xEDvel desistir desta rota agora."));
     }
   }
   function fxAdmTempoRel(ts) {
@@ -14866,6 +14607,28 @@ ${xref}
     const l = Object.values(u.cancelamentos || {}).filter((c) => c?.em).sort((a, b) => Number(b.em) - Number(a.em)).slice(0, 5);
     return l.length ? `<div class="sec"><h2>Pedidos cancelados</h2></div><div class="card">${l.map((c) => `<div class="kv"><span>${fxEsc(c.destinatario || "Pedido")}<br><small class="muted">${new Date(Number(c.em)).toLocaleDateString("pt-BR")}</small></span><b>${fxEsc(c.motivo || "\u2014")}</b></div>`).join("")}</div>` : "";
   }
+  function fxAdmFaltasHtml(uid, u) {
+    const l = Object.entries(u.faltas || {}).filter(([, f]) => f?.em).sort((a, b) => Number(b[1].em) - Number(a[1].em)).slice(0, 8);
+    const ate = Number(u.pausa?.ate || 0);
+    if (!l.length && ate <= Date.now()) return "";
+    const hora = (n) => new Date(Number(n)).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    return `<div class="sec"><h2>Faltas</h2>${ate > Date.now() ? FX.badge(`Pausado at\xE9 ${hora(ate)}`, "amber") : ""}</div><div class="card">${l.map(([id, f]) => `<div class="kv" style="align-items:center"><span>${f.motivo === "prazo" ? "Perdeu o prazo da coleta" : "Desistiu da rota"}<br><small class="muted">${hora(f.em)} \xB7 #${fxEsc(f.rotaId || "")}</small></span>${f.retiradaEm ? '<b class="muted">Retirada</b>' : `<button type="button" class="btn btn-sm btn-line" onclick="fxAdmFaltaRetirar('${fxAspas(uid)}','${fxAspas(id)}')">Retirar</button>`}</div>`).join("")}</div>`;
+  }
+  async function fxAdmFaltaRetirar(uid, faltaId) {
+    if (!await fxConfirmar("Use quando a justificativa foi aceita.", { titulo: "Retirar esta falta?", botaoOk: "Retirar", tom: "brand", icone: "check" })) return;
+    try {
+      await chamarPaymentsProxy("/retirar-falta", { uid, faltaId });
+      const s = await db.ref(`usuarios/${uid}`).once("value");
+      const x = fxAdmUsuLista().find((y) => y.uid === uid);
+      if (x) Object.assign(x.u, { faltas: s.val()?.faltas || {}, pausa: s.val()?.pausa || null });
+      notificarSucesso("Falta retirada.");
+      fxAdmUsuAbrir(uid);
+    } catch (err) {
+      console.warn("Retirar falta:", err);
+      alert("N\xE3o foi poss\xEDvel retirar agora. Tente de novo.");
+    }
+  }
+  window.fxAdmFaltaRetirar = fxAdmFaltaRetirar;
   function fxAdmUsuAbrir(uid) {
     const g = document.getElementById("fx-adm-usu-gaveta");
     const x = fxAdmUsuLista().find((y) => y.uid === uid);
@@ -14935,6 +14698,7 @@ ${xref}
         <div class="kv"><span>Saldo</span><b>${brl(u.financeiro?.saldo)}</b></div></div>
         <button type="button" class="btn btn-md btn-line mt8" style="width:100%" onclick="fxAdmAdicionarCredito('${fxAspas(uid)}')">${ic("plus", 18)} Adicionar cr\xE9dito</button>` : ""}
         ${x.tipo === "loja" ? fxAdmCancelamentosHtml(u) : ""}
+        ${x.tipo === "entregador" ? fxAdmFaltasHtml(uid, u) : ""}
         ${x.tipo === "loja" || x.tipo === "entregador" ? `<div class="sec"><h2>\xDAltimas rotas</h2></div>${rotasHtml}` : ""}
         <div class="btns mt20"><button type="button" class="btn btn-md btn-line" onclick="fxAdmMensagem('${fxAspas(uid)}')">${ic("chat", 18)} Mensagem</button>${x.tipo === "master" ? "" : acaoStatus}</div>
         ${u.email ? `<button type="button" class="btn btn-md btn-ghost mt8" style="width:100%" onclick="enviarResetSenhaMaster('${fxAspas(u.email)}')">${ic("key", 18)} Enviar link de nova senha</button>` : ""}
@@ -15712,6 +15476,7 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
         Object.values(cli).forEach((cliente) => {
           const histArr = Array.isArray(cliente.historico) ? cliente.historico : cliente.historico && typeof cliente.historico === "object" ? Object.values(cliente.historico) : [];
           histArr.forEach((h, idx) => {
+            if (!h) return;
             const envioId = h.id || h.codigo || "envio-" + (cliente.id || u) + "-" + idx;
             linhas.push({
               id: envioId,
@@ -15772,6 +15537,7 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
         clientes.forEach((cliente) => {
           const histArr = Array.isArray(cliente.historico) ? cliente.historico : cliente.historico && typeof cliente.historico === "object" ? Object.values(cliente.historico) : [];
           histArr.forEach((h, idx) => {
+            if (!h) return;
             const envioId = h.id || h.codigo || "envio-" + (cliente.id || "local") + "-" + idx;
             linhas.push({
               id: envioId,
@@ -16624,6 +16390,7 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
     if (!usuarioEhMaster() || !lojistaUid || !envioId) return;
     if (!await fxConfirmar(`Excluir o pedido ${envioId} definitivamente? Essa a\xE7\xE3o n\xE3o pode ser desfeita.`, { titulo: "Excluir pedido?", botaoOk: "Excluir", tom: "danger", icone: "trash" })) return;
     try {
+      await chamarPaymentsProxy("/cancelar-pedido", { envioId, lojistaUid, motivo: "Exclu\xEDdo pela Flech" });
       const updates = {};
       updates[`usuarios/${lojistaUid}/pacotes/${envioId}`] = null;
       const clientesSnap = await db.ref(`usuarios/${lojistaUid}/clientes`).once("value");
@@ -16634,15 +16401,6 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
           const idAtual = String(h?.id || `envio-${clienteId}-${idx}`);
           if (idAtual === envioId) updates[`usuarios/${lojistaUid}/clientes/${clienteId}/historico/${idx}`] = null;
         });
-      });
-      const rotasSnap = await db.ref(`usuarios/${lojistaUid}/rotas`).once("value");
-      const rotasNo = rotasSnap.val() || {};
-      Object.keys(rotasNo).forEach((rid) => {
-        const r = rotasNo[rid] || {};
-        const lista = Array.isArray(r.pacoteIds) ? r.pacoteIds : Array.isArray(r.pacotes) ? r.pacotes : [];
-        if (lista.includes(envioId)) {
-          updates[`usuarios/${lojistaUid}/rotas/${rid}/pacoteIds`] = lista.filter((id) => id !== envioId);
-        }
       });
       await db.ref().update(updates);
       notificarSucesso("Pedido exclu\xEDdo.");
@@ -17547,6 +17305,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       const historico = Array.isArray(cliente.historico) ? cliente.historico : [];
       const camposEndereco = extrairCamposEnderecoCliente(cliente || {});
       historico.forEach((h, idx) => {
+        if (!h) return;
         if (!fxPedidoLivreParaRota(h.id || "envio-" + cliente.id + "-" + idx, h)) return;
         const envioId = h.id || "envio-" + cliente.id + "-" + idx;
         const codigo = envioId.replace("envio-", "").slice(-4);
@@ -18448,6 +18207,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     clientes.forEach((cliente) => {
       const historico = Array.isArray(cliente.historico) ? cliente.historico : [];
       historico.forEach((h, idx) => {
+        if (!h) return;
         const idAtual = h.id || "envio-" + cliente.id + "-" + idx;
         if (envioIds.includes(idAtual)) {
           if (h.devolucaoStatus) {
@@ -18970,8 +18730,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         fxCliVivo.assinatura[rotaId] = assinatura;
         const meus = clientePedidosCache.filter((p) => String(p.tokenInfo?.rotaId || "") === rotaId);
         meus.forEach((p) => {
-          p.rotaPublica = dados;
-          p.pacotePublico = dados.pacotes?.[p.tokenInfo.pacoteId] || {};
+          p.rotaPublica = fxComPrivado(dados, p.tokenInfo.pacoteId, p.token);
+          p.pacotePublico = p.rotaPublica.pacotes?.[p.tokenInfo.pacoteId] || {};
         });
         if (!mudou) return;
         await Promise.all(meus.map(async (p) => {
@@ -19019,7 +18779,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
             dbCliente.ref("rastreioPublico/" + tokenInfo.rotaId).once("value"),
             tokenInfo.lojistaUid ? dbCliente.ref(`usuarios/${tokenInfo.lojistaUid}/pacotes/${tokenInfo.pacoteId}`).once("value").catch(() => null) : Promise.resolve(null)
           ]);
-          const rotaPublica = rotaSnap.val() || {};
+          await fxLerPrivado(item.token);
+          const rotaPublica = fxComPrivado(rotaSnap.val() || {}, tokenInfo.pacoteId, item.token);
           return {
             ...item,
             tokenInfo,
@@ -19897,7 +19658,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         dbCliente.ref("rastreioPublico/" + tokenInfo.rotaId).once("value"),
         tokenInfo.lojistaUid ? dbCliente.ref(`usuarios/${tokenInfo.lojistaUid}/pacotes/${tokenInfo.pacoteId}`).once("value").catch(() => null) : Promise.resolve(null)
       ]);
-      const rotaPublica = rotaSnap.val();
+      await fxLerPrivado(token);
+      const rotaPublica = fxComPrivado(rotaSnap.val(), tokenInfo.pacoteId, token);
       if (!rotaPublica) throw new Error("Rota de rastreio n\xE3o encontrada.");
       const pacoteAutenticado = pacoteSnap?.val?.() || {};
       const itemCacheExistente = clientePedidosCache.find((item) => String(item.token) === token) || {};
@@ -19954,8 +19716,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       const atual = daRota.find((pedido) => pedido.token === clienteHomeTokenExibidoAtual);
       const statusAnterior = atual ? statusPedidoCliente(atual).classe : "";
       daRota.forEach((pedido) => {
-        pedido.rotaPublica = dados;
-        pedido.pacotePublico = dados?.pacotes?.[pedido.tokenInfo.pacoteId] || {};
+        pedido.rotaPublica = fxComPrivado(dados, pedido.tokenInfo.pacoteId, pedido.token);
+        pedido.pacotePublico = pedido.rotaPublica?.pacotes?.[pedido.tokenInfo.pacoteId] || {};
       });
       if (!atual) return;
       if (!tokenRastreioAtual && clienteAppTabAtual === "inicio" && !clientePedidoSelecionado) {
@@ -20391,7 +20153,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         await dbCliente.ref("usuarios/" + user.uid).update(updates);
       }
       if (whatsapp) {
-        if (editarDados) await dbCliente.ref("clientesGlobais/" + whatsapp).update({ nome, whatsapp, uid: user.uid, cadastroCompleto: true });
+        if (editarDados) await dbCliente.ref("clientesGlobais/" + whatsapp).update({ nome, whatsapp, uid: user.uid, cadastroCompleto: true }).catch((err) => console.warn("Cadastro geral do cliente:", err));
         if (editarEndereco) await dbCliente.ref("clientesGlobaisPerfil/" + whatsapp).update(endereco);
       }
       clienteDadosAtual = { ...atual, ...updates };
@@ -20636,7 +20398,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   function fxCeOuvirCliente(token) {
     if (!token || fxCeCli.token === token) return;
     fxCeParar();
-    Object.assign(fxCeCli, { token, msgs: [], pronto: false, ref: db.ref(`chatEntrega/${token}/mensagens`).limitToLast(100) });
+    const chave = fxPrivado[token]?.chatChave;
+    if (!chave) return;
+    Object.assign(fxCeCli, { token, msgs: [], pronto: false, ref: db.ref(`chatEntrega/${chave}/mensagens`).limitToLast(100) });
     fxCeCli.ref.on("value", (snap) => {
       if (fxCeCli.token !== token) return;
       const antes = fxCeCli.msgs.length ? fxCeCli.msgs[fxCeCli.msgs.length - 1].em : 0;
@@ -20768,7 +20532,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     try {
       const r = await fxCeChamar("abrir");
       if (fxCe !== eu) return;
-      eu.token = r.token;
+      if (eu.lado === "entregador") eu.token = r.token;
       eu.aberto = r.aberto;
       if (!r.aberto) fxCePe(fxCeFora(r.motivo));
       if (eu.lado === "entregador") {
@@ -21024,9 +20788,43 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   }
   var fxNotaTxt = (media) => Number(media) > 0 ? Number(media).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "";
   Object.assign(window, { fxRecebiPedido, fxAvalNota, fxAvalElogio, fxAvalTexto, fxAvalEnviar });
+  var fxPrivado = {};
+  var fxPrivadoEsc = { token: "", ref: null, tela: null };
+  async function fxLerPrivado(token) {
+    if (!token || fxPrivado[token]) return;
+    try {
+      fxPrivado[token] = (await db.ref(`rastreioToken/${token}/privado`).once("value")).val() || {};
+    } catch (_) {
+    }
+  }
+  function fxComPrivado(dados, pacoteId, token) {
+    const meu = fxPrivado[token];
+    if (!meu || !dados?.pacotes?.[pacoteId]) return dados;
+    return { ...dados, pacotes: { ...dados.pacotes, [pacoteId]: { ...dados.pacotes[pacoteId], ...meu } } };
+  }
+  function fxOuvirPrivado(token, tela) {
+    fxPrivadoEsc.tela = tela;
+    if (!token || fxPrivadoEsc.token === token) return;
+    fxPrivadoEsc.ref?.off();
+    Object.assign(fxPrivadoEsc, { token, ref: db.ref(`rastreioToken/${token}/privado`) });
+    fxPrivadoEsc.ref.on("value", (snap) => {
+      if (fxPrivadoEsc.token !== token) return;
+      const novo = snap.val() || {};
+      const mudou = JSON.stringify(novo) !== JSON.stringify(fxPrivado[token] || {});
+      fxPrivado[token] = novo;
+      const [dadosTela, pid, rid, onde] = fxPrivadoEsc.tela || [];
+      const alvo = onde || document.getElementById("rastreio-pub-conteudo");
+      if (mudou && dadosTela && alvo?.isConnected) renderConteudoRastreioPublico(dadosTela, pid, rid, onde, token);
+    }, () => {
+    });
+  }
   function renderConteudoRastreioPublico(dados, pacoteId, rotaId, conteudoOverride = null, tokenOverride = tokenRastreioAtual) {
     const conteudo = conteudoOverride || document.getElementById("rastreio-pub-conteudo");
     if (!conteudo) return;
+    if (dados) {
+      fxOuvirPrivado(tokenOverride, [dados, pacoteId, rotaId, conteudoOverride]);
+      dados = fxComPrivado(dados, pacoteId, tokenOverride);
+    }
     if (!dados) {
       conteudo.innerHTML = '<div class="rastreio-pub-erro">Rastreio n\xE3o encontrado.</div>';
       return;
@@ -21052,7 +20850,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const nomeEnt = dados.entregadorNome || "O entregador";
     const etaMin = fxRastreioEta(dados, pacoteId).min;
     let statusTexto;
-    if (ehColetaReversaTexto) {
+    if (pacoteInfo.canceladoEm) {
+      statusTexto = "Esse pedido foi cancelado pela loja.";
+    } else if (ehColetaReversaTexto) {
       if (pacoteInfo.status === "ENTREGUE") {
         statusTexto = "Pedido recolhido! Est\xE1 a caminho da loja.";
       } else if (statusNorm === "EM_ROTA") {
@@ -21318,11 +21118,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       btn.innerText = "Enviando...";
     }
     if (outroBtn) outroBtn.disabled = true;
-    db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({
-      subirStatus: "pendente",
-      subirSolicitadoEm: Date.now()
-    }).catch(() => {
-      alert("N\xE3o foi poss\xEDvel enviar o pedido agora. Tente de novo.");
+    chamarPaymentsProxyPublico("/presenca-entrega", { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: "porta-sim" }).catch((err) => {
+      alert(err?.message === "codigo_liberado" ? "O c\xF3digo j\xE1 foi liberado. N\xE3o d\xE1 mais para pedir entrega na porta." : "N\xE3o foi poss\xEDvel enviar o pedido agora. Tente de novo.");
       if (btn) {
         btn.disabled = false;
         btn.innerText = textoOriginal || `Sim (+${precoParaMoeda(TAXA_SUBIR_FIXA)})`;
@@ -21337,9 +21134,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       btn.disabled = true;
     }
     if (outroBtn) outroBtn.disabled = true;
-    db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({
-      subirStatus: "dispensado"
-    }).catch(() => {
+    chamarPaymentsProxyPublico("/presenca-entrega", { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: "porta-nao" }).catch(() => {
       alert("N\xE3o foi poss\xEDvel registrar agora. Tente de novo.");
       if (btn) btn.disabled = false;
       if (outroBtn) outroBtn.disabled = false;
@@ -21409,8 +21204,6 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         throw new Error("Pagamento n\xE3o configurado.");
       }
       if (forma === "dinheiro") {
-        await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ cobrancaEscolha: "dinheiro" }).catch(() => {
-        });
         const container2 = obterContainerRastreioCliente(tokenOverride);
         if (container2) {
           const snapRota = await db.ref(`rastreioPublico/${rotaId}`).once("value");
@@ -21429,8 +21222,6 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         qrCodeBase64: data.qrCodeBase64 || "",
         valor: data.valor || 0
       };
-      await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ cobrancaEscolha: "pix", valorTotalCongelado: pagamentoPendenciasClienteAtual.valor }).catch(() => {
-      });
       const container = obterContainerRastreioCliente(tokenOverride);
       if (container) {
         const snapRota = await db.ref(`rastreioPublico/${rotaId}`).once("value");
@@ -22583,8 +22374,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       let midia;
       if (pe) midia = await fxMidEnviar(getUsuarioIdAtual(), id, fxPubAviso);
       else {
-        const ref = firebase.storage().ref(`banners/${id}-${fxPub.arquivo?.name || "banner.jpg"}`);
-        await ref.put(arte);
+        const ref = firebase.storage().ref(`anuncios/${getUsuarioIdAtual()}/${id}-${Date.now()}.jpg`);
+        await ref.put(arte, { contentType: /^image\/(jpeg|png|webp)$/.test(arte.type) ? arte.type : "image/jpeg" });
         midia = { imagemUrl: await ref.getDownloadURL() };
       }
       const todos = (await db.ref("banners").once("value")).val() || {};
@@ -24550,6 +24341,7 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
     clientes.forEach((c) => {
       const historico = Array.isArray(c.historico) ? c.historico : [];
       historico.forEach((h, idx) => {
+        if (!h) return;
         const statusRaw = (h.status || "PENDENTE").toString().toUpperCase();
         const pagamentoStatusRaw = (h.pagamentoStatus || h.pagamento || "").toString().toUpperCase();
         const categoria = mapearCategoriaEnvio({ statusRaw, pagamentoStatusRaw });
@@ -24798,12 +24590,8 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
     if (!rotaId) return;
     const resp = await fxDialogo({ icone: "box", tom: "amber", titulo: "Confirmar devolu\xE7\xE3o?", texto: "Depois de confirmar, voc\xEA paga o frete de volta e recebe o c\xF3digo para dar ao entregador.", botaoCancelar: "Voltar", botaoOk: "Confirmar" });
     if (!resp?.ok) return;
-    const agora = Date.now();
     try {
-      await sincronizarCamposEnvioLojista(uid, envioId, {
-        devolucaoStatus: "DEVOLUCAO_CONFIRMADA",
-        devolucaoConfirmadaEm: agora
-      });
+      await fxAcaoRota("confirmar-devolucao", { lojistaUid: uid, pacoteId: String(envioId) }, { id: rotaId });
       const valorFrete = buscarValorFreteEnvioLojista(envioId);
       await gerarPixDevolucaoFreteLojista(uid, rotaId, envioId, { id: envioId, valorFrete });
       await abrirModalTrackingLoja(rotaId);
@@ -24970,7 +24758,7 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
       await sincronizarCamposEnvioLojista(uid, envioId, camposLivre);
       for (const cliente of clientes) {
         const historico = Array.isArray(cliente.historico) ? cliente.historico : [];
-        const idx = historico.findIndex((h) => h.id === envioId);
+        const idx = historico.findIndex((h) => h?.id === envioId);
         if (idx >= 0) {
           Object.assign(historico[idx], camposLivre);
           break;
@@ -25006,7 +24794,7 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
     }
     for (const cliente of clientes) {
       const historico = Array.isArray(cliente.historico) ? cliente.historico : [];
-      const idx = historico.findIndex((h) => h.id === envioId);
+      const idx = historico.findIndex((h) => h?.id === envioId);
       if (idx >= 0) {
         historico.splice(idx, 1);
         cliente.historico = historico;
@@ -25049,8 +24837,6 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
           }
           const temEntregador = Boolean(r.entregadorId || r.aceitoPor);
           if (!novas.length && !temEntregador) upd.status = "CANCELADA";
-          db.ref(`usuarios/${uid}/rotas/${rid}`).update(upd).catch(() => {
-          });
           Object.assign(r, upd);
         }
       });
@@ -25069,31 +24855,6 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
       }
     }
     return { rotaId: "", rota: null, entregadorId: "" };
-  }
-  async function marcarRotaCanceladaSeVazia(rotaId, entregadorId) {
-    const uid = getUsuarioIdAtual();
-    if (!uid || !rotaId) return;
-    const rota = window.usuarioLogado?.rotas?.[rotaId];
-    if (!rota) return;
-    const lista = Array.isArray(rota.pacoteIds) ? rota.pacoteIds : Array.isArray(rota.pacotes) ? rota.pacotes : [];
-    if (lista.length) return;
-    const agora = Date.now();
-    const updates = {
-      [`usuarios/${uid}/rotas/${rotaId}/status`]: "CANCELADA",
-      [`usuarios/${uid}/rotas/${rotaId}/atualizadoEm`]: agora
-    };
-    if (entregadorId) {
-      updates[`usuarios/${entregadorId}/rotas/${rotaId}/status`] = "CANCELADA";
-      updates[`usuarios/${entregadorId}/rotas/${rotaId}/atualizadoEm`] = agora;
-    }
-    try {
-      await db.ref().update(updates);
-      if (window.usuarioLogado?.rotas?.[rotaId]) {
-        window.usuarioLogado.rotas[rotaId].status = "CANCELADA";
-      }
-    } catch (err) {
-      console.warn("Falha ao marcar rota como cancelada:", err);
-    }
   }
   async function confirmarExclusaoEnvio(envioId) {
     if (!envioId) return;
@@ -25174,17 +24935,6 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
     }
     const uidLojaCanc = getUsuarioIdAtual();
     if (uidLojaCanc && !(conta.estorno > 0)) await db.ref(`usuarios/${uidLojaCanc}/cancelamentos/${envioId}`).set({ motivo, destinatario: String(nomeDestinatario || ""), bairro: bairroDestinatario, rotaId: String(rotaId || ""), entregadorId: String(entregadorId || ""), valorFrete: Number(valorFrete) || 0, estorno: 0, taxa: 0, em: Date.now() }).catch((err) => console.warn("Falha ao guardar o motivo do cancelamento:", err));
-    if (entregadorId) {
-      await criarNotificacao(entregadorId, {
-        tipo: "envio_removido",
-        titulo: "Pacote removido da rota",
-        mensagem: `O lojista removeu o pedido de ${nomeDestinatario} da rota${rotaId ? ` #${rotaId}` : ""}. Motivo: ${motivo}.`,
-        rotaId: rotaId || ""
-      }).catch((err) => console.warn("Falha ao notificar entregador sobre exclus\xE3o:", err));
-    }
-    if (rotaId && entregadorId) {
-      await marcarRotaCanceladaSeVazia(rotaId, entregadorId).catch((err) => console.warn("Falha ao atualizar status da rota ap\xF3s exclus\xE3o:", err));
-    }
     try {
       saveClientes();
       renderEnviosHome();
@@ -25665,48 +25415,21 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
     const texto = (input?.value || "").trim();
     const imagemData = (chatImagemSelecionadaDataUrl || "").trim();
     if (!texto && !imagemData) return;
-    const criadoEm = Date.now();
-    const msgId = `msg_${criadoEm}_${Math.random().toString(36).slice(2, 8)}`;
-    const remetenteTipoAtual = usuarioEhEntregador() ? "ENTREGADOR" : "LOJISTA";
-    const payload = {
-      id: msgId,
-      texto,
-      imagemDataUrl: imagemData || "",
-      remetenteTipo: remetenteTipoAtual,
-      remetenteId: uid,
-      criadoEm
-    };
-    const chatRef = db.ref(`usuarios/${uid}/chats/${chatAtualId}`);
-    const metaRef = chatRef.child("meta");
-    const msgRef = chatRef.child(`mensagens/${msgId}`);
-    const metaPayload = {
-      rotaId: conversa.rotaId || "",
-      entregadorId: usuarioEhEntregador() ? uid : conversa.participanteId || "",
-      entregadorNome: usuarioEhEntregador() ? window.usuarioLogado?.nome || "Entregador" : conversa.participanteNome || "Entregador",
-      entregadorFoto: usuarioEhEntregador() ? window.usuarioLogado?.foto || "" : conversa.participanteFoto || "",
-      lojistaId: usuarioEhEntregador() ? conversa.participanteId || "" : uid,
-      lojistaNome: usuarioEhEntregador() ? conversa.participanteNome || "Lojista" : window.usuarioLogado?.nome || "Lojista",
-      lojistaFoto: usuarioEhEntregador() ? conversa.participanteFoto || "" : window.usuarioLogado?.foto || "",
-      ultimaMensagemTexto: texto || "[imagem]",
-      ultimaMensagemEm: criadoEm,
-      atualizadoEm: criadoEm
-    };
-    await msgRef.set(payload);
-    await metaRef.update({ ...metaPayload, lidoEm: criadoEm });
-    const destinoUid = String(conversa.participanteId || "").trim();
-    if (destinoUid && destinoUid !== uid) {
-      const chatRefDestino = db.ref(`usuarios/${destinoUid}/chats/${chatAtualId}`);
-      await chatRefDestino.child(`mensagens/${msgId}`).set(payload);
-      await chatRefDestino.child("meta").update({ ...metaPayload, lidoEm: 0 });
-      criarNotificacao(destinoUid, {
-        tipo: "chat_mensagem",
-        titulo: `Mensagem de ${window.usuarioLogado?.nome || (remetenteTipoAtual === "ENTREGADOR" ? "entregador" : "lojista")}`,
-        mensagem: texto || "Enviou uma imagem.",
-        rotaId: conversa.rotaId || ""
-      });
+    const btn = document.getElementById("chat-send-btn");
+    if (enviarMensagemChat.indo) return;
+    enviarMensagemChat.indo = true;
+    if (btn) btn.disabled = true;
+    try {
+      await chamarPaymentsProxy("/chat-rota", { lojistaUid: usuarioEhEntregador() ? String(conversa.participanteId || "") : uid, rotaId: String(conversa.rotaId || ""), texto, imagem: imagemData });
+      if (input && input.value.trim() === texto) input.value = "";
+      limparPreviewImagemChat();
+    } catch (err) {
+      console.warn("Falha ao enviar mensagem:", err);
+      alert({ encerrada: "Esta conversa j\xE1 terminou.", nao_e_sua: "Esta conversa j\xE1 terminou.", imagem: "Esta imagem \xE9 grande demais.", devagar: "Espere um instante e envie de novo." }[err?.motivo] || "A mensagem n\xE3o foi enviada. Tente de novo.");
+    } finally {
+      enviarMensagemChat.indo = false;
+      if (btn) btn.disabled = false;
     }
-    if (input) input.value = "";
-    limparPreviewImagemChat();
   }
   ativarAbaChat = function ativarAbaChatReal() {
     navegar("view-chat");
@@ -26284,6 +26007,7 @@ Detalhe: ${detalhe}`);
       ["Por que n\xE3o consigo aceitar rotas?", "As causas mais comuns s\xE3o: documentos ainda em an\xE1lise, limite de pedidos atingido, entrega Flash pendente ou valor em aberto na carteira. O aviso na tela diz qual \xE9."],
       ["O que \xE9 a taxa de aceita\xE7\xE3o?", "\xC9 a parte das rotas que voc\xEA aceitou, comparada \xE0s que recusou no bot\xE3o Recusar. Fechar o card ou deixar o tempo acabar n\xE3o conta. Ela \xE9 s\xF3 informativa e n\xE3o bloqueia rotas."],
       ["O que \xE9 a taxa de conclus\xE3o?", "\xC9 a parte das rotas aceitas que voc\xEA terminou. Ela cai quando voc\xEA desiste de uma rota ou perde o prazo da coleta. Rota cancelada pela loja n\xE3o conta."],
+      ["Por que novas rotas ficaram pausadas?", "Desistir de uma rota ou perder o prazo da coleta conta como falta. Na 3\xAA e na 4\xAA falta em 7 dias, novas rotas ficam pausadas por 2 horas. Da 5\xAA em diante, por 24 horas. Teve um imprevisto? Envie a justificativa com foto pelo suporte."],
       ["Como vejo s\xF3 rotas da minha regi\xE3o?", "Em Perfil, abra \xC1rea de atua\xE7\xE3o e escolha a cidade, os bairros e a dist\xE2ncia. Depois, em Rotas, ligue Minha \xE1rea."]
     ])}
       ${g("box", "amber", "Coleta e entrega", [
@@ -26492,7 +26216,7 @@ Detalhe: ${detalhe}`);
       wrap.innerHTML = '<p class="admin-subtle">N\xE3o foi poss\xEDvel carregar seus chamados agora.</p>';
     }
   }
-  var FX_LEGAL_VERSAO = "2026-12-28";
+  var FX_LEGAL_VERSAO = "2026-12-29";
   var FX_LEGAL = {
     termos: ["Termos de uso", () => [
       ["O que \xE9 a Flech", "Uma plataforma que liga lojas a entregadores aut\xF4nomos. A Flech n\xE3o vende os produtos das lojas nem \xE9 transportadora."],
@@ -26505,6 +26229,7 @@ Detalhe: ${detalhe}`);
       ["Cancelamento e devolu\xE7\xE3o", `Pedido pago e cancelado antes de o entregador iniciar a corrida volta como cr\xE9dito na carteira da loja. Depois disso, h\xE1 taxa de ${precoParaMoeda(TAXA_CANCELAMENTO_ENVIO)}. Se a entrega n\xE3o for poss\xEDvel, o pacote volta para a loja, que paga o frete da volta.`],
       ["O que n\xE3o pode ser enviado", "Armas, drogas, produtos ilegais, inflam\xE1veis ou perigosos, animais, dinheiro e itens sem proced\xEAncia."],
       ["Moedas, cupons e an\xFAncios", "Moedas e recompensas n\xE3o s\xE3o dinheiro e podem mudar ou acabar. Cada loja responde pelos pr\xF3prios an\xFAncios e ofertas."],
+      ["Faltas do entregador", "Desistir de uma rota aceita ou perder o prazo da coleta conta como falta. A 1\xAA e a 2\xAA falta em 7 dias geram aviso. A 3\xAA e a 4\xAA pausam novas rotas por 2 horas. A partir da 5\xAA, por 24 horas. As rotas em andamento continuam. Recusar uma rota n\xE3o conta. Falta com justificativa aceita (pneu, acidente, loja fechada) \xE9 retirada."],
       ["Suspens\xE3o", "Podemos suspender contas por fraude, dados falsos, risco a pessoas ou descumprimento destes termos. Voc\xEA pode contestar pelo suporte."],
       ["Responsabilidade", "A Flech responde pelo funcionamento da plataforma, nos limites da lei. Problemas com o pacote devem ser avisados pelo suporte o quanto antes. Nada aqui retira direitos do C\xF3digo de Defesa do Consumidor."],
       ["Mudan\xE7as", "Se estes termos mudarem, avisamos no app. Vale a lei brasileira."],
@@ -27392,6 +27117,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
       const historico = Array.isArray(cliente?.historico) ? cliente.historico : [];
       const cidadeBase = (cliente?.cidade || extrairCamposEnderecoCliente(cliente || {}).cidade || "").trim();
       historico.forEach((h, idx) => {
+        if (!h) return;
         const idEnvio = h?.id || "envio-" + cliente.id + "-" + idx;
         const destinoCidade = (h?.cidadeDestino || h?.destinoCidade || h?.cidade || cidadeBase || "").trim();
         mapa.set(idEnvio, {
@@ -28014,6 +27740,8 @@ Acompanhe em tempo real: ${link}`;
           clientes = clientesFrescos;
           window.pacotesRaizCache = window.pacotesRaizCache || {};
           window.pacotesRaizCache[uidLojistaAtual] = pacotesSnap.val() || {};
+          await fxLerCodigosLoja(uidLojistaAtual);
+          fxJuntarCodigos(uidLojistaAtual);
           if (rotaFrescaSnap.exists()) {
             const rotaFresca = { id: rotaId, ...rotaFrescaSnap.val() || {} };
             const idx = rotasHomeCache.findIndex((r) => String(r.id) === String(rotaId));
@@ -28412,45 +28140,8 @@ Acompanhe em tempo real: ${link}`;
     }
     const resp = await fxDialogo({ icone: "user", tom: "amber", titulo: "Liberar para outro entregador?", texto: "O entregador atual sai da rota e ela volta a ficar dispon\xEDvel para outro entregador aceitar. Pedidos j\xE1 entregues continuam entregues.", botaoCancelar: "Voltar", botaoOk: "Liberar" });
     if (!resp?.ok) return;
-    const entregadorId = String(rota.entregadorId || rota.aceitoPor || "");
-    const agora = Date.now();
-    const updates = {
-      [`usuarios/${uid}/rotas/${rotaId}/status`]: "BUSCANDO",
-      [`usuarios/${uid}/rotas/${rotaId}/pagamentoStatus`]: "BUSCANDO",
-      [`usuarios/${uid}/rotas/${rotaId}/entregadorId`]: null,
-      [`usuarios/${uid}/rotas/${rotaId}/aceitoPor`]: null,
-      [`usuarios/${uid}/rotas/${rotaId}/aceitoEm`]: null,
-      [`usuarios/${uid}/rotas/${rotaId}/entregadorGeo`]: null,
-      [`usuarios/${uid}/rotas/${rotaId}/atualizadoEm`]: agora
-    };
-    const pacoteIdsRota = Array.isArray(rota?.pacoteIds) ? rota.pacoteIds : Array.isArray(rota?.pacotes) ? rota.pacotes : [];
-    pacoteIdsRota.forEach((pid) => {
-      if (estadoLib.finalizados.has(String(pid))) return;
-      updates[`usuarios/${uid}/pacotes/${pid}/status`] = "BUSCANDO";
-      updates[`usuarios/${uid}/pacotes/${pid}/statusRaw`] = "BUSCANDO";
-      updates[`usuarios/${uid}/pacotes/${pid}/rotaId`] = null;
-      updates[`usuarios/${uid}/pacotes/${pid}/atualizadoEm`] = agora;
-    });
     try {
       await chamarPaymentsProxy("/liberar-rota", { lojistaUid: uid, rotaId: String(rotaId) });
-      await db.ref().update(updates);
-      if (window.pacotesRaizCache?.[uid]) {
-        pacoteIdsRota.forEach((pid) => {
-          if (estadoLib.finalizados.has(String(pid))) return;
-          if (window.pacotesRaizCache[uid][pid]) {
-            window.pacotesRaizCache[uid][pid] = { ...window.pacotesRaizCache[uid][pid], status: "BUSCANDO", statusRaw: "BUSCANDO", rotaId: null, atualizadoEm: agora };
-          }
-        });
-      }
-      if (entregadorId) {
-        await db.ref(`usuarios/${entregadorId}/rotas/${rotaId}`).remove();
-        criarNotificacao(entregadorId, {
-          tipo: "rota_liberada",
-          titulo: "Rota removida de voc\xEA",
-          mensagem: `O lojista liberou a rota #${rotaId} para outro entregador por inatividade.`,
-          rotaId: String(rotaId)
-        });
-      }
       notificarSucesso("Rota liberada para novo entregador.");
       fecharModalTrackingLoja();
       rotasHomeCache = await carregarRotasDoBanco();
@@ -28458,7 +28149,7 @@ Acompanhe em tempo real: ${link}`;
       if (typeof renderEnviosHome === "function") renderEnviosHome();
     } catch (err) {
       console.warn("Falha ao liberar rota parada:", err);
-      alert("N\xE3o foi poss\xEDvel liberar a rota agora. Tente novamente.");
+      alert(fxAcaoErro(err, "N\xE3o foi poss\xEDvel liberar a rota agora. Tente novamente."));
     }
   }
   var fxRotaAbertaVista = "";

@@ -29,8 +29,14 @@
         // Permissão dada aqui valeria para tudo o que está abaixo, inclusive o dinheiro. Por isso só
         // vale no cadastro (conta que ainda não existe, sem saldo); depois cada campo tem a sua regra
         // e o que não está na lista cai em "$campo" (segurança 1, 28/12/2026).
-        ".write": "$uid === auth.uid && !data.child('tipo').exists() && !data.child('status').exists() && newData.child('tipo').exists() && !data.child('financeiro').exists() && !data.child('saques').exists() && !newData.child('saques').exists() && !newData.child('documentos').exists() && !newData.child('status').exists() && (!newData.child('financeiro').exists() || (newData.child('financeiro').child('saldo').val() === 0 && !newData.child('financeiro').child('transacoes').exists() && !newData.child('financeiro').child('divida').exists()))",
+        ".write": "$uid === auth.uid && !data.child('tipo').exists() && !data.child('status').exists() && newData.child('tipo').exists() && !data.child('financeiro').exists() && !data.child('saques').exists() && !newData.child('saques').exists() && !newData.child('documentos').exists() && !newData.child('status').exists() && !newData.child('rotas').exists() && !newData.child('pacotes').exists() && !newData.child('codigos').exists() && !newData.child('chats').exists() && !newData.child('faltas').exists() && !newData.child('pausa').exists() && !newData.child('rotasNaoConcluidas').exists() && (!newData.child('financeiro').exists() || (newData.child('financeiro').child('saldo').val() === 0 && !newData.child('financeiro').child('transacoes').exists() && !newData.child('financeiro').child('divida').exists()))",
         "$campo": { ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
+
+        // Só o servidor grava (segurança 2, 29/12/2026): faltas e pausas do entregador, e os códigos e links dos pedidos.
+        "rotasNaoConcluidas": { ".write": false },
+        "faltas": { ".write": false },
+        "pausa": { ".write": false },
+        "codigos": { ".write": false },
 
         // Perfil "público" do app: nome/loja/foto/tipo/status/endereço
         // precisam ser legíveis por qualquer usuário autenticado porque o
@@ -46,7 +52,7 @@
         // de ligar/WhatsApp pro lojista, então precisa ler o whatsapp de
         // OUTRO usuário (o entregador) — ver renderCardEntregadorAtivoRota
         // (linha ~13751 do frontend).
-        "whatsapp": { ".read": "auth != null", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
+        "whatsapp": { ".read": "auth != null && (data.parent().child('tipo').val() !== 'cliente' || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)))", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
 
         // FALHA CORRIGIDA 2026-09-27 (a mais grave encontrada até hoje): antes
         // "tipo" só herdava a regra genérica do $uid ("dono escreve o que
@@ -83,7 +89,7 @@
           ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
           ".validate": "newData.val() === 'ativo' || newData.val() === 'suspenso' || newData.val() === data.val()"
         },
-        "endereco": { ".read": "auth != null", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
+        "endereco": { ".read": "auth != null && (data.parent().child('tipo').val() === 'loja' || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)))", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
 
         // Saldo, dívida e extrato: o dono e o administrador leem, só o servidor grava. O app grava
         // apenas a conta de recebimento e o marcador de avisos já vistos.
@@ -100,30 +106,14 @@
         // próprio lojista ou um master.
         "clientes": {
           ".read": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'admin' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
-          ".write": "$uid === auth.uid",
-
-          // BUG CORRIGIDO 2026-09-18: `historico[]` guarda o ENVIO no modelo
-          // antigo (status, rotaId, etc — mesma função de usuarios/*/pacotes),
-          // não é dado de perfil do cliente. Aceitar rota, confirmar entrega,
-          // devolução e cobrança na entrega TODOS escrevem aqui a partir da
-          // sessão do ENTREGADOR (outro uid) — com a regra de cima (dono
-          // apenas) isso negava a escrita e travava a função no meio,
-          // deixando a rota dessincronizada entre lojista e entregador
-          // (a cópia do lojista virava EM_ROTA, a do entregador nunca era
-          // criada). Mesma política de auth!=null que já vale pra
-          // usuarios/*/pacotes.
-          "$clienteId": {
-            "historico": {
-              ".write": "auth != null"
-            }
-          }
+          ".write": "auth != null && ($uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)))"
         },
 
         // Escrito por OUTRO usuário (lojista notifica entregador e vice-versa),
         // por isso a escrita não pode ser só do dono.
         "notificacoes": {
           ".read": "$uid === auth.uid",
-          ".write": "auth != null"
+          ".write": "auth != null && ($uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)))"
         },
 
         // Ainda não valida se quem escreve é de fato um dos dois participantes
@@ -131,25 +121,32 @@
         // aceitável por agora, mensagem de chat não é dado financeiro, mas é a
         // próxima coisa a apertar.
         "chats": {
-          ".read": "auth != null",
-          ".write": "auth != null"
+          ".read": "$uid === auth.uid",
+          "$chatId": { "meta": { "lidoEm": { ".write": "$uid === auth.uid", ".validate": "newData.isNumber() && newData.parent().parent().child('mensagens').exists()" } } }
         },
 
         // Entregador precisa gravar aqui no pacote de OUTRO usuário (confirmar
         // entrega, devolução, cobrança na entrega) — autenticado é o mínimo
         // aceitável agora; checar vínculo real com a rota é o próximo passo.
         "pacotes": {
-          ".read": "auth != null",
-          ".write": "auth != null",
-          // Modo manutenção do console: não nasce pedido novo; os que existem seguem normalmente.
-          "$pacoteId": { ".validate": "data.exists() || root.child('recursosConfig').child('manutencao').val() !== true" }
+          ".read": "$uid === auth.uid",
+          // O pedido é lido pela loja, pelo entregador da rota paga e pela conta do cliente daquele telefone.
+          // Em rota paga (pedidosPagos) só o servidor grava; depois de entregue, a loja só pode apagar.
+          "$pacoteId": {
+            ".read": "auth != null && ((data.child('rotaId').isString() && root.child('rotasPagas').child($uid).child(data.child('rotaId').val()).child('entregadorId').val() === auth.uid) || (data.child('whatsappChave').isString() && root.child('clientesGlobais').child(data.child('whatsappChave').val()).child('uid').val() === auth.uid))",
+            ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || ($uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso' && !root.child('pedidosPagos').child($uid).child($pacoteId).exists() && (!data.child('entregueEm').exists() || !newData.exists())))",
+            ".validate": "data.exists() || root.child('recursosConfig').child('manutencao').val() !== true"
+          }
         },
 
         // Entregador aceita/atualiza rota de OUTRO usuário; marketplace lê
         // rotas de todo mundo pra montar a lista de fretes disponíveis.
         "rotas": {
-          ".read": "auth != null",
-          ".write": "auth != null"
+          ".read": "$uid === auth.uid",
+          // O app só grava a posição do entregador da rota, enquanto ela está em andamento.
+          "$rotaId": {
+            "entregadorGeo": { ".write": "auth != null && newData.exists() && root.child('rotasPagas').child($uid).child($rotaId).child('entregadorId').val() === auth.uid && root.child('usuarios').child($uid).child('rotas').child($rotaId).child('status').val() === 'EM_ROTA'", ".validate": "newData.hasChildren(['lat', 'lng', 'atualizadoEm']) && newData.child('lat').isNumber() && newData.child('lng').isNumber() && newData.child('atualizadoEm').isNumber()" }
+          }
         },
 
         "metaDiaHistorico": { ".read": "$uid === auth.uid", ".write": "$uid === auth.uid" },
@@ -161,8 +158,8 @@
         },
 
         // Registros antigos de taxa de espera: só o servidor grava.
-        "dividasEntregador": { ".read": "auth != null" },
-        "taxasAReceber": { ".read": "auth != null" },
+        "dividasEntregador": { ".read": "$uid === auth.uid" },
+        "taxasAReceber": { ".read": "$uid === auth.uid" },
 
         // Chamados de suporte (2026-09-29): dono cria/lê os próprios; master
         // também precisa ler e ATUALIZAR (responder/fechar) o chamado de
@@ -183,9 +180,9 @@
         "documentos": {
           ".read": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
           "$tipoDoc": {
-            "url": { ".write": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))" },
-            "nomeArquivo": { ".write": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))" },
-            "enviadoEm": { ".write": "$uid === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))" },
+            "url": { ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || ($uid === auth.uid && newData.parent().child('status').val() === 'pendente'))" },
+            "nomeArquivo": { ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || ($uid === auth.uid && newData.parent().child('status').val() === 'pendente'))" },
+            "enviadoEm": { ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || ($uid === auth.uid && newData.parent().child('status').val() === 'pendente'))" },
             "status": {
               ".write": "(root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)) || ($uid === auth.uid && newData.val() === 'pendente')"
             },
@@ -200,11 +197,6 @@
     // Coleção legada duplicada fora de /usuarios (modelo antigo). Mesma
     // política de "autenticado apenas" até ser migrada/removida — ver memória
     // project-flexa-cobranca-entrega-dinheiro sobre o modelo duplicado.
-    "pacotes": {
-      ".read": "auth != null",
-      ".write": "auth != null"
-    },
-
     // Índice público do marketplace (plano de segurança 2026-09-27, Fase 3):
     // espelho gerado só pelos triggers marketplacePublicoUsuarios/
     // marketplacePublicoPacotesRaiz (Admin SDK, backend/functions/index.js)
@@ -237,8 +229,8 @@
     },
 
     "presence": {
-      ".read": "auth != null",
-      ".write": "auth != null"
+      ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true))",
+      "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" }
     },
 
     // Login passou a ser por WhatsApp (2026-09-20): o Firebase Auth só sabe
@@ -253,7 +245,7 @@
     "telefoneParaEmail": {
       "$telefone": {
         ".read": true,
-        ".write": "auth != null && newData.val() === root.child('usuarios').child(auth.uid).child('email').val()"
+        ".write": "auth != null && newData.val() === root.child('usuarios').child(auth.uid).child('email').val() && (!data.exists() || data.val() === newData.val())"
       }
     },
 
@@ -268,69 +260,17 @@
     // rotaId/pacoteId por trás dele.
     "rastreioToken": {
       "$token": {
-        ".read": true,
-        ".write": "auth != null"
+        ".read": true
       }
     },
     // Um nó por rota (não por pacote) pra não multiplicar as escritas de GPS
     // a cada 15s por N pacotes da mesma rota — todo pacote daquela rota lê o
     // mesmo nó e pega só a própria linha dentro de "pacotes".
+    // Só o servidor grava. O nome, o endereço e o código de cada cliente ficam em rastreioToken/{token}/privado.
     "rastreioPublico": {
       "$rotaId": {
         ".read": true,
-        ".write": "auth != null",
-
-        // Taxa de subida (2026-09-25): o CLIENTE pede pelo link público, sem
-        // login nenhum — por isso esses dois campos específicos precisam
-        // aceitar escrita sem auth (o resto do nó continua exigindo login,
-        // igual antes). Só um booleano + timestamp; nenhum dado sensível ou
-        // financeiro real muda de mãos aqui, o valor em si só é cobrado
-        // depois que o ENTREGADOR aceita, do lado dele.
-        "pacotes": {
-          "$pacoteId": {
-            // BUG CORRIGIDO 2026-10-07 (achado pelo dono): o código de
-            // confirmação só ficava visível quando não havia taxa pendente —
-            // mas nos primeiros 5 min de carência (grátis) o cliente podia
-            // ver o código, guardar, e só então pedir entrega na porta sem
-            // nunca pagar (o código já estava com ele havia tempo). Agora o
-            // cliente escolhe explicitamente: ou clica em "Gerar código"
-            // dentro da carência (grava codigoLiberado=true aqui) — e aí
-            // nunca mais pode pedir entrega na porta pra esse pacote — ou
-            // pede entrega na porta primeiro, e só vê o código depois de
-            // pagar. codigoLiberado só pode ser gravado como true (nunca
-            // desfeito por uma escrita sem login), e subirStatus passa a
-            // recusar escrita se o código já tiver sido liberado assim.
-            // Só dentro do tempo grátis (5 min + arredondamento e folga de relógio):
-            // depois disso o código depende do pagamento da taxa de espera.
-            "codigoLiberado": { ".write": true, ".validate": "newData.val() === true && newData.parent().child('chegouEm').isNumber() && now - newData.parent().child('chegouEm').val() < 360000" },
-            "subirStatus": {
-              ".write": true,
-              ".validate": "root.child('rastreioPublico').child($rotaId).child('pacotes').child($pacoteId).child('codigoLiberado').val() !== true"
-            },
-            "subirSolicitadoEm": { ".write": true },
-
-            // Cobrança na entrega — escolha do cliente (2026-10-08): mesmo
-            // padrão de escrita sem login do grupo acima. "Quem escolhe
-            // primeiro trava": !data.exists() nega qualquer tentativa de
-            // sobrescrever uma escolha já feita (pelo cliente aqui, via
-            // pagarPendenciasCliente, ou pelo entregador do lado dele —
-            // nesse caso o backend já grava aqui antes do cliente conseguir,
-            // ver /confirmar-cobranca-dinheiro e
-            // /criar-pagamento-pendencias-cliente no backend). cobrancaStatus
-            // (pago) NUNCA é gravável sem login — só o backend confirma
-            // pagamento de verdade, via Admin SDK (que ignora estas regras).
-            "cobrancaEscolha": { ".write": true, ".validate": "!data.exists()" },
-            // Valor total congelado no instante em que o cliente clicou em
-            // Pagar (2026-10-08, ver criarPagamentoPendenciasCliente) — mesmo
-            // padrão write-once de cobrancaEscolha logo acima (reseta junto
-            // dela quando o cliente cancela, ver
-            // cancelarEscolhaPagamentoCliente, que usa Admin SDK e ignora
-            // essa trava). Sem isso, um update() tocando os dois campos de
-            // uma vez falhava inteiro pra quem não tinha nenhum login na
-            // tela (link de rastreio puro, sem conta de cliente aberta).
-            "valorTotalCongelado": { ".write": true, ".validate": "!data.exists()" }
-          }
-        }
+        "entregadorGeo": { ".write": "auth != null && newData.exists() && data.parent().child('statusRota').val() === 'EM_ROTA' && root.child('usuarios').child(auth.uid).child('rotas').child($rotaId).child('origemLojistaUid').isString() && root.child('rotasPagas').child(root.child('usuarios').child(auth.uid).child('rotas').child($rotaId).child('origemLojistaUid').val()).child($rotaId).child('entregadorId').val() === auth.uid", ".validate": "newData.hasChildren(['lat', 'lng', 'atualizadoEm']) && newData.child('lat').isNumber() && newData.child('lng').isNumber() && newData.child('atualizadoEm').isNumber()" }
       }
     },
 
@@ -486,24 +426,8 @@
     "clientesGlobais": {
       "$telefone": {
         ".read": true,
-        ".write": "auth != null",
-        // BUG CORRIGIDO 2026-10-02 (achado em teste ao vivo, antes de
-        // publicar, 2 tentativas): regra em `.write` aqui é inútil — o
-        // `.write: "auth != null"` do nó pai ($telefone, acima) já cascade
-        // libera a escrita do campo inteiro, e uma regra MAIS PERMISSIVA
-        // num ancestral sempre vence uma mais restritiva no filho (Firebase
-        // nunca "revoga" o que o pai já concedeu). Só `.validate` restringe
-        // de verdade nesse caso, porque `.validate` NUNCA é sobrescrito por
-        // permissão de ancestral — roda sempre, além do `.write` (mesmo
-        // mecanismo do write-once de usuarios/$uid/tipo). 1ª tentativa
-        // (`.write` com `!data.exists() || data.val() === auth.uid`) parecia
-        // certa na leitura mas não bloqueou nada ao testar ao vivo.
-        "uid": {
-          ".validate": "!data.exists() || data.val() === auth.uid"
-        },
-        "cadastroCompleto": {
-          ".validate": "!data.parent().child('uid').exists() || data.parent().child('uid').val() === auth.uid"
-        }
+        // O dono do telefone (uid) só o servidor define. Depois disso, só ele muda o próprio cadastro.
+        ".write": "auth != null && newData.exists() && newData.child('uid').val() === data.child('uid').val() && (data.child('uid').val() === auth.uid || (!data.child('uid').exists() && root.child('usuarios').child(auth.uid).child('tipo').val() === 'loja' && newData.child('cadastroCompleto').val() === data.child('cadastroCompleto').val()))"
       }
     },
 
@@ -518,17 +442,8 @@
     // deslogado; este nunca é lido nesse fluxo).
     "clientesGlobaisPerfil": {
       "$telefone": {
-        ".read": "auth != null",
-        ".write": "auth != null",
-        // confirmadoPeloCliente (2026-10-03): uma vez true, salvarNovoCliente
-        // (lado do lojista) para de sobrescrever o endereço — então só a
-        // própria conta-cliente dona desse telefone (vínculo real em
-        // clientesGlobais/$telefone/uid) pode LIGAR essa trava, senão
-        // qualquer lojista autenticado poderia "travar" o endereço de
-        // qualquer telefone, falso, pra sempre.
-        "confirmadoPeloCliente": {
-          ".validate": "newData.val() !== true || root.child('clientesGlobais').child($telefone).child('uid').val() === auth.uid"
-        }
+        ".read": "auth != null && (root.child('usuarios').child(auth.uid).child('tipo').val() === 'loja' || root.child('clientesGlobais').child($telefone).child('uid').val() === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'master' && (auth.token.mfa === true || root.child('adminMfa').child(auth.uid).child('ativo').val() !== true)))",
+        ".write": "auth != null && newData.exists() && (root.child('clientesGlobais').child($telefone).child('uid').val() === auth.uid || (root.child('usuarios').child(auth.uid).child('tipo').val() === 'loja' && data.child('confirmadoPeloCliente').val() !== true && newData.child('confirmadoPeloCliente').val() !== true))"
       }
     },
 
@@ -541,8 +456,7 @@
     // por si só, então não vaza nada de novo.
     "pedidosPorCliente": {
       "$telefone": {
-        ".read": "auth != null",
-        ".write": "auth != null"
+        ".read": "auth != null && root.child('clientesGlobais').child($telefone).child('uid').val() === auth.uid"
       }
     }
   }

@@ -146,10 +146,18 @@ let TAXA_SUBIR_FIXA = 6;
 // isso, um envio do modelo antigo nunca é encontrado por estas rotas de
 // pagamento. Ver project-flexa-cobranca-entrega-dinheiro (mesmo bug já existia
 // no frontend em persistirEntregaPacoteAtual).
+// Códigos e link de rastreio (segurança 2, 29/12/2026): o entregador lê o pedido, então eles ficam em
+// usuarios/{loja}/codigos/{pedido}, que só a loja lê. O cliente recebe os dele em
+// rastreioToken/{token do link}/privado, junto com o nome e o endereço, que não vão no rastreio da rota inteira.
+const CAMPOS_CODIGO = ['codigoConfirmacaoEntrega', 'codigoConfirmacaoRetirada', 'codigoConfirmacaoDevolucao', 'tokenRastreio', 'codigoNovo'];
+const codigosPath = (tenantId, envioId) => `usuarios/${tenantId}/codigos/${envioId}`;
 async function resolverEnvioLojista(tenantId, envioId) {
-  const pacoteSnap = await db.ref(`usuarios/${tenantId}/pacotes/${envioId}`).once('value');
+  const [pacoteSnap, codigosSnap] = await Promise.all([
+    db.ref(`usuarios/${tenantId}/pacotes/${envioId}`).once('value'),
+    db.ref(codigosPath(tenantId, envioId)).once('value')
+  ]);
   if (pacoteSnap.exists()) {
-    return { dados: pacoteSnap.val(), path: `usuarios/${tenantId}/pacotes/${envioId}` };
+    return { dados: { ...pacoteSnap.val(), ...(codigosSnap.val() || {}) }, path: `usuarios/${tenantId}/pacotes/${envioId}` };
   }
 
   const clientesSnap = await db.ref(`usuarios/${tenantId}/clientes`).once('value');
@@ -175,7 +183,8 @@ async function resolverEnvioLojista(tenantId, envioId) {
 async function syncEnvioFields(tenantId, envioId, campos) {
   const updates = {};
   Object.keys(campos).forEach((chave) => {
-    updates[`usuarios/${tenantId}/pacotes/${envioId}/${chave}`] = campos[chave];
+    const base = CAMPOS_CODIGO.includes(chave) ? codigosPath(tenantId, envioId) : `usuarios/${tenantId}/pacotes/${envioId}`;
+    updates[`${base}/${chave}`] = campos[chave];
   });
 
   const clientesSnap = await db.ref(`usuarios/${tenantId}/clientes`).once('value');
@@ -907,11 +916,11 @@ async function resolverRastreioTokenServer(token) {
 // entrega em mãos) é razoável.
 // Depois do tempo grátis o código antigo não vale mais: pagar a taxa de espera gera outro (dono, 28/12).
 // A transação guarda um só código por pagamento, mesmo com duas conferências do Pix ao mesmo tempo.
-async function novoCodigoEntregaServer(envioPath, pacote) {
-  if (!envioPath || !pacote?.codigoConfirmacaoEntrega || pacote.tipoFluxo === 'coleta_reversa') return '';
+async function novoCodigoEntregaServer(lojistaUid, pacoteId, pacote) {
+  if (!lojistaUid || !pacote?.codigoConfirmacaoEntrega || pacote.tipoFluxo === 'coleta_reversa') return '';
   let novo = '';
   do { novo = String(crypto.randomInt(1000, 10000)); } while (novo === String(pacote.codigoConfirmacaoEntrega));
-  const r = await db.ref(`${envioPath}/esperaEntrega/codigoNovo`).transaction((v) => v || novo);
+  const r = await db.ref(`${codigosPath(lojistaUid, pacoteId)}/codigoNovo`).transaction((v) => v || novo);
   return String(r.snapshot.val() || novo);
 }
 // O código novo vai para a loja e para o cliente ao mesmo tempo.
@@ -1147,7 +1156,7 @@ async function confirmarPendenciasPix(paymentId, registro) {
     if ((Number(registro.valorEspera) > 0 || Number(registro.valorSubida) > 0) && await primeiraVez('taxasEm')) {
       await guardarTaxasServer(lojistaUid, rotaId, pacoteId, { espera: Number(registro.valorEspera) || 0, porta: Number(registro.valorSubida) || 0 });
       const updatesTaxas = {};
-      const codigoNovo = Number(registro.valorEspera) > 0 && !pacote.esperaEntrega?.finalizada ? await novoCodigoEntregaServer(envioPath, pacote) : '';
+      const codigoNovo = Number(registro.valorEspera) > 0 && !pacote.esperaEntrega?.finalizada ? await novoCodigoEntregaServer(lojistaUid, pacoteId, pacote) : '';
       if (codigoNovo) updatesTaxas.codigoConfirmacaoEntrega = codigoNovo;
       if (Number(registro.valorSubida) > 0) {
         updatesTaxas['esperaEntrega/subirStatus'] = 'pago';
@@ -1161,7 +1170,8 @@ async function confirmarPendenciasPix(paymentId, registro) {
       }
       await syncEnvioFields(lojistaUid, pacoteId, updatesTaxas);
 
-      const mirrorTaxas = codigoNovo ? { codigoConfirmacaoEntrega: codigoNovo, codigoTrocadoEm: Date.now() } : {};
+      const mirrorTaxas = codigoNovo ? { codigoTrocadoEm: Date.now() } : {};
+      if (codigoNovo && pacote.tokenRastreio) await db.ref(`rastreioToken/${pacote.tokenRastreio}/privado/codigoConfirmacaoEntrega`).set(codigoNovo);
       if (Number(registro.valorSubida) > 0) mirrorTaxas.subirStatus = 'pago';
       if (Number(registro.valorEspera) > 0) mirrorTaxas.esperaStatus = 'pago';
       await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update(mirrorTaxas).catch(() => {});
@@ -1583,13 +1593,13 @@ async function liberarRotasAtrasadasServer() {
       liberadas.push({ lojistaUid, rotaId, entregadorId: entregadorRevertidoId });
       await livroRef(lojistaUid, rotaId, 'entregadorId').remove();
       await db.ref(`usuarios/${entregadorRevertidoId}/rotas/${rotaId}`).remove().catch(() => {});
-      // Entra na taxa de conclusão do entregador (ver fxTaxaConclusao no app).
-      await db.ref(`usuarios/${entregadorRevertidoId}/rotasNaoConcluidas/${rotaId}`).set({ motivo: 'prazo', em: agora }).catch(() => {});
+      // Entra na taxa de conclusão do entregador (ver fxTaxaConclusao no app) e nas pausas.
+      const faltaPrazo = await registrarFaltaServer(entregadorRevertidoId, lojistaUid, rotaId, 'prazo');
       await db.ref(`rastreioPublico/${rotaId}`).update({ statusRota: 'BUSCANDO' }).catch(() => {});
       await db.ref(`usuarios/${entregadorRevertidoId}/notificacoes`).push({
         tipo: 'rota_liberada_atraso',
         titulo: 'Rota liberada por atraso',
-        mensagem: 'Você não confirmou a coleta em até 20 minutos — essa rota voltou a ficar disponível para outros entregadores.',
+        mensagem: `Você não confirmou a coleta no prazo. A rota voltou para a lista. ${faltaPrazo.texto}`.trim(),
         rotaId: String(rotaId),
         lida: false,
         criadoEm: agora
@@ -1695,6 +1705,16 @@ function conferirPrecoServer(pacote, precoLivre) {
   return null;
 }
 
+// A rua nunca é mais curta que a linha reta entre os dois pontos do pedido (com folga para arredondamento).
+function distanciaImpossivel(p) {
+  const [a, b] = [p.origemGeo, p.destinoGeo].map((g) => normalizeGeo(g && { lat: g.lat, lon: g.lon ?? g.lng }));
+  if (!a || !b || (!a.lat && !a.lon) || (!b.lat && !b.lon)) return false;
+  const rad = Math.PI / 180;
+  const h = Math.sin((b.lat - a.lat) * rad / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lon - a.lon) * rad / 2) ** 2;
+  const reta = 12742 * Math.asin(Math.sqrt(h));
+  const km = Number(p.distanciaKm) || 0;
+  return reta - km > 0.5 && km < reta * 0.8;
+}
 // Confere os pedidos e monta o que a loja vai pagar. Nada do valor vem do app.
 async function prepararRotaServer(lojaUid, body) {
   const rotaId = String(body?.rotaId || '');
@@ -1704,6 +1724,8 @@ async function prepararRotaServer(lojaUid, body) {
     .map(async (c) => (await db.ref(c).once('value')).val()));
   if (status === 'suspenso') throw erroDinheiro('suspensa');
   if (existe) throw erroDinheiro('ja_paga');
+  // O rastreio é por número de rota: ninguém publica por cima da rota de outra loja.
+  if ((await db.ref(`rastreioPublico/${rotaId}/statusRota`).once('value')).exists()) throw erroDinheiro('ja_paga');
   const itens = {};
   const locais = {};
   await carregarRegras(true);
@@ -1718,6 +1740,7 @@ async function prepararRotaServer(lojaUid, body) {
     if (CIDADES_ATENDIDAS.length && !CIDADES_ATENDIDAS.includes(normCidade(p.cidadeDestino || p.cidade))) throw erroDinheiro('cidade', { envioId: id });
     // Coleta em outro endereço: vale para a rota inteira, com a localização aproximada para os entregadores.
     locais[id] = p.coletaOutro ? JSON.stringify({ bairro: textoLimpo(p.coletaOutro.bairro, 80), cidade: textoLimpo(p.coletaOutro.cidade, 80), geo: geoAproximada(p.origemGeo) }) : '';
+    if (distanciaImpossivel(p)) throw erroDinheiro('distancia', { envioId: id });
     const preco = conferirPrecoServer(p, livre === true);
     if (!preco) throw erroDinheiro('preco', { envioId: id });
     itens[id] = preco;
@@ -1772,11 +1795,18 @@ async function prepararPedidosDaRota(lojaUid, rotaId, livro, agora) {
   let tipoFluxo = 'entrega';
   await Promise.all(livro.ids.map(async (id, idx) => {
     const base = `usuarios/${lojaUid}/pacotes/${id}`;
-    const p = (await db.ref(base).once('value')).val() || {};
+    const cod = codigosPath(lojaUid, id);
+    const [p, guardados] = (await Promise.all([db.ref(base).once('value'), db.ref(cod).once('value')])).map((x) => x.val() || {});
     const reversa = p.tipoFluxo === 'coleta_reversa';
     if (reversa) tipoFluxo = 'coleta_reversa';
-    Object.assign(updates, { [`${base}/status`]: 'BUSCANDO', [`${base}/statusRaw`]: 'BUSCANDO', [`${base}/rotaId`]: rotaId, [`${base}/atualizadoEm`]: agora, [`${base}/tokenRastreio`]: tokens[id] });
-    CAMPOS_DEVOLUCAO.forEach((k) => { updates[`${base}/${k}`] = null; });
+    Object.assign(updates, { [`${base}/status`]: 'BUSCANDO', [`${base}/statusRaw`]: 'BUSCANDO', [`${base}/rotaId`]: rotaId, [`${base}/atualizadoEm`]: agora });
+    const codigos = {
+      codigoConfirmacaoEntrega: String(guardados.codigoConfirmacaoEntrega || p.codigoConfirmacaoEntrega || gerarCodigoConfirmacaoEntregaServer()),
+      codigoConfirmacaoRetirada: reversa ? String(guardados.codigoConfirmacaoRetirada || p.codigoConfirmacaoRetirada || gerarCodigoConfirmacaoEntregaServer()) : null
+    };
+    updates[cod] = { ...codigos, tokenRastreio: tokens[id] };
+
+    [...CAMPOS_DEVOLUCAO, ...CAMPOS_CODIGO].forEach((k) => { updates[`${base}/${k}`] = null; });
     if (p.devolucaoStatus) {
       updates[`${base}/ultimaDevolucao`] = { status: p.devolucaoStatus, motivo: p.motivoDevolucao || null, rotaId: p.rotaId || null };
       updates[`${base}/naoReconhecidoEm`] = null;
@@ -1796,13 +1826,15 @@ async function prepararPedidosDaRota(lojaUid, rotaId, livro, agora) {
     const endereco = String((reversa ? p.origemCompleta || p.origemEndereco : p.destinoCompleto || p.destinoEndereco) || '').trim().toLowerCase().replace(/\s+/g, ' ');
     const cobranca = p.cobrancaEntrega;
     pacotes[id] = {
-      destinatario: String(p.destinatario || 'Cliente'), destinoChave: endereco || id, status: 'BUSCANDO', ordem: idx + 1, criadoEm: agora,
-      codigoConfirmacaoEntrega: String(p.codigoConfirmacaoEntrega || ''), codigoConfirmacaoRetirada: String(p.codigoConfirmacaoRetirada || ''),
-      geo: (reversa ? p.origemGeo : p.destinoGeo) || null, enderecoDestino,
+      destinoChave: crypto.createHash('sha256').update(`${rotaId}|${endereco || id}`).digest('hex').slice(0, 16), status: 'BUSCANDO', ordem: idx + 1, criadoEm: agora,
       ...(cobranca?.ativa ? { cobrancaAtiva: true, cobrancaValor: Number(cobranca.valor) || 0, cobrancaFormas: Array.isArray(cobranca.formasAceitas) ? cobranca.formasAceitas : [] } : {})
     };
-    updates[`rastreioToken/${tokens[id]}`] = { rotaId, pacoteId: id, lojistaUid: lojaUid };
+    updates[`rastreioToken/${tokens[id]}`] = {
+      rotaId, pacoteId: id, lojistaUid: lojaUid,
+      privado: { ...codigos, chatChave: chaveConversa(tokens[id]), destinatario: String(p.destinatario || 'Cliente'), enderecoDestino, geo: (reversa ? p.origemGeo : p.destinoGeo) || null }
+    };
     const whatsapp = normalizarWhatsappServer(p.whatsapp);
+    updates[`${base}/whatsappChave`] = whatsapp || null; // é por ele que as regras deixam o cliente ler o próprio pedido
     if (whatsapp) updates[`pedidosPorCliente/${whatsapp}/${tokens[id]}`] = { lojistaNome: lojaNome, criadoEm: agora, lojistaUid: lojaUid, rotaId, pacoteId: id };
   }));
   updates[`rastreioPublico/${rotaId}`] = {
@@ -1901,13 +1933,13 @@ async function estornarPedidoServer(lojaUid, rotaId, envioId, taxa) {
   if (taxa > 0) await extratoServer(lojaUid, { tipo: 'DEBITO', valor: taxa, descricao: `Taxa de cancelamento: pedido #${envioId} (rota #${rotaId})` });
   return { estorno: item.frete, taxa };
 }
-async function cancelarPedidoServer(lojaUid, envioId, motivo = '') {
+async function cancelarPedidoServer(lojaUid, envioId, motivo = '', semTaxa = false) {
   const rotaId = String((await db.ref(`pedidosPagos/${lojaUid}/${envioId}`).once('value')).val() || '');
   if (!rotaId) return { estorno: 0, taxa: 0 };
   const { dados: pacote } = await resolverEnvioLojista(lojaUid, envioId);
   // O pacote está com o entregador e a ida já foi feita: a devolução termina primeiro.
   if (['DEVOLUCAO_SOLICITADA', 'DEVOLUCAO_CONFIRMADA', 'DEVOLUCAO_PIX_PAGO'].includes(String(pacote?.devolucaoStatus || ''))) throw erroDinheiro('devolucao');
-  const r = await estornarPedidoServer(lojaUid, rotaId, envioId, Number(pacote?.corridaIniciadaEm) > 0 ? TAXA_CANCELAMENTO_ENVIO : 0);
+  const r = await estornarPedidoServer(lojaUid, rotaId, envioId, !semTaxa && Number(pacote?.corridaIniciadaEm) > 0 ? TAXA_CANCELAMENTO_ENVIO : 0);
   if (!r) return { estorno: 0, taxa: 0 };
 
   const livro = await lerLivro(lojaUid, rotaId);
@@ -1916,12 +1948,18 @@ async function cancelarPedidoServer(lojaUid, envioId, motivo = '') {
   const entregadorId = String(livro.entregadorId || '');
   const updates = {
     [`usuarios/${lojaUid}/pacotes/${envioId}`]: null,
+    [codigosPath(lojaUid, envioId)]: null,
     // O pedido some: isto é o que a rota cancelada e o console mostram depois.
     [`usuarios/${lojaUid}/cancelamentos/${envioId}`]: {
       motivo: motivo || 'Outro motivo', destinatario: textoLimpo(pacote?.destinatario, 120), bairro: textoLimpo(pacote?.bairroDestino || pacote?.cidadeDestino, 80),
       rotaId, entregadorId, valorFrete: r.estorno, estorno: r.estorno, taxa: r.taxa, em: agora
     }
   };
+  // O cliente vê "cancelado" no link, em vez de esperar um entregador que não vem.
+  if ((await db.ref(`rastreioPublico/${rotaId}/pacotes/${envioId}`).once('value')).exists()) {
+    Object.assign(updates, { [`rastreioPublico/${rotaId}/pacotes/${envioId}/status`]: 'DEVOLVIDO', [`rastreioPublico/${rotaId}/pacotes/${envioId}/canceladoEm`]: agora, [`rastreioPublico/${rotaId}/pacotes/${envioId}/aCaminhoEm`]: null });
+    if (!restantes.length) updates[`rastreioPublico/${rotaId}/statusRota`] = 'CANCELADA';
+  }
   const rotaLoja = `usuarios/${lojaUid}/rotas/${rotaId}`;
   if ((await db.ref(rotaLoja).once('value')).exists()) {
     const campos = { ...totaisLivro(livro), pacoteIds: restantes, quantidade: restantes.length, atualizadoEm: agora, ...(restantes.length ? {} : { status: 'CANCELADA', pagamentoStatus: 'CANCELADA' }) };
@@ -1930,15 +1968,10 @@ async function cancelarPedidoServer(lojaUid, envioId, motivo = '') {
     copias.forEach((base) => Object.keys(campos).forEach((k) => { updates[`${base}/${k}`] = campos[k]; }));
   }
   await db.ref().update(updates);
-  // Era o último pedido em aberto e os outros já foram entregues: a rota fecha e o entregador recebe.
-  if (entregadorId && restantes.length && restantes.every((id) => livro.pacotes[id]?.estado)) {
-    const fim = {};
-    [rotaLoja, `usuarios/${entregadorId}/rotas/${rotaId}`].forEach((base) => {
-      Object.assign(fim, { [`${base}/status`]: 'CONCLUIDO', [`${base}/pagamentoStatus`]: 'CONCLUIDO', [`${base}/concluidaEm`]: agora });
-    });
-    fim[`rastreioPublico/${rotaId}/statusRota`] = 'CONCLUIDO';
-    await db.ref().update(fim);
-    await creditarRotaServer(lojaUid, rotaId, entregadorId);
+  if (entregadorId) {
+    await avisarServer(entregadorId, { tipo: 'envio_removido', titulo: 'Pacote removido da rota', mensagem: `A loja removeu o pedido de ${textoLimpo(pacote?.destinatario || 'Cliente', 60)} da rota #${rotaId}. Motivo: ${motivo || 'Outro motivo'}.`, rotaId });
+    // Era o último pedido em aberto e os outros já foram entregues: a rota fecha e o entregador recebe.
+    if (restantes.length) await finalizarRotaServer(lojaUid, rotaId);
   }
   return r;
 }
@@ -2821,6 +2854,7 @@ async function enviarPedidoAnuncio(uid, body, res, falha) {
 // O telefone do entregador só sai daqui enquanto a entrega está acontecendo.
 const CHAT_FIM_ROTA = ['CONCLUIDO', 'CONCLUIDA', 'FINALIZADO', 'FINALIZADA', 'ENTREGUE', 'CANCELADO', 'CANCELADA'];
 const CHAT_FIM_PACOTE = ['ENTREGUE', 'CONCLUIDO', 'CONCLUIDA', 'FINALIZADO', 'FINALIZADA', 'CANCELADO', 'CANCELADA', 'DEVOLVIDO'];
+const chaveConversa = (token) => crypto.createHash('sha256').update(`conversa:${token}`).digest('hex').slice(0, 40);
 async function chatEntrega(req, res, requester) {
   const body = req.body || {};
   const falha = (codigo, motivo) => res.status(codigo).json({ error: motivo, motivo });
@@ -2859,11 +2893,13 @@ async function chatEntrega(req, res, requester) {
   const fora = !vivo ? 'encerrado' : naVez ? '' : 'fora_da_vez';
 
   // Se a rota trocou de entregador, a conversa do anterior não aparece para o novo.
-  const base = `chatEntrega/${token}`;
+  // A chave é derivada do link: o entregador lê a conversa sem conhecer o link do cliente.
+  const chave = chaveConversa(token);
+  const base = `chatEntrega/${chave}`;
   const antes = await ler(`${base}/meta/entregadorUid`);
   if (antes !== entregadorUid) await db.ref(base).set({ meta: { entregadorUid } });
 
-  if (body.acao === 'abrir') return res.status(200).json({ token, aberto, ...(fora ? { motivo: fora } : {}) });
+  if (body.acao === 'abrir') return res.status(200).json({ token: chave, aberto, ...(fora ? { motivo: fora } : {}) });
   if (!aberto) return falha(409, fora);
 
   if (body.acao === 'telefone' && !requester) {
@@ -2889,11 +2925,11 @@ async function chatEntrega(req, res, requester) {
 
   if (autor === 'cliente') {
     const nome = textoLimpo(pacote.destinatario || 'Cliente', 60);
-    await db.ref(`usuarios/${entregadorUid}/chatsClientes/${token}`).set({ nome, lojistaUid, rotaId, pacoteId, texto: texto.slice(0, 80), em }).catch(() => {});
+    await db.ref(`usuarios/${entregadorUid}/chatsClientes/${chave}`).set({ nome, lojistaUid, rotaId, pacoteId, texto: texto.slice(0, 80), em }).catch(() => {});
     const notif = db.ref(`usuarios/${entregadorUid}/notificacoes`).push();
-    await notif.set({ id: notif.key, tipo: 'chat_cliente', titulo: `Mensagem de ${nome}`, mensagem: texto.slice(0, 120), rotaId, pacoteId, chatToken: token, lida: false, criadoEm: em }).catch(() => {});
+    await notif.set({ id: notif.key, tipo: 'chat_cliente', titulo: `Mensagem de ${nome}`, mensagem: texto.slice(0, 120), rotaId, pacoteId, chatToken: chave, lida: false, criadoEm: em }).catch(() => {});
   } else {
-    await db.ref(`usuarios/${entregadorUid}/chatsClientes/${token}`).set({ nome: textoLimpo(pacote.destinatario || 'Cliente', 60), lojistaUid, rotaId, pacoteId, texto: `Você: ${texto.slice(0, 74)}`, em }).catch(() => {});
+    await db.ref(`usuarios/${entregadorUid}/chatsClientes/${chave}`).set({ nome: textoLimpo(pacote.destinatario || 'Cliente', 60), lojistaUid, rotaId, pacoteId, texto: `Você: ${texto.slice(0, 74)}`, em }).catch(() => {});
   }
   return res.status(200).json({ ok: true });
 }
@@ -3054,6 +3090,7 @@ async function presencaEntrega(req, res, requester) {
     if (pacote.tipoFluxo !== 'coleta_reversa' && rota.coletaConfirmada !== true) return falha(409, 'sem_coleta');
     const em = chegouEm || agora;
     await marcarPresencaServer(lojistaUid, rotaId, pacoteId, 'chegouEm', em);
+    await syncEnvioFields(lojistaUid, pacoteId, { 'provaGps/chegada': provaGps(rota) });
     await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ entregadorChegou: true });
     return res.status(200).json({ ok: true, em, agora });
   }
@@ -3073,6 +3110,16 @@ async function presencaEntrega(req, res, requester) {
       if (['pendente', 'aceito'].includes(porta)) return falha(409, 'porta');
       await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ codigoLiberado: true });
       return res.status(200).json({ ok: true, em: agora });
+    }
+    // Entrega na porta: antes o app gravava direto, sem conferir quem pedia.
+    if (body.acao === 'porta-sim' || body.acao === 'porta-nao') {
+      let motivo = '';
+      const r = await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).transaction((x) => {
+        if (!x) return x;
+        motivo = x.codigoLiberado === true ? 'codigo_liberado' : x.subirStatus ? 'respondido' : '';
+        return motivo ? undefined : { ...x, subirStatus: body.acao === 'porta-sim' ? 'pendente' : 'dispensado', subirSolicitadoEm: agora };
+      });
+      return r.committed ? res.status(200).json({ ok: true, em: agora }) : falha(409, motivo || 'indisponivel');
     }
     return falha(400, 'invalido');
   }
@@ -3129,6 +3176,327 @@ async function presencaEntrega(req, res, requester) {
   return res.status(200).json({ ok: true, registroAusencia });
 }
 
+// ===== [AÇÕES DA ROTA] (segurança 2, 29/12/2026) =====
+// Tudo o que o entregador e a loja mudam em uma rota paga passa por aqui. As regras do banco não deixam
+// o app gravar em "rotas", nem em pedido de rota paga.
+const PARADO_SE_SUSPENSO = new Set(['/aceitar-rota-marketplace', '/pagar-rota-saldo', '/create-pix', '/solicitar-saque', '/anuncios-loja', '/recompensas-loja', '/trocar-moedas', '/responder-quiz-anuncio']);
+const CODIGO_MAX_ERROS = 5;
+const CODIGO_TRAVA_MS = 5 * 60 * 1000;
+const ROTA_PARADA_MS = 2 * 60 * 60 * 1000;
+const DEVOLUCAO_ABERTA = ['DEVOLUCAO_SOLICITADA', 'DEVOLUCAO_CONFIRMADA', 'DEVOLUCAO_PIX_PAGO'];
+const MOTIVOS_NAO_ENTREGUE = ['cliente_nao_pagou', 'endereco_nao_encontrado', 'cliente_recusou', 'outro'];
+const FOTOS_ENTREGA = { coleta: 'fotoColeta', retirada: 'fotoRetirada', entrega: 'fotoEntrega', devolucao: 'fotoDevolucao' };
+
+async function avisarServer(uid, { tipo, titulo, mensagem, rotaId = '' }) {
+  if (!uid) return;
+  const ref = db.ref(`usuarios/${uid}/notificacoes`).push();
+  await ref.set({ id: ref.key, tipo, titulo, mensagem, rotaId: String(rotaId), lida: false, criadoEm: Date.now() }).catch((e) => logger.warn('aviso_error', e.message));
+}
+// Onde o celular do entregador estava na chegada e na entrega. É registro, não bloqueia.
+function provaGps(rota) {
+  const g = rota?.entregadorGeo;
+  if (!g || !Number.isFinite(Number(g.lat)) || !Number.isFinite(Number(g.lng))) return null;
+  return { lat: Number(g.lat), lng: Number(g.lng), precisaoM: Number(g.precisaoM) || 0, medidoEm: Number(g.atualizadoEm) || 0, em: Date.now() };
+}
+// São 4 números: sem limite de tentativas daria para descobrir testando.
+async function conferirCodigoServer(rotaId, chave, digitado, esperado) {
+  const limpo = (v) => String(v || '').trim().replace(/^#/, '').replace(/\s+/g, '').toLowerCase();
+  const ref = db.ref(`tentativasCodigo/${rotaId}/${chave}`);
+  const agora = Date.now();
+  // A tentativa conta antes de comparar: várias chamadas ao mesmo tempo não escapam do limite.
+  let ate = 0;
+  const r = await ref.transaction((x) => {
+    ate = Number(x?.ate) || 0;
+    if (ate > agora) return undefined;
+    const n = (Number(x?.n) || 0) + 1;
+    return n >= CODIGO_MAX_ERROS ? { n: 0, ate: agora + CODIGO_TRAVA_MS } : { n };
+  });
+  if (!r.committed) throw erroDinheiro('tentativas', { faltaMs: Math.max(1000, ate - agora) });
+  if (esperado && limpo(digitado) === limpo(esperado)) { await ref.remove(); return; }
+  throw erroDinheiro('codigo');
+}
+
+// Todos os pedidos com desfecho: fecha a rota nas duas cópias e paga o entregador.
+async function finalizarRotaServer(lojaUid, rotaId) {
+  const aberta = { concluida: false, statusRota: 'EM_ROTA', creditado: false, valorCreditado: 0 };
+  const livro = await lerLivro(lojaUid, rotaId);
+  const entregadorId = String(livro?.entregadorId || '');
+  if (!entregadorId) return aberta;
+  const estados = livro.ids.map((id) => livro.pacotes[id]?.estado || '');
+  if (estados.some((e) => !e)) return aberta;
+  const statusRota = estados.some((e) => e === 'entregue' || e === 'devolvido') ? 'CONCLUIDO' : 'CANCELADA';
+  const rotaLoja = `usuarios/${lojaUid}/rotas/${rotaId}`;
+  const rota = (await db.ref(rotaLoja).once('value')).val();
+  const agora = Date.now();
+  if (rota && !rota.concluidaEm) {
+    const updates = { [`rastreioPublico/${rotaId}/statusRota`]: statusRota, [`rastreioPublico/${rotaId}/entregadorGeo`]: null, [`rastreioPublico/${rotaId}/atualizadoEm`]: agora };
+    for (const base of [rotaLoja, `usuarios/${entregadorId}/rotas/${rotaId}`]) {
+      if (base !== rotaLoja && !(await db.ref(base).once('value')).exists()) continue;
+      Object.assign(updates, { [`${base}/status`]: statusRota, [`${base}/pagamentoStatus`]: statusRota, [`${base}/atualizadoEm`]: agora, [`${base}/concluidaEm`]: agora });
+    }
+    await db.ref().update(updates);
+  }
+  const credito = statusRota === 'CONCLUIDO' ? await creditarRotaServer(lojaUid, rotaId, entregadorId) : {};
+  return { concluida: true, statusRota, ...credito, creditado: Boolean(credito.creditado || credito.jaCreditado), valorCreditado: Number(credito.valorCreditado) || Number(rota?.creditoEntregadorValor) || 0 };
+}
+
+// ----- Pausas do entregador (regra do dono, 26/12): desistência e prazo de coleta perdido somam juntos.
+// Na semana: 1ª e 2ª só aviso, 3ª e 4ª param 2 h, da 5ª em diante 24 h. Recusar rota não conta.
+const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
+const horasDePausa = (n) => (n >= 5 ? 24 : n >= 3 ? 2 : 0);
+async function registrarFaltaServer(uid, lojaUid, rotaId, motivo) {
+  const agora = Date.now();
+  await db.ref(`usuarios/${uid}/rotasNaoConcluidas/${rotaId}`).set({ motivo, em: agora });
+  await db.ref(`usuarios/${uid}/faltas`).push({ motivo, rotaId: String(rotaId), lojaUid: String(lojaUid), em: agora });
+  const faltas = Object.values((await db.ref(`usuarios/${uid}/faltas`).once('value')).val() || {});
+  const n = faltas.filter((f) => !f.retiradaEm && agora - Number(f.em) < SEMANA_MS).length;
+  const horas = horasDePausa(n);
+  let ate = 0;
+  if (horas) {
+    const r = await db.ref(`usuarios/${uid}/pausa`).transaction((x) => ({ ate: Math.max(Number(x?.ate) || 0, agora + horas * 3600000), em: agora, faltas: n }));
+    ate = Number(r.snapshot.val()?.ate) || 0;
+  }
+  const texto = horas ? `É a ${n}ª falta da semana: novas rotas pausadas por ${horas} h.` : n === 2 ? 'É a 2ª falta da semana. Na próxima, novas rotas ficam pausadas por 2 h.' : 'É a 1ª falta da semana.';
+  return { n, horas, ate, texto };
+}
+// Falta justificada (pneu, acidente, loja fechada): o administrador retira e a pausa é refeita.
+async function retirarFaltaServer(requester, body) {
+  const [uid, faltaId] = [body.uid, body.faltaId].map((v) => String(v || ''));
+  if (!idValido(uid) || !idValido(faltaId)) throw erroDinheiro('invalido');
+  const ref = db.ref(`usuarios/${uid}/faltas/${faltaId}`);
+  const falta = (await ref.once('value')).val();
+  if (!falta) throw erroDinheiro('nao_existe');
+  const agora = Date.now();
+  if (!falta.retiradaEm) {
+    await ref.update({ retiradaEm: agora, retiradaPor: requester.uid });
+    if (idValido(String(falta.rotaId || ''))) await db.ref(`usuarios/${uid}/rotasNaoConcluidas/${falta.rotaId}`).remove();
+  }
+  const vivas = Object.values((await db.ref(`usuarios/${uid}/faltas`).once('value')).val() || {}).filter((f) => !f.retiradaEm).sort((a, b) => Number(a.em) - Number(b.em));
+  let ate = 0;
+  vivas.forEach((f, i) => {
+    const horas = horasDePausa(vivas.slice(0, i + 1).filter((x) => Number(f.em) - Number(x.em) < SEMANA_MS).length);
+    if (horas) ate = Math.max(ate, Number(f.em) + horas * 3600000);
+  });
+  await db.ref(`usuarios/${uid}/pausa`).set(ate > agora ? { ate, em: agora, faltas: vivas.length } : null);
+  if (!falta.retiradaEm) await avisarServer(uid, { tipo: 'falta_retirada', titulo: 'Falta retirada', mensagem: ate > agora ? 'A Flech aceitou sua justificativa.' : 'A Flech aceitou sua justificativa. Você já pode aceitar rotas.', rotaId: falta.rotaId });
+  return { ok: true, ate: ate > agora ? ate : 0 };
+}
+
+// Tira o entregador da rota e devolve para a lista. O que já foi entregue continua entregue.
+async function soltarRotaServer(lojaUid, rotaId, livro) {
+  const agora = Date.now();
+  const entregadorId = String(livro.entregadorId);
+  const updates = {
+    [`usuarios/${entregadorId}/rotas/${rotaId}`]: null,
+    [`rastreioPublico/${rotaId}/statusRota`]: 'BUSCANDO', [`rastreioPublico/${rotaId}/entregadorNome`]: null, [`rastreioPublico/${rotaId}/entregadorGeo`]: null,
+    [`rastreioPublico/${rotaId}/coletaConfirmada`]: false, [`rastreioPublico/${rotaId}/atualizadoEm`]: agora
+  };
+  const rotaLoja = `usuarios/${lojaUid}/rotas/${rotaId}`;
+  ['entregadorId', 'aceitoPor', 'aceitoEm', 'entregadorNome', 'entregadorFoto', 'entregadorVeiculoModelo', 'entregadorVeiculoPlaca', 'codigoConfirmacaoColeta', 'coletaConfirmada', 'coletaConfirmadaEm', 'fotoColeta', 'entregadorGeo']
+    .forEach((k) => { updates[`${rotaLoja}/${k}`] = null; });
+  Object.assign(updates, { [`${rotaLoja}/status`]: 'BUSCANDO', [`${rotaLoja}/pagamentoStatus`]: 'BUSCANDO', [`${rotaLoja}/atualizadoEm`]: agora });
+  const abertos = livro.ids.filter((id) => !livro.pacotes[id]?.estado);
+  const pedidos = Object.fromEntries(await Promise.all(abertos.map(async (id) => [id, (await resolverEnvioLojista(lojaUid, id)).dados || {}])));
+  // Taxa que o cliente já pagou continua paga com o próximo entregador.
+  const pagou = (id) => ['esperaStatus', 'subirStatus'].some((k) => pedidos[id].esperaEntrega?.[k] === 'pago');
+  abertos.forEach((id) => {
+    const r = `rastreioPublico/${rotaId}/pacotes/${id}`;
+    ['entregadorChegou', 'chegouEm', 'avisoEm', 'chatEm', 'ligouEm', 'aquiEm', 'clienteFalouEm', 'paradaEm', 'paradas', 'aCaminhoEm', 'ordem', 'retiradaConfirmada', ...(pagou(id) ? [] : ['subirStatus', 'subirSolicitadoEm', 'codigoLiberado'])].forEach((k) => { updates[`${r}/${k}`] = null; });
+  });
+  await db.ref().update(updates);
+  await livroRef(lojaUid, rotaId, 'entregadorId').remove();
+  // O pedido continua nesta rota: o vínculo fica, para o próximo entregador poder ler.
+  await Promise.all(abertos.map((id) => syncEnvioFields(lojaUid, id, { status: 'BUSCANDO', statusRaw: 'BUSCANDO', corridaIniciadaEm: null, ...(pagou(id) ? { 'esperaEntrega/chegouEm': null, 'esperaEntrega/paradaEm': null } : { esperaEntrega: null }), retiradaConfirmada: null, retiradaConfirmadaEm: null, atualizadoEm: agora })));
+}
+
+async function acaoRotaServer(requester, body) {
+  const eu = requester.uid;
+  const [lojaUid, rotaId, pacoteId, acao] = [body.lojistaUid, body.rotaId, body.pacoteId, body.acao].map((v) => String(v || ''));
+  if (!idValido(lojaUid) || !idValido(rotaId) || (pacoteId && !idValido(pacoteId))) throw erroDinheiro('invalido');
+  const livro = await lerLivro(lojaUid, rotaId);
+  const daLoja = acao === 'liberar' || acao === 'confirmar-devolucao';
+  if (!livro?.entregadorId || eu !== (daLoja ? lojaUid : livro.entregadorId)) throw erroDinheiro('nao_e_sua');
+  const rotaLoja = `usuarios/${lojaUid}/rotas/${rotaId}`;
+  const rotaEnt = `usuarios/${livro.entregadorId}/rotas/${rotaId}`;
+  const publico = `rastreioPublico/${rotaId}`;
+  const rota = (await db.ref(rotaLoja).once('value')).val();
+  if (!rota) throw erroDinheiro('encerrada');
+  const agora = Date.now();
+  const nomeEnt = textoLimpo(rota.entregadorNome || 'O entregador', 60);
+
+  // A foto pode chegar depois do código: vale também com a rota já terminada.
+  if (acao === 'foto') {
+    const campo = Object.hasOwn(FOTOS_ENTREGA, String(body.tipo)) ? FOTOS_ENTREGA[body.tipo] : '';
+    const url = String(body.url || '');
+    if (!campo || url.length > 1000 || !url.startsWith('https://firebasestorage.googleapis.com/') || !url.includes(`/o/fotosEntrega%2F${encodeURIComponent(eu)}%2F`)) throw erroDinheiro('invalido');
+    const foto = { url, em: agora };
+    if (campo === 'fotoColeta') await db.ref(`${rotaLoja}/${campo}`).set(foto);
+    else {
+      if (!livro.pacotes[pacoteId] || livro.pacotes[pacoteId].estado === 'cancelado') throw erroDinheiro('nao_e_sua');
+      await syncEnvioFields(lojaUid, pacoteId, { [campo]: foto });
+    }
+    return { ok: true, foto };
+  }
+  if (livro.creditadoEm || normalizarStatusRotaServer(rota.status || rota.pagamentoStatus) !== 'EM_ROTA') throw erroDinheiro('encerrada');
+
+  if (acao === 'coleta') {
+    if (rota.coletaConfirmada === true) return { ok: true, em: Number(rota.coletaConfirmadaEm) || agora };
+    await conferirCodigoServer(rotaId, 'coleta', body.codigo, rota.codigoConfirmacaoColeta);
+    // O prazo pode ter vencido neste instante: quem gravou primeiro vale.
+    const r = await db.ref(rotaLoja).transaction((x) => {
+      if (!x) return x;
+      return String(x.entregadorId || '') === eu ? { ...x, coletaConfirmada: true, coletaConfirmadaEm: agora, atualizadoEm: agora } : undefined;
+    });
+    if (!r.committed || !r.snapshot.exists()) throw erroDinheiro('nao_e_sua');
+    await db.ref().update({ [`${rotaEnt}/coletaConfirmada`]: true, [`${rotaEnt}/coletaConfirmadaEm`]: agora, [`${publico}/coletaConfirmada`]: true, [`${publico}/coletaConfirmadaEm`]: agora });
+    await avisarServer(lojaUid, { tipo: 'coleta_confirmada', titulo: 'Pacotes retirados', mensagem: `${nomeEnt} retirou os pacotes da rota #${rotaId}.`, rotaId });
+    return { ok: true, em: agora };
+  }
+  if (acao === 'problema') {
+    const descricao = textoLimpo(body.texto, 500);
+    if (!descricao) throw erroDinheiro('invalido');
+    if (Object.keys(rota.problemasReportados || {}).length >= 20) throw erroDinheiro('limite');
+    const ref = db.ref(`${rotaLoja}/problemasReportados`).push();
+    await ref.set({ id: ref.key, descricao, entregadorId: eu, entregadorNome: nomeEnt, criadoEm: agora });
+    await avisarServer(lojaUid, { tipo: 'problema_relatado', titulo: 'Problema relatado na rota', mensagem: `${nomeEnt} relatou: ${descricao}`, rotaId });
+    return { ok: true };
+  }
+  if (acao === 'ordem') {
+    const ids = Array.isArray(body.ids) ? body.ids.map(String).filter((id) => livro.pacotes[id] && !livro.pacotes[id].estado) : [];
+    if (ids.length) await db.ref().update(Object.fromEntries([...new Set(ids)].map((id, i) => [`${publico}/pacotes/${id}/ordem`, 100 + i])));
+    return { ok: true };
+  }
+  if (acao === 'desistir' || acao === 'liberar') {
+    const pedidos = await Promise.all(livro.ids.map(async (id) => ({ estado: livro.pacotes[id]?.estado, dados: (await resolverEnvioLojista(lojaUid, id)).dados || {} })));
+    if (pedidos.some((p) => !p.estado && DEVOLUCAO_ABERTA.includes(p.dados.devolucaoStatus))) throw erroDinheiro('devolucao');
+    if (acao === 'liberar') {
+      // Só a rota parada: 2 h depois do aceite, sem nenhuma corrida. Senão a loja tiraria quem já está entregando.
+      if (agora - inicioColetaMs(rota) < ROTA_PARADA_MS || pedidos.some((p) => p.estado === 'entregue' || p.estado === 'devolvido' || p.dados.corridaIniciadaEm)) throw erroDinheiro('em_andamento');
+      const quem = livro.entregadorId;
+      await soltarRotaServer(lojaUid, rotaId, livro);
+      await avisarServer(quem, { tipo: 'rota_liberada', titulo: 'Rota removida de você', mensagem: `A loja liberou a rota #${rotaId} para outro entregador por falta de andamento.`, rotaId });
+      return { ok: true };
+    }
+    await soltarRotaServer(lojaUid, rotaId, livro);
+    const falta = await registrarFaltaServer(eu, lojaUid, rotaId, 'desistiu');
+    await avisarServer(lojaUid, { tipo: 'rota_desistencia', titulo: 'O entregador saiu da rota', mensagem: `${nomeEnt} desistiu da rota #${rotaId}. Ela voltou para a lista.`, rotaId });
+    return { ok: true, falta: falta.n, pausadoAte: falta.ate, texto: falta.texto };
+  }
+
+  // Daqui para baixo a ação é de um pedido da rota.
+  const item = livro.pacotes[pacoteId];
+  if (!item) throw erroDinheiro('nao_e_sua');
+  if (item.estado) throw erroDinheiro(item.estado);
+  const { dados: pacote } = await resolverEnvioLojista(lojaUid, pacoteId);
+  if (!pacote) throw erroDinheiro('nao_e_sua');
+  const nome = textoLimpo(pacote.destinatario || 'Cliente', 60);
+  const reversa = pacote.tipoFluxo === 'coleta_reversa';
+  const espera = pacote.esperaEntrega || {};
+  const noPublico = db.ref(`${publico}/pacotes/${pacoteId}`);
+
+  // A loja confirma que o pacote volta; o próximo passo é pagar o frete de volta.
+  if (acao === 'confirmar-devolucao') {
+    if (pacote.devolucaoStatus === 'DEVOLUCAO_CONFIRMADA' || pacote.devolucaoStatus === 'DEVOLUCAO_PIX_PAGO') return { ok: true };
+    if (pacote.devolucaoStatus !== 'DEVOLUCAO_SOLICITADA') throw erroDinheiro('situacao');
+    await syncEnvioFields(lojaUid, pacoteId, { devolucaoStatus: 'DEVOLUCAO_CONFIRMADA', devolucaoConfirmadaEm: agora });
+    return { ok: true, em: agora };
+  }
+  if (!reversa && rota.coletaConfirmada !== true) throw erroDinheiro('sem_coleta');
+
+  if (acao === 'corrida') {
+    if (pacote.devolucaoStatus) throw erroDinheiro('devolucao');
+    // Uma corrida por vez: as outras que ainda não chegaram ao cliente voltam a esperar.
+    await Promise.all(livro.ids.filter((id) => id !== pacoteId && !livro.pacotes[id]?.estado).map(async (id) => {
+      const outro = (await resolverEnvioLojista(lojaUid, id)).dados;
+      if (!outro || outro.esperaEntrega?.chegouEm || outro.devolucaoStatus) return;
+      if (outro.corridaIniciadaEm) await syncEnvioFields(lojaUid, id, { corridaIniciadaEm: null });
+      await db.ref(`${publico}/pacotes/${id}/aCaminhoEm`).remove();
+    }));
+    if (reversa && !pacote.retiradaConfirmada) { await noPublico.update({ aCaminhoEm: agora }); return { ok: true, em: agora }; }
+    if (pacote.corridaIniciadaEm) return { ok: true, em: Number(pacote.corridaIniciadaEm) };
+    await syncEnvioFields(lojaUid, pacoteId, { corridaIniciadaEm: agora });
+    if (!reversa) await noPublico.update({ aCaminhoEm: agora });
+    const semCodigo = !reversa && (await db.ref('recursosConfig/codigoEntrega').once('value')).val() === false;
+    const codigo = semCodigo ? '' : String(pacote.codigoConfirmacaoEntrega || '');
+    await avisarServer(lojaUid, reversa
+      ? { tipo: 'corrida_iniciada', titulo: 'Devolução a caminho', mensagem: `${nomeEnt} está levando o pacote de ${nome} para a loja. Código de confirmação: ${codigo}. Diga a ele quando receber.`, rotaId }
+      : { tipo: 'corrida_iniciada', titulo: 'Entrega iniciada', mensagem: `${nomeEnt} iniciou a entrega do pedido de ${nome}.${codigo ? ` Código de confirmação: ${codigo}. Passe ao cliente.` : ''}`, rotaId });
+    return { ok: true, em: agora };
+  }
+  if (acao === 'cancelar-corrida') {
+    if (espera.chegouEm) throw erroDinheiro('chegou');
+    if (espera.esperaStatus === 'pago' || espera.subirStatus === 'pago' || pacote.cobrancaEntrega?.status === 'pago') throw erroDinheiro('ja_pago');
+    await syncEnvioFields(lojaUid, pacoteId, { corridaIniciadaEm: null });
+    await noPublico.update({ aCaminhoEm: null, entregadorChegou: false, subirStatus: null, codigoLiberado: null });
+    return { ok: true };
+  }
+  if (acao === 'retirada') {
+    if (!reversa) throw erroDinheiro('situacao');
+    if (pacote.retiradaConfirmada) return { ok: true, em: Number(pacote.retiradaConfirmadaEm) || agora };
+    await conferirCodigoServer(rotaId, `r-${pacoteId}`, body.codigo, pacote.codigoConfirmacaoRetirada);
+    await syncEnvioFields(lojaUid, pacoteId, { retiradaConfirmada: true, retiradaConfirmadaEm: agora, 'provaGps/retirada': provaGps(rota) });
+    await noPublico.update({ retiradaConfirmada: true, aCaminhoEm: null });
+    await avisarServer(lojaUid, { tipo: 'retirada_confirmada', titulo: 'Pacote retirado', mensagem: `${nomeEnt} retirou o pacote de ${nome}.`, rotaId });
+    return { ok: true, em: agora };
+  }
+  if (acao === 'porta') {
+    const novo = body.aceitar === true ? 'aceito' : 'recusado';
+    let antes = '';
+    const r = await noPublico.transaction((x) => { if (!x) return x; antes = String(x.subirStatus || ''); return antes === 'pendente' ? { ...x, subirStatus: novo } : undefined; });
+    if (!r.committed) throw erroDinheiro('respondido', { subirStatus: antes });
+    await syncEnvioFields(lojaUid, pacoteId, { 'esperaEntrega/subirStatus': novo, 'esperaEntrega/subirRespondidoEm': agora });
+    return { ok: true, subirStatus: novo };
+  }
+  // Ausência tem regra própria (tempo de espera, aviso, chat e ligação): ver presencaEntrega.
+  if (acao === 'nao-entregue') {
+    const motivo = String(body.motivo || '');
+    if (!MOTIVOS_NAO_ENTREGUE.includes(motivo)) throw erroDinheiro('invalido');
+    const detalhe = motivo === 'outro' ? textoLimpo(body.detalhe, 300) : '';
+    if (motivo === 'outro' && !detalhe) throw erroDinheiro('invalido');
+    if (pacote.devolucaoStatus) throw erroDinheiro('ja_registrado');
+    if (espera.esperaStatus === 'pago' || espera.subirStatus === 'pago' || pacote.cobrancaEntrega?.status === 'pago') throw erroDinheiro('ja_pago');
+    await syncEnvioFields(lojaUid, pacoteId, { devolucaoStatus: 'DEVOLUCAO_SOLICITADA', motivoDevolucao: motivo, motivoDevolucaoDetalhe: detalhe, devolucaoSolicitadaEm: agora, 'provaGps/naoEntregue': provaGps(rota) });
+    await noPublico.update({ naoEntregueEm: agora, entregadorChegou: false, aCaminhoEm: null });
+    await avisarServer(lojaUid, { tipo: 'devolucao_solicitada', titulo: 'Entrega não realizada', mensagem: `${nomeEnt} não conseguiu entregar o pedido de ${nome}. Confirme a devolução no app.`, rotaId });
+    return { ok: true, em: agora };
+  }
+  throw erroDinheiro('invalido');
+}
+
+// Conversa da loja com o entregador da rota. Cada um tem a própria cópia e só o servidor grava nas duas.
+async function chatRotaServer(requester, body) {
+  const eu = requester.uid;
+  const [lojaUid, rotaId] = [body.lojistaUid, body.rotaId].map((v) => String(v || ''));
+  if (!idValido(lojaUid) || !idValido(rotaId)) throw erroDinheiro('invalido');
+  const livro = await lerLivro(lojaUid, rotaId);
+  const entregadorId = String(livro?.entregadorId || '');
+  if (!entregadorId || (eu !== lojaUid && eu !== entregadorId)) throw erroDinheiro('nao_e_sua');
+  if (livro.creditadoEm || livro.ids.every((id) => livro.pacotes[id]?.estado)) throw erroDinheiro('encerrada');
+  const texto = String(typeof body.texto === 'string' ? body.texto : '').trim().slice(0, 1000);
+  const imagem = String(typeof body.imagem === 'string' ? body.imagem : '');
+  if (!texto && !imagem) throw erroDinheiro('invalido');
+  if (imagem && (imagem.length > 1500000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(imagem))) throw erroDinheiro('imagem');
+  const em = Date.now();
+  const freio = await db.ref(`chatRotaFreio/${rotaId}/${eu}`).transaction((x) => (em - Number(x?.em || 0) < 700 || Number(x?.n || 0) >= 500 ? undefined : { em, n: Number(x?.n || 0) + 1 }));
+  if (!freio.committed) throw erroDinheiro('devagar');
+  const ler = async (uid, c) => String((await db.ref(`usuarios/${uid}/${c}`).once('value')).val() || '');
+  const [entNome, entFoto, lojaNome, lojaDono, lojaFoto] = await Promise.all([ler(entregadorId, 'nome'), ler(entregadorId, 'foto'), ler(lojaUid, 'loja'), ler(lojaUid, 'nome'), ler(lojaUid, 'foto')]);
+  const chatId = `rota_${rotaId.replace(/[.#$/[\]]/g, '_')}`;
+  const msgId = db.ref('chatRotaFreio').push().key;
+  const sou = eu === entregadorId ? 'ENTREGADOR' : 'LOJISTA';
+  const msg = { id: msgId, texto, imagemDataUrl: imagem, remetenteTipo: sou, remetenteId: eu, criadoEm: em };
+  const meta = { rotaId, entregadorId, entregadorNome: entNome || 'Entregador', entregadorFoto: entFoto, lojistaId: lojaUid, lojistaNome: lojaNome || lojaDono || 'Lojista', lojistaFoto: lojaFoto, ultimaMensagemTexto: texto || '[imagem]', ultimaMensagemEm: em, atualizadoEm: em };
+  const updates = {};
+  for (const uid of [lojaUid, entregadorId]) {
+    const base = `usuarios/${uid}/chats/${chatId}`;
+    updates[`${base}/mensagens/${msgId}`] = msg;
+    Object.entries({ ...meta, lidoEm: uid === eu ? em : 0 }).forEach(([k, v]) => { updates[`${base}/meta/${k}`] = v; });
+  }
+  await db.ref().update(updates);
+  await avisarServer(eu === lojaUid ? entregadorId : lojaUid, { tipo: 'chat_mensagem', titulo: `Mensagem de ${eu === lojaUid ? meta.lojistaNome : meta.entregadorNome}`, mensagem: texto.slice(0, 200) || 'Enviou uma imagem.', rotaId });
+  return { ok: true, id: msgId, em };
+}
+
 exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secrets: [MP_ACCESS_TOKEN], invoker: 'public' }, async (req, res) => {
   setCors(req, res);
 
@@ -3140,7 +3508,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
   }
 
   const path = (req.path || '/').replace(/\/+$/, '') || '/';
-  const rotasValidas = ['/avisos-aparelho', '/contar-anuncio', '/aviso-pix', '/salvar-regras', '/reembolsar-frete', '/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo', '/pagar-devolucao-saldo', '/pagar-rota-saldo', '/cancelar-pedido', '/confirmar-devolucao', '/liberar-rota', '/solicitar-saque', '/pagar-saque', '/admin-adicionar-credito'];
+  const rotasValidas = ['/avisos-aparelho', '/contar-anuncio', '/aviso-pix', '/salvar-regras', '/reembolsar-frete', '/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo', '/pagar-devolucao-saldo', '/pagar-rota-saldo', '/cancelar-pedido', '/confirmar-devolucao', '/liberar-rota', '/acao-rota', '/chat-rota', '/retirar-falta', '/solicitar-saque', '/pagar-saque', '/admin-adicionar-credito'];
   if (!rotasValidas.includes(path)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -3239,6 +3607,11 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
+    // Conta suspensa termina o que já começou, mas não começa nada novo nem saca.
+    if (PARADO_SE_SUSPENSO.has(path) && (await db.ref(`usuarios/${requester.uid}/status`).once('value')).val() === 'suspenso') {
+      return res.status(403).json({ error: 'Conta suspensa', motivo: 'suspensa' });
+    }
+
     if (path === '/gerar-login-cliente') {
       return await gerarLoginCliente(req, res, requester);
     }
@@ -3252,7 +3625,10 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
     if (path === '/cancelar-pedido') {
       const envioId = String(req.body?.envioId || '');
       if (!idValido(envioId)) throw erroDinheiro('invalido');
-      return res.status(200).json({ ok: true, ...(await cancelarPedidoServer(requester.uid, envioId, textoLimpo(req.body?.motivo, 60))) });
+      // O console exclui em nome da loja: o frete volta inteiro, sem taxa.
+      const dono = String(req.body?.lojistaUid || requester.uid);
+      if (dono !== requester.uid && (!idValido(dono) || !(await requesterEhMasterOuAdmin(requester)))) return res.status(403).json({ error: 'Só o administrador', motivo: 'permissao' });
+      return res.status(200).json({ ok: true, ...(await cancelarPedidoServer(dono, envioId, textoLimpo(req.body?.motivo, 60), dono !== requester.uid)) });
     }
     if (path === '/solicitar-saque') {
       return res.status(200).json(await solicitarSaqueServer(requester.uid, req.body?.valor));
@@ -3261,15 +3637,21 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       if (!(await requesterEhMasterOuAdmin(requester))) return res.status(403).json({ error: 'Só o administrador', motivo: 'permissao' });
       return res.status(200).json(await ({ '/pagar-saque': pagarSaqueServer, '/admin-adicionar-credito': adicionarCreditoServer, '/salvar-regras': salvarRegraServer, '/reembolsar-frete': reembolsarFreteServer }[path])(requester, req.body || {}));
     }
+    // Coleta, corrida, foto, problema, desistência...: ver [AÇÕES DA ROTA].
+    if (path === '/acao-rota') {
+      return res.status(200).json(await acaoRotaServer(requester, req.body || {}));
+    }
     // A loja libera a rota parada, ou o próprio entregador desiste: outro pode aceitar.
     if (path === '/liberar-rota') {
-      const [lojaUid, rotaId] = [req.body?.lojistaUid, req.body?.rotaId].map((v) => String(v || ''));
-      const livro = await lerLivro(lojaUid, rotaId);
-      if (!livro) return res.status(200).json({ ok: true });
-      if (requester.uid !== lojaUid && requester.uid !== livro.entregadorId) return res.status(403).json({ error: 'Esta rota não é sua', motivo: 'permissao' });
-      if (livro.creditadoEm) throw erroDinheiro('encerrada');
-      await livroRef(lojaUid, rotaId, 'entregadorId').remove();
-      return res.status(200).json({ ok: true });
+      const lojaUid = String(req.body?.lojistaUid || '');
+      return res.status(200).json(await acaoRotaServer(requester, { ...req.body, acao: requester.uid === lojaUid ? 'liberar' : 'desistir' }));
+    }
+    if (path === '/chat-rota') {
+      return res.status(200).json(await chatRotaServer(requester, req.body || {}));
+    }
+    if (path === '/retirar-falta') {
+      if (!(await requesterEhMasterOuAdmin(requester))) return res.status(403).json({ error: 'Só o administrador', motivo: 'permissao' });
+      return res.status(200).json(await retirarFaltaServer(requester, req.body || {}));
     }
     // O pacote voltou para a loja: só com o frete de volta pago e o código que a loja recebeu.
     if (path === '/confirmar-devolucao') {
@@ -3278,8 +3660,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       const item = idValido(envioId) ? livro?.pacotes?.[envioId] : null;
       if (!item || livro.entregadorId !== requester.uid) return res.status(403).json({ error: 'Esta rota não é sua', motivo: 'permissao' });
       if (!item.volta) throw erroDinheiro('situacao');
-      const digitado = String(req.body?.codigo || '').replace(/[^0-9]/g, '');
-      if (digitado !== String(item.volta.codigo)) throw erroDinheiro('codigo');
+      if (item.estado !== 'devolvido') await conferirCodigoServer(rotaId, `d-${envioId}`, req.body?.codigo, item.volta.codigo);
       if (item.estado && item.estado !== 'devolvido') throw erroDinheiro('situacao');
       const agora = Date.now();
       // Só quem fecha o pedido limpa os campos: repetir a chamada não mexe em um pedido que já saiu em outra rota.
@@ -3287,7 +3668,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         await syncEnvioFields(lojaUid, envioId, { devolucaoStatus: 'DEVOLVIDO', devolvidoEm: agora, status: 'PACOTE_NOVO', statusRaw: 'PACOTE_NOVO', rotaId: null });
         await db.ref(`rastreioPublico/${rotaId}/pacotes/${envioId}`).update({ status: 'DEVOLVIDO', devolvidoEm: agora }).catch(() => {});
       }
-      return res.status(200).json({ ok: true, devolvidoEm: agora });
+      return res.status(200).json({ ok: true, devolvidoEm: agora, ...(await finalizarRotaServer(lojaUid, rotaId)) });
     }
     if (path === '/presenca-entrega') {
       return await presencaEntrega(req, res, requester);
@@ -3682,8 +4063,10 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         const pend = reversa ? null : await calcularPendenciasCliente(tenantId, envioId);
         if (pend?.valorTotal > 0) return res.status(409).json({ error: 'taxa', motivo: 'taxa', valor: pend.valorTotal });
         const semCodigo = !reversa && (await db.ref('recursosConfig/codigoEntrega').once('value')).val() === false;
-        const limpo = (v) => String(v || '').trim().replace(/^#/, '').replace(/\s+/g, '').toLowerCase();
-        if (!semCodigo && pacote.codigoConfirmacaoEntrega && limpo(codigo) !== limpo(pacote.codigoConfirmacaoEntrega)) return res.status(409).json({ error: 'codigo', motivo: 'codigo' });
+        if (!semCodigo) {
+          if (!pacote.codigoConfirmacaoEntrega) return res.status(409).json({ error: 'codigo', motivo: 'codigo' });
+          await conferirCodigoServer(rotaId, `e-${envioId}`, codigo, pacote.codigoConfirmacaoEntrega);
+        }
       }
 
       if (livro) {
@@ -3696,8 +4079,19 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       if (!espera.finalizada) {
         await syncEnvioFields(tenantId, envioId, { 'esperaEntrega/finalizada': true });
       }
-
-      return res.status(200).json({ ok: true });
+      if (!livro) return res.status(200).json({ ok: true });
+      const entregueEm = Number(pacote.entregueEm) || Date.now();
+      if (estadoLivro !== 'entregue' || !pacote.entregueEm) {
+        await syncEnvioFields(tenantId, envioId, { status: 'ENTREGUE', statusRaw: 'ENTREGUE', rotaId: String(rotaId), entregueEm, atualizadoEm: Date.now(), 'provaGps/entrega': provaGps(rota) });
+        await db.ref(`rastreioPublico/${rotaId}/pacotes/${envioId}`).update({ status: 'ENTREGUE', entregueEm, aCaminhoEm: null });
+      }
+      const fim = await finalizarRotaServer(tenantId, rotaId);
+      if (estadoLivro !== 'entregue') {
+        await avisarServer(tenantId, fim.concluida
+          ? { tipo: 'rota_concluida', titulo: 'Rota concluída', mensagem: `A rota #${rotaId} terminou.`, rotaId }
+          : { tipo: 'pacote_entregue', titulo: 'Pacote entregue', mensagem: `O pedido de ${textoLimpo(pacote.destinatario || 'Cliente', 60)} foi entregue.`, rotaId });
+      }
+      return res.status(200).json({ ok: true, entregueEm, ...fim });
     }
 
     // Confirmação de recebimento da taxa de espera/subida (plano de
@@ -3802,7 +4196,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         updates['cobrancaEntrega/valorPix'] = 0;
         updates['cobrancaEntrega/pagoEm'] = Date.now();
       }
-      const codigoNovo = pend.valorEspera > 0 ? await novoCodigoEntregaServer(pend.pacotePath, pend.pacote) : '';
+      const codigoNovo = pend.valorEspera > 0 ? await novoCodigoEntregaServer(tenantId, envioId, pend.pacote) : '';
       if (codigoNovo) updates.codigoConfirmacaoEntrega = codigoNovo;
       await syncEnvioFields(tenantId, envioId, updates);
 
@@ -3810,7 +4204,8 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       // resolvido direto com ele (cliente nunca abriu o link, ou abriu mas
       // não escolheu nada), mas a tela de rastreio, se o cliente olhar
       // depois, precisa saber que já foi pago.
-      const mirror = codigoNovo ? { codigoConfirmacaoEntrega: codigoNovo, codigoTrocadoEm: Date.now() } : {};
+      const mirror = codigoNovo ? { codigoTrocadoEm: Date.now() } : {};
+      if (codigoNovo && pend.pacote.tokenRastreio) await db.ref(`rastreioToken/${pend.pacote.tokenRastreio}/privado/codigoConfirmacaoEntrega`).set(codigoNovo);
       if (pend.valorEspera > 0) mirror.esperaStatus = 'pago';
       if (pend.valorSubida > 0) mirror.subirStatus = 'pago';
       if (pend.cobrancaPendente) mirror.cobrancaStatus = 'pago';
@@ -3975,6 +4370,9 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
           motivo: 'documentos_pendentes'
         });
       }
+
+      const pausadoAte = Number((await db.ref(`usuarios/${uidEntregador}/pausa/ate`).once('value')).val() || 0);
+      if (pausadoAte > Date.now()) return res.status(403).json({ error: 'Novas rotas pausadas', motivo: 'pausado', ate: pausadoAte });
 
       const cargaAtual = await cargaDoEntregadorServer(uidEntregador);
       if (cargaAtual.flash) {
@@ -4165,11 +4563,11 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       // sendo dele mesmo depois de ter sido aceita por outra pessoa.
       if (entregadorSubstituidoId && entregadorSubstituidoId !== uidEntregador) {
         await db.ref(`usuarios/${entregadorSubstituidoId}/rotas/${rotaId}`).remove().catch(() => {});
-        await db.ref(`usuarios/${entregadorSubstituidoId}/rotasNaoConcluidas/${rotaId}`).set({ motivo: 'prazo', em: agora }).catch(() => {});
+        const faltaPrazo = await registrarFaltaServer(entregadorSubstituidoId, lojistaUid, rotaId, 'prazo');
         await db.ref(`usuarios/${entregadorSubstituidoId}/notificacoes`).push({
           tipo: 'rota_liberada_atraso',
           titulo: 'Rota liberada por atraso',
-          mensagem: `Você não confirmou a coleta da rota #${rotaId} em até 20 minutos — ela foi liberada e aceita por outro entregador.`,
+          mensagem: `Você não confirmou a coleta da rota #${rotaId} no prazo. Outro entregador aceitou. ${faltaPrazo.texto}`.trim(),
           rotaId: String(rotaId),
           lida: false,
           criadoEm: agora
@@ -4226,6 +4624,8 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       const rotaNoEntregador = {
         id: String(rotaId),
         ...rotaAtualizada,
+        // O entregador pede o código à loja e nunca recebe o link do cliente.
+        codigoConfirmacaoColeta: null, tokensRastreio: null, problemasReportados: null, fotoColeta: null,
         origemLojistaUid: String(lojistaUid),
         lojistaId: String(lojistaUid),
         lojistaNome: String(rotaAtualizada?.lojistaNome || lojistaNomeReal),
