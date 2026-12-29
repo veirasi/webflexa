@@ -9708,7 +9708,7 @@ ${xref}
     return {
       codigo: "C\xF3digo errado.",
       tentativas: `Muitas tentativas. Tente de novo em ${falta || 5} min.`,
-      nao_e_sua: "Esta rota n\xE3o \xE9 mais sua.",
+      nao_e_sua: "Esta rota n\xE3o est\xE1 mais dispon\xEDvel.",
       encerrada: "Rota encerrada.",
       cancelado: "Pedido cancelado pela loja.",
       entregue: "Pedido j\xE1 entregue.",

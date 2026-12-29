@@ -7636,7 +7636,7 @@ function fxAcaoErro(err, padrao) {
     return {
         codigo: 'Código errado.',
         tentativas: `Muitas tentativas. Tente de novo em ${falta || 5} min.`,
-        nao_e_sua: 'Esta rota não é mais sua.',
+        nao_e_sua: 'Esta rota não está mais disponível.',
         encerrada: 'Rota encerrada.',
         cancelado: 'Pedido cancelado pela loja.',
         entregue: 'Pedido já entregue.',
