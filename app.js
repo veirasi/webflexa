@@ -4559,6 +4559,8 @@ ${xref}
       }
     });
     if (footerStep1) footerStep1.style.display = step === 1 ? "block" : "none";
+    const footerStep2 = document.getElementById("modal-envio-footer-step-2");
+    if (footerStep2) footerStep2.style.display = step === 2 ? "block" : "none";
     const titles = {
       1: "Detalhes do pedido",
       2: "Escolha o transporte",

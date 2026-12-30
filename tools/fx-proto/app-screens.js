@@ -305,10 +305,6 @@ screen({
           ${veic('v-carro', 'Carro', 'Até 50 kg · porta-malas', 'R$ 18,00', 'carro')}
           ${veic('v-van', 'Van', 'Até 200 kg · grandes volumes', 'R$ 45,00', 'van')}
         </div>
-        <div class="fx-step-foot">
-          <div class="fx-step-foot-sum"><small id="fx-tr-veic">Moto</small><b id="fx-tr-preco">R$ 12,50</b></div>
-          <button type="button" class="btn btn-primary" onclick="irParaRevisao()">Revisar pedido ${ic('arrowR', 18)}</button>
-        </div>
       </div>
 
       <!-- Passo 3 · Revisar pedido -->
@@ -366,6 +362,7 @@ screen({
       </div>
     </div>
     <div class="foot foot-card" id="modal-envio-footer-step-1"><div class="foot-sum"><span class="muted">Frete</span><b style="font-size:15px;color:var(--muted)">calculado na próxima etapa</b></div><button type="button" class="btn btn-primary" onclick="irParaVeiculos()">Escolher transporte ${ic('arrowR', 18)}</button></div>
+    <div class="foot foot-card" id="modal-envio-footer-step-2" style="display:none"><div class="foot-sum"><span class="muted">Frete · <span id="fx-tr-veic">Moto</span></span><b id="fx-tr-preco">R$ 12,50</b></div><button type="button" class="btn btn-primary" onclick="irParaRevisao()">Revisar pedido ${ic('arrowR', 18)}</button></div>
   </div>`,
 });
 

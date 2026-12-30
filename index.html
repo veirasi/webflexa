@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;750;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=20261228a">
-    <link rel="stylesheet" href="fx-proto.css?v=my9gcbpt">
+    <link rel="stylesheet" href="fx-proto.css?v=my9gmyr3">
     <script>
       window.tailwind = window.tailwind || {};
       window.tailwind.config = {
@@ -1118,10 +1118,6 @@
           <div class="opt veiculo-item " id="v-carro" onclick="selecionarVeiculo('Carro', 'R$ 18,00')"><img class="fx-v3d" src="img/veiculos/carro.webp" style="width:72px;height:72px" alt=""><div class="row-m"><b>Carro</b><small>Até 50 kg · porta-malas</small></div><b class="veiculo-preco num" style="font-size:15px">R$ 18,00</b></div>
           <div class="opt veiculo-item " id="v-van" onclick="selecionarVeiculo('Van', 'R$ 45,00')"><img class="fx-v3d" src="img/veiculos/van.webp" style="width:72px;height:72px" alt=""><div class="row-m"><b>Van</b><small>Até 200 kg · grandes volumes</small></div><b class="veiculo-preco num" style="font-size:15px">R$ 45,00</b></div>
         </div>
-        <div class="fx-step-foot">
-          <div class="fx-step-foot-sum"><small id="fx-tr-veic">Moto</small><b id="fx-tr-preco">R$ 12,50</b></div>
-          <button type="button" class="btn btn-primary" onclick="irParaRevisao()">Revisar pedido <svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        </div>
       </div>
 
       <!-- Passo 3 · Revisar pedido -->
@@ -1179,6 +1175,7 @@
       </div>
     </div>
     <div class="foot foot-card" id="modal-envio-footer-step-1"><div class="foot-sum"><span class="muted">Frete</span><b style="font-size:15px;color:var(--muted)">calculado na próxima etapa</b></div><button type="button" class="btn btn-primary" onclick="irParaVeiculos()">Escolher transporte <svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+    <div class="foot foot-card" id="modal-envio-footer-step-2" style="display:none"><div class="foot-sum"><span class="muted">Frete · <span id="fx-tr-veic">Moto</span></span><b id="fx-tr-preco">R$ 12,50</b></div><button type="button" class="btn btn-primary" onclick="irParaRevisao()">Revisar pedido <svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
   </div>
 <!-- /fx:app-envio-modal -->
   </div></div>
@@ -1901,8 +1898,8 @@
         </div>
     </section>
 
-    <script src="fx-ui.js?v=my9gcbpt"></script>
-    <script src="app.js?v=my9gcbpt"></script>
+    <script src="fx-ui.js?v=my9gmyr3"></script>
+    <script src="app.js?v=my9gmyr3"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </body>
 </html>

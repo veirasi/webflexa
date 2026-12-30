@@ -1129,10 +1129,6 @@ body.admin-mode #view-admin-dashboard.active{position:fixed;inset:0;margin:0;z-i
 .fxs .fx-veic-list .veiculo-item.active{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 10px 26px -16px var(--brand)}
 .fxs .fx-veic-list .veiculo-item.disabled{opacity:.45;cursor:not-allowed;filter:grayscale(1)}
 .fxs .fx-veic-list .veiculo-item.skeleton .veiculo-preco{color:transparent;background:var(--surface-2);border-radius:8px;min-width:64px}
-.fxs .fx-step-foot{position:sticky;bottom:0;display:flex;align-items:center;gap:14px;margin:18px -20px 0;padding:14px 20px calc(14px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line)}
-.fxs .fx-step-foot .btn{flex:1}
-.fxs .fx-step-foot-sum small{display:block;font-size:12px;color:var(--muted)}
-.fxs .fx-step-foot-sum b{display:block;font-size:19px;font-weight:750;letter-spacing:-.02em}
 .fxs .fx-rv-route{padding:16px}
 .fxs .fx-rv-stop{display:flex;gap:12px;align-items:flex-start}
 .fxs .fx-rv-stop small{display:block;font-size:12px;color:var(--muted)}
