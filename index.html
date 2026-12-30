@@ -3,7 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
-    <title>Flech - App</title>
+    <title>Flech · Entregas com rastreio ao vivo</title>
+    <meta name="description" content="Lojas pedem, entregadores levam e o cliente acompanha tudo ao vivo no mapa.">
+    <link rel="canonical" href="https://veirasi.github.io/webflexa/">
+    <!-- Prévia do link no WhatsApp e nas redes. Mudou de domínio? Troque os endereços daqui e do canonical. -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Flech">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:title" content="Flech · Entregas com rastreio ao vivo">
+    <meta property="og:description" content="Lojas pedem, entregadores levam e o cliente acompanha tudo ao vivo no mapa.">
+    <meta property="og:url" content="https://veirasi.github.io/webflexa/">
+    <meta property="og:image" content="https://veirasi.github.io/webflexa/img/previa-link.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Flech: entregas com rastreio ao vivo">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="img/favicon-flech.svg">
     <link rel="apple-touch-icon" href="img/app-180.png">
     <meta name="apple-mobile-web-app-title" content="Flech">
@@ -14,7 +28,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;750;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=20261228a">
-    <link rel="stylesheet" href="fx-proto.css?v=mya0ytwk">
+    <link rel="stylesheet" href="fx-proto.css?v=mya3x5nd">
     <script>
       window.tailwind = window.tailwind || {};
       window.tailwind.config = {
@@ -32,7 +46,7 @@
         }
       };
     </script>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 </head>
 <body>
     <!-- Template do cabeçalho global (logo + chip + sino) - não aplicado por padrão -->
@@ -1274,11 +1288,12 @@
   </div></div>
 </div>
 
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@1.97.0/dist/umd/lucide.min.js" integrity="sha384-vosJ5NTk7k4vdHoBH5YWFHhstnaSHXTwDE8Ufg6ET5Qf1xJQ9gXuW5bziL81po5L" crossorigin="anonymous"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-check-compat.js"></script>
     <script>
       window.FLEXA_GOOGLE_MAPS_KEY = "AIzaSyDgO6wu3gbsZYIYb1KxGOpZGZIb2pM-YAk";
       // Pagamento Pix: Cloud Function "payments" (backend/functions) deployada
@@ -1898,9 +1913,9 @@
         </div>
     </section>
 
-    <script src="fx-ui.js?v=mya0ytwk"></script>
-    <script src="app.js?v=mya0ytwk"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="fx-ui.js?v=mya3x5nd"></script>
+    <script src="app.js?v=mya3x5nd"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js" integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS" crossorigin="anonymous"></script>
 </body>
 </html>
 

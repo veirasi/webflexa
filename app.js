@@ -2192,6 +2192,16 @@
     appId: "1:1008393678489:web:8b9df090ef4695d6d6d208"
   };
   firebase.initializeApp(firebaseConfig);
+  var APP_CHECK_CHAVE = "6LcgylQuAAAAAHrM7xDXeY7FIUudMCb2w2x1yUiK";
+  function ligarAppCheck(app) {
+    try {
+      if (location.hostname !== "veirasi.github.io" || !firebase.appCheck) return;
+      app.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(APP_CHECK_CHAVE), true);
+    } catch (err) {
+      console.warn("App Check n\xE3o ligou:", err?.message);
+    }
+  }
+  ligarAppCheck(firebase.app());
   var db = firebase.database();
   var auth = firebase.auth();
 
@@ -19246,6 +19256,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   function obterClienteAuthApp() {
     if (!clienteAuthApp) {
       clienteAuthApp = firebase.initializeApp(firebase.app().options, "clienteAuth");
+      ligarAppCheck(clienteAuthApp);
     }
     return clienteAuthApp;
   }
@@ -27230,7 +27241,7 @@ Detalhe: ${detalhe}`);
       ["Localiza\xE7\xE3o", "A do entregador \xE9 usada para mostrar rotas perto dele e, durante a rota, para a loja e o cliente acompanharem a entrega."],
       ["Uso do app", "Contamos as telas abertas com o Google Analytics, que usa cookies. N\xE3o enviamos nome, contato, endere\xE7o nem pedidos."],
       ["Para que usamos", "Fazer as entregas, calcular o frete, pagar e receber, dar suporte, evitar fraudes, medir os an\xFAncios e cumprir a lei."],
-      ["Com quem compartilhamos", "Loja, entregador e cliente veem s\xF3 o necess\xE1rio para aquela entrega. Tamb\xE9m usamos Google (mapas, login, hospedagem e estat\xEDsticas de uso) e Mercado Pago (Pix). Autoridades recebem dados quando a lei exige. N\xE3o vendemos seus dados."],
+      ["Com quem compartilhamos", "Loja, entregador e cliente veem s\xF3 o necess\xE1rio para aquela entrega. Tamb\xE9m usamos Google (mapas, login, hospedagem, estat\xEDsticas de uso e prote\xE7\xE3o contra rob\xF4s) e Mercado Pago (Pix). Autoridades recebem dados quando a lei exige. N\xE3o vendemos seus dados."],
       ["Por quanto tempo", "Enquanto a conta existir. Depois, guardamos s\xF3 o que a lei exige, como registros de pagamento."],
       ["Seguran\xE7a", "O acesso \xE9 protegido por senha e cada pessoa v\xEA s\xF3 o que precisa. Se houver um incidente que afete voc\xEA, avisamos."],
       ["Seus direitos", "Ver, corrigir, baixar ou excluir seus dados e retirar autoriza\xE7\xF5es, como prev\xEA a LGPD."],

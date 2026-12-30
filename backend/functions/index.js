@@ -46,7 +46,7 @@ function setCors(req, res) {
     res.set('Vary', 'Origin');
   }
   res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Firebase-AppCheck');
 }
 
 function formatAddress(endereco) {
@@ -73,6 +73,29 @@ function parseBearerToken(req) {
   const [type, token] = authHeader.split(' ');
   if (type !== 'Bearer' || !token) return null;
   return token;
+}
+
+// ===== [LIMITE DE REQUISIÇÕES] (2026-12-30) =====
+// Freio contra enxurrada: por minuto, quantas vezes cada conta (ou aparelho sem login) pode chamar o servidor.
+// Folgado de propósito: uma rota de 30 pedidos ou uma tarde de entregas não chega nem perto. A contagem fica na
+// memória de cada cópia do servidor (não gasta banco); maxInstances limita as cópias e, com elas, a conta do Google.
+const LIMITE_CONTA_MIN = 180;
+const LIMITE_IP_MIN = 600; // alto: no 4G muita gente sai pelo mesmo endereço
+const usoPorMinuto = new Map();
+let usoMinuto = 0;
+function passouDoLimite(chave, limite, agora = Date.now()) {
+  const minuto = Math.floor(agora / 60000);
+  if (minuto !== usoMinuto) { usoPorMinuto.clear(); usoMinuto = minuto; }
+  const usos = (usoPorMinuto.get(chave) || 0) + 1;
+  usoPorMinuto.set(chave, usos);
+  if (usos === limite + 1) logger.warn('limite_requisicoes', { chave });
+  return usos > limite;
+}
+// O último endereço da lista é o que o Google Cloud viu; os anteriores podem ser inventados.
+const ipDe = (req) => String(req.get?.('X-Forwarded-For') || req.ip || '').split(',').pop().trim().slice(0, 60);
+function muitasRequisicoes(res) {
+  res.set?.('Retry-After', '60');
+  return res.status(429).json({ error: 'Muitas tentativas. Aguarde 1 minuto.', motivo: 'muitas_requisicoes' });
 }
 
 async function resolveRequester(req) {
@@ -681,8 +704,7 @@ async function mfaConferir(uid, campo, codigo) {
 }
 
 async function mfaRegistrarAcesso(req, uid, tipo) {
-  // O último endereço da lista é o que o Google Cloud viu; os anteriores podem ser inventados.
-  const ip = String(req.get('X-Forwarded-For') || req.ip || '').split(',').pop().trim().slice(0, 60);
+  const ip = ipDe(req);
   await db.ref(`adminAcessos/${uid}`).push().set({ em: Date.now(), ip, tipo, aparelho: String(req.get('User-Agent') || '').slice(0, 200) });
 }
 
@@ -2200,7 +2222,7 @@ async function canAccessTenant(requester, tenantId) {
   return snap.val() === 'admin';
 }
 
-exports.routing = onRequest({ region: ROUTING_REGION, timeoutSeconds: 20, secrets: [GOOGLE_MAPS_SERVER_KEY], invoker: 'public' }, async (req, res) => {
+exports.routing = onRequest({ region: ROUTING_REGION, timeoutSeconds: 20, maxInstances: 5, secrets: [GOOGLE_MAPS_SERVER_KEY], invoker: 'public' }, async (req, res) => {
   setCors(req, res);
 
   if (req.method === 'OPTIONS') {
@@ -2217,10 +2239,12 @@ exports.routing = onRequest({ region: ROUTING_REGION, timeoutSeconds: 20, secret
   }
 
   try {
+    if (passouDoLimite(`ip:${ipDe(req)}`, LIMITE_IP_MIN)) return muitasRequisicoes(res);
     const requester = await resolveRequester(req);
     if (REQUIRE_AUTH && !requester) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
+    if (requester?.uid && passouDoLimite(requester.uid, LIMITE_CONTA_MIN)) return muitasRequisicoes(res);
 
     const { tenantId, tenantType, origemEndereco, destinoEndereco, origemGeo, destinoGeo } = req.body || {};
 
@@ -3538,7 +3562,7 @@ async function chatRotaServer(requester, body) {
   return { ok: true, id: msgId, em };
 }
 
-exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secrets: [MP_ACCESS_TOKEN], invoker: 'public' }, async (req, res) => {
+exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, maxInstances: 20, secrets: [MP_ACCESS_TOKEN], invoker: 'public' }, async (req, res) => {
   setCors(req, res);
 
   if (req.method === 'OPTIONS') {
@@ -3553,6 +3577,8 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
   if (!rotasValidas.includes(path)) {
     return res.status(404).json({ error: 'Not found' });
   }
+  // O aviso do Mercado Pago nunca é barrado: é ele que confirma o Pix.
+  if (path !== '/aviso-pix' && passouDoLimite(`ip:${ipDe(req)}`, LIMITE_IP_MIN)) return muitasRequisicoes(res);
   try { await carregarRegras(); } catch (error) { logger.error('carregar_regras_error', error); if (!regrasEm) return res.status(503).json({ error: 'Tente de novo em instantes' }); }
 
   // Login automático do cliente final via link de rastreio (plano 2026-09-28):
@@ -3647,6 +3673,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
     if (!requester) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
+    if (passouDoLimite(requester.uid, LIMITE_CONTA_MIN)) return muitasRequisicoes(res);
 
     // Conta suspensa termina o que já começou, mas não começa nada novo nem saca.
     if (PARADO_SE_SUSPENSO.has(path) && (await db.ref(`usuarios/${requester.uid}/status`).once('value')).val() === 'suspenso') {
@@ -4762,6 +4789,7 @@ exports.midia = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 300, memory
   let requester;
   try { requester = await resolveRequester(req); } catch (error) { return res.status(401).json({ error: 'Unauthorized' }); }
   if (!requester?.uid) return res.status(401).json({ error: 'Unauthorized' });
+  if (passouDoLimite(`midia:${requester.uid}`, 10)) return muitasRequisicoes(res);
   const { prepararVideo, ErroMidia } = require('./midia');
   try {
     return res.status(200).json(await prepararVideo({ db, bucket: admin.storage().bucket(BUCKET_MIDIA), uid: requester.uid, arquivo: req.body?.arquivo }));

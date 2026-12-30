@@ -4,7 +4,7 @@
 // (ainda não fatiado) funcionando sem mudar nenhum call-site por enquanto —
 // vai encolher a cada novo domínio extraído nas próximas etapas.
 // ============================================================================
-import { db, auth } from './core/firebase.js';
+import { db, auth, ligarAppCheck } from './core/firebase.js';
 import {
   normalizarTexto, formatEnderecoDisplay, normalizarUf, formatarCep,
   montarEnderecoCliente, assinaturaEndereco, geoNoBrasil, extrairCamposEnderecoCliente,
@@ -17211,6 +17211,7 @@ let clienteAuthEstadoResolvido = false;
 function obterClienteAuthApp() {
     if (!clienteAuthApp) {
         clienteAuthApp = firebase.initializeApp(firebase.app().options, 'clienteAuth');
+        ligarAppCheck(clienteAuthApp);
     }
     return clienteAuthApp;
 }
@@ -25777,7 +25778,7 @@ const FX_LEGAL = {
         ['Localização', 'A do entregador é usada para mostrar rotas perto dele e, durante a rota, para a loja e o cliente acompanharem a entrega.'],
         ['Uso do app', 'Contamos as telas abertas com o Google Analytics, que usa cookies. Não enviamos nome, contato, endereço nem pedidos.'],
         ['Para que usamos', 'Fazer as entregas, calcular o frete, pagar e receber, dar suporte, evitar fraudes, medir os anúncios e cumprir a lei.'],
-        ['Com quem compartilhamos', 'Loja, entregador e cliente veem só o necessário para aquela entrega. Também usamos Google (mapas, login, hospedagem e estatísticas de uso) e Mercado Pago (Pix). Autoridades recebem dados quando a lei exige. Não vendemos seus dados.'],
+        ['Com quem compartilhamos', 'Loja, entregador e cliente veem só o necessário para aquela entrega. Também usamos Google (mapas, login, hospedagem, estatísticas de uso e proteção contra robôs) e Mercado Pago (Pix). Autoridades recebem dados quando a lei exige. Não vendemos seus dados.'],
         ['Por quanto tempo', 'Enquanto a conta existir. Depois, guardamos só o que a lei exige, como registros de pagamento.'],
         ['Segurança', 'O acesso é protegido por senha e cada pessoa vê só o que precisa. Se houver um incidente que afete você, avisamos.'],
         ['Seus direitos', 'Ver, corrigir, baixar ou excluir seus dados e retirar autorizações, como prevê a LGPD.'],
