@@ -2199,10 +2199,10 @@
   function normalizarTexto(valor) {
     return (valor || "").toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   }
-  function formatEnderecoDisplay(endereco) {
-    if (!endereco) return "";
-    const parts = endereco.split(" - ");
-    const ruaNum = parts[0] || endereco;
+  function formatEnderecoDisplay(endereco2) {
+    if (!endereco2) return "";
+    const parts = endereco2.split(" - ");
+    const ruaNum = parts[0] || endereco2;
     const resto = parts[1] || "";
     const cidadeUf = resto.split(",").pop() || "";
     if (cidadeUf.includes("/")) {
@@ -2227,10 +2227,10 @@
     if (ruaNum) partes.push(ruaNum);
     const bairroCidade = [(bairro || "").trim(), (cidade || "").trim()].filter(Boolean).join(", ");
     if (bairroCidade || uf) partes.push(`${bairroCidade}${uf ? `/${uf}` : ""}`.trim());
-    let endereco = partes.join(" - ");
+    let endereco2 = partes.join(" - ");
     const complemento = (comp || "").trim();
-    if (complemento) endereco += ` (${complemento})`;
-    return endereco.trim();
+    if (complemento) endereco2 += ` (${complemento})`;
+    return endereco2.trim();
   }
   function assinaturaEndereco(campos = {}) {
     const cep = formatarCep(campos.cep || "");
@@ -2300,10 +2300,10 @@
   function formatarEnderecoLojaParaCalculo(end) {
     const base = formatarEnderecoEstruturado(end);
     const cep = formatarCep(end?.cep);
-    let endereco = base && cep ? `${base} - CEP ${cep}` : base;
+    let endereco2 = base && cep ? `${base} - CEP ${cep}` : base;
     const complemento = (end?.comp || "").trim();
-    if (complemento) endereco += ` (${complemento})`;
-    return endereco.trim();
+    if (complemento) endereco2 += ` (${complemento})`;
+    return endereco2.trim();
   }
   function formatarEnderecoLojaParaRota(end) {
     if (!end) return "";
@@ -4644,7 +4644,7 @@ ${xref}
       fecharModalEnvioDetalhes();
     }
   }
-  function irParaPasso2(id, nome, endereco, whats) {
+  function irParaPasso2(id, nome, endereco2, whats) {
     clienteSelecionadoId = id;
     const cliente = getClienteById(id);
     const nomeEl = document.getElementById("card-nome");
@@ -4653,9 +4653,9 @@ ${xref}
     if (nomeEl) nomeEl.innerText = nome || "Cliente";
     const avEl = document.getElementById("fx-card-av");
     if (avEl && window.FX) avEl.innerHTML = FX.av(fxIniciais(nome || "Cliente"), fxHue(nome || "Cliente"), 44);
-    if (enderecoEl) enderecoEl.innerText = endereco || "--";
+    if (enderecoEl) enderecoEl.innerText = endereco2 || "--";
     if (whatsEl) whatsEl.innerText = whats || "--";
-    resumoRevisaoAtual.destino = montarEnderecoParaCalculo(cliente, endereco || "");
+    resumoRevisaoAtual.destino = montarEnderecoParaCalculo(cliente, endereco2 || "");
     resumoRevisaoAtual.destinoGeo = fxGeoClienteSeAtual(cliente);
     resumoRevisaoAtual.origemGeo = normalizarGeo(window.usuarioLogado?.endereco?.geo);
     resumoRevisaoAtual.distanciaKm = null;
@@ -5644,10 +5644,10 @@ ${xref}
     if (Number(rota?.totalFrete) > 0 && Number(rota?.totalRepasseEntregador) >= Number(rota.totalFrete)) return 0;
     return calcularTaxaPlataformaRota(Number(rota?.totalFrete || 0), Number(distanciaTotal || 0));
   }
-  async function geocodificarEndereco(endereco, cidadeEsperada = "", ufEsperada = "") {
-    if (!endereco) return null;
+  async function geocodificarEndereco(endereco2, cidadeEsperada = "", ufEsperada = "") {
+    if (!endereco2) return null;
     if (!GOOGLE_MAPS_KEY) return null;
-    const textoBase = endereco.toString().trim();
+    const textoBase = endereco2.toString().trim();
     try {
       const maps = await fxPrazo(carregarGoogleMapsJs());
       const geocoder = new maps.Geocoder();
@@ -5750,14 +5750,14 @@ ${xref}
     return googleMapsLoaderPromise;
   }
   var fxMapaCepTimer = null;
-  window.fxMapaCep = function(endereco, boxId = "fx-cep-mapa") {
+  window.fxMapaCep = function(endereco2, boxId = "fx-cep-mapa") {
     clearTimeout(fxMapaCepTimer);
     fxMapaCepTimer = setTimeout(async () => {
       const box = document.getElementById(boxId);
-      if (!box || !endereco) return;
+      if (!box || !endereco2) return;
       try {
         const gm = await carregarGoogleMapsJs();
-        const geo = await new Promise((ok, er) => new gm.Geocoder().geocode({ address: endereco, region: "br" }, (r, st) => st === "OK" && r?.[0] ? ok(r[0].geometry.location) : er(new Error(st))));
+        const geo = await new Promise((ok, er) => new gm.Geocoder().geocode({ address: endereco2, region: "br" }, (r, st) => st === "OK" && r?.[0] ? ok(r[0].geometry.location) : er(new Error(st))));
         box.fxGeo = geo;
         const criar = () => {
           if (box.fxMapa) return;
@@ -5796,15 +5796,15 @@ ${xref}
     const y = (p.y + q.y) / 2 + 14 / (256 * 2 ** zoom);
     return { zoom, center: { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI, lng: (a.lng + b.lng) / 2 } };
   }
-  window.fxMapaRealEm = async function(container, { geo = null, endereco = "", zoom = 15, moto = false, destino = null, veiculo = "" } = {}) {
+  window.fxMapaRealEm = async function(container, { geo = null, endereco: endereco2 = "", zoom = 15, moto = false, destino = null, veiculo = "" } = {}) {
     if (!container) return false;
     try {
       const gm = await carregarGoogleMapsJs();
       let pos = null;
       const lat = Number(geo?.lat), lng = Number(geo?.lng ?? geo?.lon);
       if (Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng)) pos = { lat, lng };
-      else if (endereco) {
-        pos = await new Promise((ok) => new gm.Geocoder().geocode({ address: endereco, region: "br" }, (r, st) => ok(st === "OK" && r?.[0] ? r[0].geometry.location.toJSON() : null)));
+      else if (endereco2) {
+        pos = await new Promise((ok) => new gm.Geocoder().geocode({ address: endereco2, region: "br" }, (r, st) => ok(st === "OK" && r?.[0] ? r[0].geometry.location.toJSON() : null)));
       }
       if (!pos) return false;
       let camada = container.querySelector(":scope > .fx-gmap");
@@ -5964,7 +5964,7 @@ ${xref}
     if (!m) return NaN;
     return Number(m[1]);
   }
-  function montarWaypointRota(endereco, geo = null) {
+  function montarWaypointRota(endereco2, geo = null) {
     const g3 = normalizarGeo(geo);
     if (g3) {
       return {
@@ -5976,7 +5976,7 @@ ${xref}
         }
       };
     }
-    return { address: (endereco || "").toString().trim() };
+    return { address: (endereco2 || "").toString().trim() };
   }
   async function estimarRotaRoutesApi(origemEndereco, destinoEndereco, origemGeo = null, destinoGeo = null) {
     if (!GOOGLE_MAPS_KEY) return null;
@@ -6678,9 +6678,9 @@ ${xref}
   async function fxSegAtivar(btn) {
     btn.disabled = true;
     try {
-      const { chave, endereco } = await chamarPaymentsProxy("/codigo-admin", { acao: "iniciar" });
+      const { chave, endereco: endereco2 } = await chamarPaymentsProxy("/codigo-admin", { acao: "iniciar" });
       const qr = (0, import_qrcode_generator.default)(0, "M");
-      qr.addData(endereco);
+      qr.addData(endereco2);
       qr.make();
       fxSegModal("Ativar autenticador", `<ol class="fx-seg-passos"><li>No celular, abra o <b>Google Authenticator</b> (ou outro autenticador) e toque em adicionar.</li><li>Leia o QR Code abaixo.</li><li>Digite o c\xF3digo de 6 d\xEDgitos que aparecer.</li></ol>
           <div class="fx-seg-qr">${qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true })}</div>
@@ -11385,13 +11385,13 @@ ${xref}
     const primeiro = fxEsc(String(d.nome).split(" ")[0]);
     const linha = (feito, t, sub, acao = "") => `<div class="row fx-tentativa${feito ? " on" : ""}"><span class="check">${FX.ic("check", 14)}</span><div class="row-m"><b>${t}</b><small>${sub}</small></div>${acao}</div>`;
     const btn = (t, f) => `<button type="button" class="btn btn-sm btn-line" onclick="${f}">${t}</button>`;
-    const ligar = tel ? `<a class="btn btn-sm btn-line" href="tel:+${tel.length <= 11 ? "55" + tel : tel}" onclick="fxEntPresenca('ligar')">Ligar</a>` : btn("Ligar", "fxEntPresenca('ligar')");
+    const ligar2 = tel ? `<a class="btn btn-sm btn-line" href="tel:+${tel.length <= 11 ? "55" + tel : tel}" onclick="fxEntPresenca('ligar')">Ligar</a>` : btn("Ligar", "fxEntPresenca('ligar')");
     const aviso2 = a.pausaMs ? `<div class="note mt16 fx-aus-aqui" role="status"><span>${FX.ic("user", 18)}</span><span><b>${primeiro} ${{ aqui: "avisou que est\xE1 a\xED", falou: "respondeu no chat", pagando: "est\xE1 pagando pelo app" }[a.sinal]}.</b> Espere mais <b class="mono">${fxMmSs(a.pausaMs)}</b>.</span></div>` : "";
     return `${aviso2}<div class="sec"><h2>Se o cliente n\xE3o aparecer</h2></div>
         <div class="list">${linha(a.avisoEm, "Aviso \u201CO entregador est\xE1 na porta\u201D", a.avisoEm ? `Enviado \xE0s ${fxHora(a.avisoEm)}` : "Ainda n\xE3o foi enviado", a.avisoEm ? "" : btn("Enviar", "fxEntPresenca('avisar')"))}
         ${linha(!a.faltaMs && a.avisoEm, "Esperar 10 minutos", a.faltaMs ? `Faltam <span class="mono">${fxMmSs(a.faltaMs)}</span>` : "Tempo completo")}
         ${linha(a.chatEm, "Chamar no chat", a.chatEm ? `Mensagem \xE0s ${fxHora(a.chatEm)}` : "Mande uma mensagem", a.chatEm ? "" : btn("Abrir chat", "fxCeDaParada()"))}
-        ${linha(a.ligouEm, "Ligar para o cliente", a.ligouEm ? `Liga\xE7\xE3o \xE0s ${fxHora(a.ligouEm)}` : "Tente uma liga\xE7\xE3o", a.ligouEm ? "" : ligar)}</div>`;
+        ${linha(a.ligouEm, "Ligar para o cliente", a.ligouEm ? `Liga\xE7\xE3o \xE0s ${fxHora(a.ligouEm)}` : "Tente uma liga\xE7\xE3o", a.ligouEm ? "" : ligar2)}</div>`;
   }
   async function fxEntPresenca(acao) {
     const d = fxEntPainelInfo();
@@ -13893,9 +13893,9 @@ ${xref}
   function extrairLogradouroPacoteEntregador(pac = {}) {
     const direto = (pac?.rua || pac?.logradouro || "").toString().trim();
     if (direto) return direto;
-    const endereco = (pac?.destinoCompleto || pac?.destinoEndereco || pac?.destino || "").toString().trim();
-    if (!endereco) return "";
-    return endereco.split(",")[0].trim();
+    const endereco2 = (pac?.destinoCompleto || pac?.destinoEndereco || pac?.destino || "").toString().trim();
+    if (!endereco2) return "";
+    return endereco2.split(",")[0].trim();
   }
   async function coletarStopsPendentesEntregador() {
     const rotasNo = window.usuarioLogado?.rotas || {};
@@ -15693,17 +15693,17 @@ ${xref}
   }
   async function fxAdmPrecoLivre(uid) {
     const b = document.getElementById("fx-adm-pl-btn");
-    const ligar = !(b && b.dataset.on === "1");
+    const ligar2 = !(b && b.dataset.on === "1");
     const nome = fxAdmUsuLista().find((y) => y.uid === uid)?.nome || "esta loja";
-    const txt = ligar ? `Ligar pre\xE7o livre para ${nome}?
+    const txt = ligar2 ? `Ligar pre\xE7o livre para ${nome}?
 
 A loja poder\xE1 editar o valor do frete e o entregador recebe o valor inteiro, sem comiss\xE3o da Flech. Vale para os pedidos criados daqui em diante.` : `Desligar pre\xE7o livre para ${nome}?
 
 Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
-    if (!await fxConfirmar(txt, { titulo: "Pre\xE7o livre", botaoOk: ligar ? "Ligar" : "Desligar", tom: ligar ? "brand" : "amber" })) return;
+    if (!await fxConfirmar(txt, { titulo: "Pre\xE7o livre", botaoOk: ligar2 ? "Ligar" : "Desligar", tom: ligar2 ? "brand" : "amber" })) return;
     try {
-      await db.ref(`lojasPrecoLivre/${uid}`).set(ligar ? true : null);
-      notificarSucesso(ligar ? "Pre\xE7o livre ligado." : "Pre\xE7o livre desligado.");
+      await db.ref(`lojasPrecoLivre/${uid}`).set(ligar2 ? true : null);
+      notificarSucesso(ligar2 ? "Pre\xE7o livre ligado." : "Pre\xE7o livre desligado.");
     } catch (err) {
       alert("N\xE3o foi poss\xEDvel salvar. Confira se as regras do banco foram publicadas.");
     }
@@ -21061,7 +21061,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   Object.assign(window, { fxCliEndResumo, fxCliEndCep });
   function abrirSheetPerfilCliente(secao) {
     const dados = clienteDadosAtual || {};
-    const endereco = clienteEnderecoAtual || {};
+    const endereco2 = clienteEnderecoAtual || {};
     const creditosRaw = Number(dados.creditos ?? dados.financeiro?.creditos ?? 0);
     const creditosValor = Math.max(0, Math.floor(Number.isFinite(creditosRaw) ? creditosRaw : 0));
     const creditos = `${new Intl.NumberFormat("pt-BR").format(creditosValor)} ${creditosValor === 1 ? "Ponto" : "Pontos"}`;
@@ -21115,7 +21115,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const whatsapp = atual.whatsapp || "";
     const emailContato = (document.getElementById("cliente-perfil-email")?.value || atual.emailContato || atual.email || "").trim();
     const campoEndereco = (id) => (document.getElementById(id)?.value || "").trim();
-    const endereco = editarEndereco ? {
+    const endereco2 = editarEndereco ? {
       ...clienteEnderecoAtual,
       nome: atual.nome || nome,
       whatsapp,
@@ -21139,10 +21139,10 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       }
       if (whatsapp) {
         if (editarDados) await dbCliente.ref("clientesGlobais/" + whatsapp).update({ nome, whatsapp, uid: user.uid, cadastroCompleto: true }).catch((err) => console.warn("Cadastro geral do cliente:", err));
-        if (editarEndereco) await dbCliente.ref("clientesGlobaisPerfil/" + whatsapp).update(endereco);
+        if (editarEndereco) await dbCliente.ref("clientesGlobaisPerfil/" + whatsapp).update(endereco2);
       }
       clienteDadosAtual = { ...atual, ...updates };
-      if (editarEndereco) clienteEnderecoAtual = endereco;
+      if (editarEndereco) clienteEnderecoAtual = endereco2;
       notificarSucesso("Dados do perfil salvos.");
       fxCliFolhaFechar();
       fecharModalInfoPerfil();
@@ -24662,7 +24662,7 @@ Voc\xEA volta a aceitar rotas ap\xF3s a aprova\xE7\xE3o. As atuais continuam.`, 
       alert("Erro: Usu\xE1rio n\xE3o identificado.");
       return;
     }
-    const endereco = {
+    const endereco2 = {
       cep: formatarCep(document.getElementById(ids.cep).value),
       rua: (document.getElementById(ids.rua).value || "").trim(),
       num: (document.getElementById(ids.num).value || "").trim(),
@@ -24671,21 +24671,21 @@ Voc\xEA volta a aceitar rotas ap\xF3s a aprova\xE7\xE3o. As atuais continuam.`, 
       uf: normalizarUf(document.getElementById(ids.uf).value),
       comp: (document.getElementById(ids.comp).value || "").trim()
     };
-    endereco.estado = endereco.uf;
+    endereco2.estado = endereco2.uf;
     try {
-      const geo = await geocodificarPorCampos(endereco);
+      const geo = await geocodificarPorCampos(endereco2);
       if (geo) {
-        endereco.geo = normalizarGeo(geo);
-        endereco.geoSig = assinaturaEndereco(endereco);
+        endereco2.geo = normalizarGeo(geo);
+        endereco2.geoSig = assinaturaEndereco(endereco2);
       } else {
-        endereco.geo = null;
-        endereco.geoSig = null;
+        endereco2.geo = null;
+        endereco2.geoSig = null;
       }
     } catch (_) {
     }
-    db.ref("usuarios/" + uid + "/endereco").update(endereco).then(() => {
+    db.ref("usuarios/" + uid + "/endereco").update(endereco2).then(() => {
       if (!window.usuarioLogado) window.usuarioLogado = {};
-      window.usuarioLogado.endereco = endereco;
+      window.usuarioLogado.endereco = endereco2;
       atualizarLocalColetaDinamico();
       renderizarDashboard(window.usuarioLogado || {});
       aoSalvar();
@@ -24965,8 +24965,8 @@ Voc\xEA volta a aceitar rotas ap\xF3s a aprova\xE7\xE3o. As atuais continuam.`, 
   function fecharSwipesClientesSelector() {
     fxSwFechar();
   }
-  function handleSelectorCardClick(event, id, nome, endereco, whats) {
-    selecionarClienteNoSheet(id, nome, endereco, whats);
+  function handleSelectorCardClick(event, id, nome, endereco2, whats) {
+    selecionarClienteNoSheet(id, nome, endereco2, whats);
   }
   function abrirModalAcoesCliente(id) {
     const cliente = clientes.find((c) => c.id === id);
@@ -25162,9 +25162,9 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
     const el = document.getElementById("fx-cli-achado");
     if (el) el.innerHTML = "";
   }
-  function fxCliAchadoCartao(titulo, nome, endereco, acao, botao) {
+  function fxCliAchadoCartao(titulo, nome, endereco2, acao, botao) {
     const el = document.getElementById("fx-cli-achado");
-    if (el) el.innerHTML = `<div class="note ok" role="status" style="align-items:center;margin:-4px 0 14px"><span>${FX.ic("user", 18)}</span><span class="grow" style="min-width:0"><small class="tiny" style="display:block">${titulo}</small><b style="display:block;overflow-wrap:anywhere">${fxEsc(nome || "Contato sem nome salvo")}</b>${endereco ? `<small class="tiny" style="display:block">${fxEsc(endereco)}</small>` : ""}</span><button type="button" class="btn btn-sm btn-primary" style="width:auto;flex:none" onclick="${acao}">${botao}</button></div>`;
+    if (el) el.innerHTML = `<div class="note ok" role="status" style="align-items:center;margin:-4px 0 14px"><span>${FX.ic("user", 18)}</span><span class="grow" style="min-width:0"><small class="tiny" style="display:block">${titulo}</small><b style="display:block;overflow-wrap:anywhere">${fxEsc(nome || "Contato sem nome salvo")}</b>${endereco2 ? `<small class="tiny" style="display:block">${fxEsc(endereco2)}</small>` : ""}</span><button type="button" class="btn btn-sm btn-primary" style="width:auto;flex:none" onclick="${acao}">${botao}</button></div>`;
   }
   function fxCliAchadoDigitado(valor) {
     const fone = normalizarWhatsapp(valor);
@@ -25286,14 +25286,14 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
         `;
     }).join("");
   }
-  function selecionarClienteNoSheet(id, nome, endereco, whats) {
+  function selecionarClienteNoSheet(id, nome, endereco2, whats) {
     if (document.body.classList.contains("lojista-desktop-mode")) {
-      irParaPasso2(id, nome, endereco, whats);
+      irParaPasso2(id, nome, endereco2, whats);
       return;
     }
     fecharSeletorCliente();
     setTimeout(() => {
-      irParaPasso2(id, nome, endereco, whats);
+      irParaPasso2(id, nome, endereco2, whats);
     }, 200);
   }
   function coletarEnviosDaBase() {
@@ -27206,7 +27206,7 @@ Detalhe: ${detalhe}`);
       wrap.innerHTML = '<p class="admin-subtle">N\xE3o foi poss\xEDvel carregar seus chamados agora.</p>';
     }
   }
-  var FX_LEGAL_VERSAO = "2026-12-29";
+  var FX_LEGAL_VERSAO = "2026-12-30";
   var FX_LEGAL = {
     termos: ["Termos de uso", () => [
       ["O que \xE9 a Flech", "Uma plataforma que liga lojas a entregadores aut\xF4nomos. A Flech n\xE3o vende os produtos das lojas nem \xE9 transportadora."],
@@ -27228,8 +27228,9 @@ Detalhe: ${detalhe}`);
     privacidade: ["Pol\xEDtica de privacidade", () => [
       ["O que coletamos", "Nome, contato, endere\xE7o e hist\xF3rico de pedidos. Dos entregadores, tamb\xE9m CPF, documentos, ve\xEDculo, chave Pix e foto. As fotos da entrega e as mensagens do chat ficam ligadas ao pedido."],
       ["Localiza\xE7\xE3o", "A do entregador \xE9 usada para mostrar rotas perto dele e, durante a rota, para a loja e o cliente acompanharem a entrega."],
+      ["Uso do app", "Contamos as telas abertas com o Google Analytics, que usa cookies. N\xE3o enviamos nome, contato, endere\xE7o nem pedidos."],
       ["Para que usamos", "Fazer as entregas, calcular o frete, pagar e receber, dar suporte, evitar fraudes, medir os an\xFAncios e cumprir a lei."],
-      ["Com quem compartilhamos", "Loja, entregador e cliente veem s\xF3 o necess\xE1rio para aquela entrega. Tamb\xE9m usamos Google (mapas, login e hospedagem) e Mercado Pago (Pix). Autoridades recebem dados quando a lei exige. N\xE3o vendemos seus dados."],
+      ["Com quem compartilhamos", "Loja, entregador e cliente veem s\xF3 o necess\xE1rio para aquela entrega. Tamb\xE9m usamos Google (mapas, login, hospedagem e estat\xEDsticas de uso) e Mercado Pago (Pix). Autoridades recebem dados quando a lei exige. N\xE3o vendemos seus dados."],
       ["Por quanto tempo", "Enquanto a conta existir. Depois, guardamos s\xF3 o que a lei exige, como registros de pagamento."],
       ["Seguran\xE7a", "O acesso \xE9 protegido por senha e cada pessoa v\xEA s\xF3 o que precisa. Se houver um incidente que afete voc\xEA, avisamos."],
       ["Seus direitos", "Ver, corrigir, baixar ou excluir seus dados e retirar autoriza\xE7\xF5es, como prev\xEA a LGPD."],
@@ -29286,6 +29287,82 @@ Acompanhe em tempo real: ${link}`;
   pagarDividaComSaldo = fxAcaoUnica("pagarDividaComSaldo", pagarDividaComSaldo);
   pagarDevolucaoComSaldo = fxAcaoUnica("pagarDevolucaoComSaldo", pagarDevolucaoComSaldo);
   confirmarRecebimentoDinheiro = fxAcaoUnica("confirmarRecebimentoDinheiro", confirmarRecebimentoDinheiro);
+
+  // src/core/medir.js
+  var ID = "G-ECQFDYHQWL";
+  var TELAS = {
+    "view-auth": "Entrar",
+    "view-recuperar": "Nova senha",
+    "view-dash-loja": "In\xEDcio",
+    "view-dash-entregador": "In\xEDcio",
+    "view-novo-envio": "Envios",
+    "view-perfil": "Perfil",
+    "view-perfil-entregador": "Perfil",
+    "view-rotas": "Rotas",
+    "view-chat": "Chat",
+    "view-buscar": "Buscar rotas"
+  };
+  var ABAS = { pedidos: "Pedidos", descobrir: "Descobrir", moedas: "Moedas", perfil: "Perfil" };
+  var PESSOAS = { loja: "Loja", entregador: "Entregador", cliente: "Cliente", visitante: "Visitante" };
+  var endereco = (txt) => txt.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  function fxTelaAberta() {
+    const id = document.querySelector(".view.active")?.id;
+    if (id === "view-rastreio-publico") {
+      if (/rastreio\//i.test(location.hash)) return { quem: "cliente", tela: "Rastreio" };
+      const nav = document.getElementById("cliente-app-nav");
+      const aba = nav?.getClientRects().length && nav.querySelector(".cliente-app-nav-item.active")?.dataset.clienteTab;
+      return { quem: "cliente", tela: ABAS[aba] || "Entrar" };
+    }
+    if (!TELAS[id]) return null;
+    if (id === "view-auth" || id === "view-recuperar") return { quem: "visitante", tela: TELAS[id] };
+    const tipo = String(window.usuarioLogado?.tipo || "loja").toLowerCase();
+    if (tipo === "master" || tipo === "admin") return null;
+    return { quem: tipo.startsWith("entrega") ? "entregador" : "loja", tela: TELAS[id] };
+  }
+  function ligar() {
+    const dl = window.dataLayer = window.dataLayer || [];
+    function gtag() {
+      dl.push(arguments);
+    }
+    let ultima = "", espera2 = 0, pronto = false;
+    const contar = () => {
+      const t = fxTelaAberta();
+      if (!t) return;
+      const caminho = `/${t.quem}/${endereco(t.tela)}`;
+      if (caminho === ultima) return;
+      ultima = caminho;
+      const pagina = { page_location: location.origin + caminho, page_title: `${PESSOAS[t.quem]} \xB7 ${t.tela}`, page_referrer: document.referrer.split(/[?#]/)[0] };
+      if (!pronto) gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" });
+      gtag("set", pagina);
+      gtag("set", "user_properties", { perfil: t.quem });
+      if (!pronto) {
+        pronto = true;
+        gtag("js", /* @__PURE__ */ new Date());
+        gtag("config", ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
+        const s = document.createElement("script");
+        s.async = true;
+        s.src = `https://www.googletagmanager.com/gtag/js?id=${ID}`;
+        document.head.appendChild(s);
+        return;
+      }
+      gtag("event", "page_view", pagina);
+    };
+    const mudou = () => {
+      clearTimeout(espera2);
+      espera2 = setTimeout(contar, 400);
+    };
+    const olho = new MutationObserver(mudou);
+    document.querySelectorAll(".view, #cliente-app-nav, .cliente-app-nav-item").forEach((el) => olho.observe(el, { attributes: true, attributeFilter: ["class", "style"] }));
+    window.addEventListener("hashchange", mudou);
+    mudou();
+  }
+  var deTeste = !/^https:$/.test(location.protocol) || /^(localhost|127\.|\[)/.test(location.hostname);
+  if (!deTeste && !navigator.globalPrivacyControl) {
+    const parar = auth.onAuthStateChanged(() => {
+      parar();
+      setTimeout(ligar, 2500);
+    });
+  }
 
   // src/main.js
   Object.assign(window, legacy_monolith_exports);

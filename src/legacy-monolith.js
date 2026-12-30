@@ -25753,7 +25753,7 @@ async function renderMeusChamadosSuporte(banco = db, uidDono = '') {
 // ===== [PRIVACIDADE / LGPD] =====
 // ===== [TERMOS DE USO E PRIVACIDADE] (2026-12-28) =====
 // Versão resumida. Mudou o texto? Mude FX_LEGAL_VERSAO: ela fica gravada junto com o aceite de cada conta.
-const FX_LEGAL_VERSAO = '2026-12-29';
+const FX_LEGAL_VERSAO = '2026-12-30';
 const FX_LEGAL = {
     termos: ['Termos de uso', () => [
         ['O que é a Flech', 'Uma plataforma que liga lojas a entregadores autônomos. A Flech não vende os produtos das lojas nem é transportadora.'],
@@ -25775,8 +25775,9 @@ const FX_LEGAL = {
     privacidade: ['Política de privacidade', () => [
         ['O que coletamos', 'Nome, contato, endereço e histórico de pedidos. Dos entregadores, também CPF, documentos, veículo, chave Pix e foto. As fotos da entrega e as mensagens do chat ficam ligadas ao pedido.'],
         ['Localização', 'A do entregador é usada para mostrar rotas perto dele e, durante a rota, para a loja e o cliente acompanharem a entrega.'],
+        ['Uso do app', 'Contamos as telas abertas com o Google Analytics, que usa cookies. Não enviamos nome, contato, endereço nem pedidos.'],
         ['Para que usamos', 'Fazer as entregas, calcular o frete, pagar e receber, dar suporte, evitar fraudes, medir os anúncios e cumprir a lei.'],
-        ['Com quem compartilhamos', 'Loja, entregador e cliente veem só o necessário para aquela entrega. Também usamos Google (mapas, login e hospedagem) e Mercado Pago (Pix). Autoridades recebem dados quando a lei exige. Não vendemos seus dados.'],
+        ['Com quem compartilhamos', 'Loja, entregador e cliente veem só o necessário para aquela entrega. Também usamos Google (mapas, login, hospedagem e estatísticas de uso) e Mercado Pago (Pix). Autoridades recebem dados quando a lei exige. Não vendemos seus dados.'],
         ['Por quanto tempo', 'Enquanto a conta existir. Depois, guardamos só o que a lei exige, como registros de pagamento.'],
         ['Segurança', 'O acesso é protegido por senha e cada pessoa vê só o que precisa. Se houver um incidente que afete você, avisamos.'],
         ['Seus direitos', 'Ver, corrigir, baixar ou excluir seus dados e retirar autorizações, como prevê a LGPD.'],
