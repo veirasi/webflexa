@@ -120,7 +120,15 @@ body #main-nav .nav-center-plus span{display:none}
 .fxs .fx-brilho::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:45%;background:linear-gradient(100deg,transparent,#ffffff4d,transparent);animation:fxMoBrilho 1.1s ease-out both}
 @keyframes fxMoBrilho{from{transform:translateX(-120%)}to{transform:translateX(330%)}}
 .fxs .fx-ent-chip{position:relative;overflow:hidden}
-.fxs .fx-moto-i{animation:fxMoMoto .5s ease-in-out infinite alternate}
+.fxs .fx-placa{display:inline-block;margin-top:6px;padding:3px 9px;border:1.5px solid var(--ink);border-radius:7px;font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--ink);background:var(--surface)}
+.fxs .fx-placa-l{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;margin-top:8px;font-size:14px;font-weight:600}
+.fxs .fx-placa-l .fx-placa{margin-top:0}
+.fxs .fx-v3d{display:block;flex:none;object-fit:contain}
+.fxs .fx-achou-t .fx-v3d,.fxs.fx-rastreio .center>.fx-v3d{margin:2px auto -4px}
+.fxs .fx-veic-inp .fx-v3d{margin:-10px 0 -10px -8px}
+.fxs .fx-veic-list .veiculo-item{padding:8px 14px 8px 8px!important}
+.fxs .veiculo-item .fx-v3d{transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+.fxs .veiculo-item.active .fx-v3d{transform:scale(1.14)}
 @keyframes fxMoMoto{from{transform:translateY(-1px) rotate(-3deg)}to{transform:translateY(1px) rotate(2deg)}}
 @media (prefers-reduced-motion:reduce){.fxs :is(.fx-ac-t,.fx-ac-t path,.fx-certo,.fx-certo *,.fx-achou-f,.fx-achou-f *,.fx-achou-t,.fx-moto-i,.fx-ent-otp,.fx-ent-otp span){animation:none!important}}
 /* Botão de deslizar (Iniciar corrida): a seta corre e o verde preenche. */

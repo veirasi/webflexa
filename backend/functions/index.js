@@ -1583,6 +1583,7 @@ async function liberarRotasAtrasadasServer() {
           entregadorFoto: null,
           entregadorVeiculoModelo: null,
           entregadorVeiculoPlaca: null,
+          entregadorVeiculoTipo: null,
           codigoConfirmacaoColeta: null,
           atualizadoEm: agora
         };
@@ -1959,6 +1960,7 @@ async function cancelarPedidoServer(lojaUid, envioId, motivo = '', semTaxa = fal
   if ((await db.ref(`rastreioPublico/${rotaId}/pacotes/${envioId}`).once('value')).exists()) {
     Object.assign(updates, { [`rastreioPublico/${rotaId}/pacotes/${envioId}/status`]: 'DEVOLVIDO', [`rastreioPublico/${rotaId}/pacotes/${envioId}/canceladoEm`]: agora, [`rastreioPublico/${rotaId}/pacotes/${envioId}/aCaminhoEm`]: null });
     if (!restantes.length) updates[`rastreioPublico/${rotaId}/statusRota`] = 'CANCELADA';
+    if (idValido(String(pacote?.tokenRastreio || ''))) updates[linkVeiculo(pacote.tokenRastreio)] = null;
   }
   const rotaLoja = `usuarios/${lojaUid}/rotas/${rotaId}`;
   if ((await db.ref(rotaLoja).once('value')).exists()) {
@@ -3229,7 +3231,7 @@ async function finalizarRotaServer(lojaUid, rotaId) {
   const rota = (await db.ref(rotaLoja).once('value')).val();
   const agora = Date.now();
   if (rota && !rota.concluidaEm) {
-    const updates = { [`rastreioPublico/${rotaId}/statusRota`]: statusRota, [`rastreioPublico/${rotaId}/entregadorGeo`]: null, [`rastreioPublico/${rotaId}/atualizadoEm`]: agora };
+    const updates = { ...veiculoNosLinks(rota, null), [`rastreioPublico/${rotaId}/statusRota`]: statusRota, [`rastreioPublico/${rotaId}/entregadorGeo`]: null, [`rastreioPublico/${rotaId}/atualizadoEm`]: agora };
     for (const base of [rotaLoja, `usuarios/${entregadorId}/rotas/${rotaId}`]) {
       if (base !== rotaLoja && !(await db.ref(base).once('value')).exists()) continue;
       Object.assign(updates, { [`${base}/status`]: statusRota, [`${base}/pagamentoStatus`]: statusRota, [`${base}/atualizadoEm`]: agora, [`${base}/concluidaEm`]: agora });
@@ -3282,17 +3284,26 @@ async function retirarFaltaServer(requester, body) {
   return { ok: true, ate: ate > agora ? ate : 0 };
 }
 
+// Modelo, cor e placa vão só no link de cada cliente (privado), da coleta até a entrega: é para conferir quem está na porta.
+const linkVeiculo = (token) => `rastreioToken/${token}/privado/entregadorVeiculo`;
+async function lerVeiculoServer(uid) {
+  const [tipo, marca, modelo, cor, placa] = (await Promise.all(['Tipo', 'Marca', 'Modelo', 'Cor', 'Placa'].map((k) => db.ref(`usuarios/${uid}/veiculo${k}`).once('value')))).map((s) => textoLimpo(s.val(), 40));
+  return { marca, modelo, cor, placa: ['Bicicleta', 'Patinete'].includes(tipo) ? '' : placa.toUpperCase().slice(0, 12) };
+}
+const veiculoNosLinks = (rota, veiculo) => Object.fromEntries(Object.values(rota?.tokensRastreio || {}).map(String).filter(idValido).map((t) => [linkVeiculo(t), veiculo]));
+
 // Tira o entregador da rota e devolve para a lista. O que já foi entregue continua entregue.
 async function soltarRotaServer(lojaUid, rotaId, livro) {
   const agora = Date.now();
   const entregadorId = String(livro.entregadorId);
   const updates = {
+    ...veiculoNosLinks({ tokensRastreio: (await db.ref(`usuarios/${lojaUid}/rotas/${rotaId}/tokensRastreio`).once('value')).val() }, null),
     [`usuarios/${entregadorId}/rotas/${rotaId}`]: null,
-    [`rastreioPublico/${rotaId}/statusRota`]: 'BUSCANDO', [`rastreioPublico/${rotaId}/entregadorNome`]: null, [`rastreioPublico/${rotaId}/entregadorGeo`]: null,
+    [`rastreioPublico/${rotaId}/statusRota`]: 'BUSCANDO', [`rastreioPublico/${rotaId}/entregadorNome`]: null, [`rastreioPublico/${rotaId}/veiculoTipo`]: null, [`rastreioPublico/${rotaId}/entregadorGeo`]: null,
     [`rastreioPublico/${rotaId}/coletaConfirmada`]: false, [`rastreioPublico/${rotaId}/atualizadoEm`]: agora
   };
   const rotaLoja = `usuarios/${lojaUid}/rotas/${rotaId}`;
-  ['entregadorId', 'aceitoPor', 'aceitoEm', 'entregadorNome', 'entregadorFoto', 'entregadorVeiculoModelo', 'entregadorVeiculoPlaca', 'codigoConfirmacaoColeta', 'coletaConfirmada', 'coletaConfirmadaEm', 'fotoColeta', 'entregadorGeo']
+  ['entregadorId', 'aceitoPor', 'aceitoEm', 'entregadorNome', 'entregadorFoto', 'entregadorVeiculoModelo', 'entregadorVeiculoPlaca', 'entregadorVeiculoTipo', 'codigoConfirmacaoColeta', 'coletaConfirmada', 'coletaConfirmadaEm', 'fotoColeta', 'entregadorGeo']
     .forEach((k) => { updates[`${rotaLoja}/${k}`] = null; });
   Object.assign(updates, { [`${rotaLoja}/status`]: 'BUSCANDO', [`${rotaLoja}/pagamentoStatus`]: 'BUSCANDO', [`${rotaLoja}/atualizadoEm`]: agora });
   const abertos = livro.ids.filter((id) => !livro.pacotes[id]?.estado);
@@ -3348,7 +3359,8 @@ async function acaoRotaServer(requester, body) {
       return String(x.entregadorId || '') === eu ? { ...x, coletaConfirmada: true, coletaConfirmadaEm: agora, atualizadoEm: agora } : undefined;
     });
     if (!r.committed || !r.snapshot.exists()) throw erroDinheiro('nao_e_sua');
-    await db.ref().update({ [`${rotaEnt}/coletaConfirmada`]: true, [`${rotaEnt}/coletaConfirmadaEm`]: agora, [`${publico}/coletaConfirmada`]: true, [`${publico}/coletaConfirmadaEm`]: agora });
+    const veiculo = await lerVeiculoServer(eu);
+    await db.ref().update({ ...veiculoNosLinks(rota, veiculo), [`${rotaEnt}/coletaConfirmada`]: true, [`${rotaEnt}/coletaConfirmadaEm`]: agora, [`${publico}/coletaConfirmada`]: true, [`${publico}/coletaConfirmadaEm`]: agora });
     await avisarServer(lojaUid, { tipo: 'coleta_confirmada', titulo: 'Pacotes retirados', mensagem: `${nomeEnt} retirou os pacotes da rota #${rotaId}.`, rotaId });
     return { ok: true, em: agora };
   }
@@ -3414,7 +3426,10 @@ async function acaoRotaServer(requester, body) {
       if (outro.corridaIniciadaEm) await syncEnvioFields(lojaUid, id, { corridaIniciadaEm: null });
       await db.ref(`${publico}/pacotes/${id}/aCaminhoEm`).remove();
     }));
-    if (reversa && !pacote.retiradaConfirmada) { await noPublico.update({ aCaminhoEm: agora }); return { ok: true, em: agora }; }
+    if (reversa && !pacote.retiradaConfirmada) {
+      await noPublico.update({ aCaminhoEm: agora });
+      if (idValido(String(pacote.tokenRastreio || ''))) await db.ref(linkVeiculo(pacote.tokenRastreio)).set(await lerVeiculoServer(eu));
+      return { ok: true, em: agora }; }
     if (pacote.corridaIniciadaEm) return { ok: true, em: Number(pacote.corridaIniciadaEm) };
     await syncEnvioFields(lojaUid, pacoteId, { corridaIniciadaEm: agora });
     if (!reversa) await noPublico.update({ aCaminhoEm: agora });
@@ -4086,6 +4101,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       if (estadoLivro !== 'entregue' || !pacote.entregueEm) {
         await syncEnvioFields(tenantId, envioId, { status: 'ENTREGUE', statusRaw: 'ENTREGUE', rotaId: String(rotaId), entregueEm, atualizadoEm: Date.now(), 'provaGps/entrega': provaGps(rota) });
         await db.ref(`rastreioPublico/${rotaId}/pacotes/${envioId}`).update({ status: 'ENTREGUE', entregueEm, aCaminhoEm: null });
+        if (idValido(String(pacote.tokenRastreio || ''))) await db.ref(linkVeiculo(pacote.tokenRastreio)).remove();
       }
       const fim = await finalizarRotaServer(tenantId, rotaId);
       if (estadoLivro !== 'entregue') {
@@ -4474,7 +4490,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         }
       }
 
-      const [nomeSnap, fotoSnap, lojistaNomeSnap, lojistaLojaSnap, lojistaFotoSnap, lojistaLogoSnap, veicModeloSnap, veicPlacaSnap] = await Promise.all([
+      const [nomeSnap, fotoSnap, lojistaNomeSnap, lojistaLojaSnap, lojistaFotoSnap, lojistaLogoSnap, veicModeloSnap, veicPlacaSnap, veicTipoSnap] = await Promise.all([
         db.ref(`usuarios/${uidEntregador}/nome`).once('value'),
         db.ref(`usuarios/${uidEntregador}/foto`).once('value'),
         db.ref(`usuarios/${lojistaUid}/nome`).once('value'),
@@ -4486,10 +4502,12 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         // Gravado na rota (e não liberado nas regras do banco) pra só o lojista
         // DAQUELA rota ver a placa — e fica o veículo que fez aquela entrega.
         db.ref(`usuarios/${uidEntregador}/veiculoModelo`).once('value'),
-        db.ref(`usuarios/${uidEntregador}/veiculoPlaca`).once('value')
+        db.ref(`usuarios/${uidEntregador}/veiculoPlaca`).once('value'),
+        db.ref(`usuarios/${uidEntregador}/veiculoTipo`).once('value')
       ]);
       const entregadorVeiculoModelo = String(veicModeloSnap.val() || '').trim().slice(0, 60);
       const entregadorVeiculoPlaca = String(veicPlacaSnap.val() || '').trim().toUpperCase().slice(0, 12);
+      const entregadorVeiculoTipo = String(veicTipoSnap.val() || '').trim().slice(0, 20); // desenho do veículo no mapa
       const entregadorNome = String(nomeSnap.val() || 'Entregador');
       const entregadorFoto = String(fotoSnap.val() || '');
       // BUG CORRIGIDO 2026-09-29: mesma causa-raiz do fix de origem/destino
@@ -4508,6 +4526,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         entregadorFoto,
         entregadorVeiculoModelo,
         entregadorVeiculoPlaca,
+        entregadorVeiculoTipo,
         aceitoPor: uidEntregador,
         aceitoEm: agora,
         status: 'EM_ROTA',
@@ -4614,6 +4633,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
 
       await db.ref(`rastreioPublico/${rotaId}`).update({
         entregadorNome,
+        veiculoTipo: entregadorVeiculoTipo || null,
         entregadorNota: (await db.ref(`avaliacoesResumo/${uidEntregador}/media`).once('value').catch(() => null))?.val() || null,
         statusRota: 'EM_ROTA',
         atualizadoEm: agora

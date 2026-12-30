@@ -105,7 +105,7 @@ export function fxContar(el, valor, formato, atraso = 500) {
 
 // ---- Moto andando na linha do rastreio (mapa desenhado, sem GPS). ----
 const motos = new Map(); // onde a moto estava, para não voltar ao começo a cada atualização
-export function fxMotoNaLinha(caixa, chave, alvo, icone) {
+export function fxMotoNaLinha(caixa, chave, alvo, { src, tam }, indoBuscar = false) {
     const svg = caixa?.querySelector('svg');
     const trilho = svg?.querySelector('path[stroke-dasharray="1 9"]');
     if (!trilho?.getTotalLength) return;
@@ -113,15 +113,28 @@ export function fxMotoNaLinha(caixa, chave, alvo, icone) {
     const total = trilho.getTotalLength();
     trilho.insertAdjacentHTML('afterend', `<path d="${d}" stroke="#fff" stroke-width="11" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#6a3df0" stroke-width="5.5" fill="none" stroke-linecap="round"/>`);
     const casca = trilho.nextElementSibling, feito = casca.nextElementSibling;
-    svg.insertAdjacentHTML('beforeend', `<g><circle r="28" fill="#6a3df0" opacity=".16" class="pulse"/><circle r="19" fill="#6a3df0" stroke="#fff" stroke-width="3.5"/><g class="fx-moto-i"><g transform="translate(-12 -12.5)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icone}</g></g></g>`);
+    svg.insertAdjacentHTML('beforeend', `<g><circle r="24" fill="#6a3df0" opacity=".16" class="pulse"/><image href="${src}" x="${-tam / 2}" y="${-tam / 2}" width="${tam}" height="${tam}"/></g>`);
     const moto = svg.lastElementChild;
     const por = (f) => {
         const p = trilho.getPointAtLength(total * f);
-        moto.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
-        [casca, feito].forEach((l) => l.setAttribute('stroke-dasharray', `${(total * f).toFixed(1)} ${total + 20}`));
+        const a = trilho.getPointAtLength(total * f - 7), z = trilho.getPointAtLength(total * f + 7);
+        moto.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${((Math.atan2(z.y - a.y, z.x - a.x) * 180) / Math.PI + (indoBuscar ? 180 : 0)).toFixed(1)})`);
+        [casca, feito].forEach((l) => l.setAttribute('stroke-dasharray', `${(total * (indoBuscar ? 0 : f)).toFixed(1)} ${total + 20}`));
         motos.set(chave, f);
     };
     if (parado()) { por(alvo); return; }
+    if (indoBuscar) { // chega perto da loja e espera ali
+        const ini = motos.get(chave) ?? 0.34, t1 = Date.now();
+        por(ini);
+        const vai = () => {
+            if (!svg.isConnected) return;
+            const p = Math.min(1, (Date.now() - t1) / 6000);
+            por(ini + (alvo - ini) * p * (2 - p));
+            if (p < 1) requestAnimationFrame(vai);
+        };
+        requestAnimationFrame(vai);
+        return;
+    }
     const de = Math.min(motos.get(chave) ?? 0.03, alvo + 0.1);
     const t0 = Date.now();
     por(de);

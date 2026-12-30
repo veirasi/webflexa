@@ -2700,8 +2700,82 @@
     return `<button type="button" class="fx-dsl" data-acao="${acao}" aria-label="${texto}" ontouchstart="event.stopPropagation()" ontouchend="event.stopPropagation()"><i class="fx-dsl-f"></i><span class="fx-dsl-t">${texto}</span><span class="fx-dsl-t fim" aria-hidden="true">${pronto}</span><i class="fx-dsl-p">${seta}</i></button>`;
   }
 
+  // src/core/veiculos.js
+  var TAM = { bicicleta: 48, patinete: 48, scooter: 48, moto: 50, carro: 42, van: 48, caminhao: 56 };
+  var graus = (r) => r * 180 / Math.PI;
+  var parado = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  var fxVeicTopo = (tipo) => {
+    const n = window.FX.veicNome(tipo);
+    return { src: `img/veiculos/${n}-topo.webp`, tam: TAM[n] };
+  };
+  function fxRumo(de, para) {
+    const x = (para.lng - de.lng) * Math.cos(de.lat * Math.PI / 180);
+    return graus(Math.atan2(de.lat - para.lat, x));
+  }
+  var imagens = /* @__PURE__ */ new Map();
+  function imagem(src) {
+    if (!imagens.has(src)) {
+      imagens.set(src, new Promise((ok) => {
+        const i = new Image();
+        i.onload = () => ok(i);
+        i.onerror = () => {
+          imagens.delete(src);
+          ok(null);
+        };
+        i.src = src;
+      }));
+    }
+    return imagens.get(src);
+  }
+  async function fxVeiculoNoPino(gm, pino, tipo, rumo = 0) {
+    const { src, tam } = fxVeicTopo(tipo);
+    const img = await imagem(src);
+    if (!img || !pino.getMap()) return false;
+    pino.fxSemVeiculo?.();
+    const folha = document.createElement("canvas");
+    folha.width = folha.height = tam * 3;
+    const c = folha.getContext("2d");
+    const veic = new gm.Marker({ map: pino.getMap(), position: pino.getPosition(), clickable: false, zIndex: (pino.getZIndex() || 0) + 1, optimized: false });
+    let atual = null, relogio = 0;
+    const desenhar = (g3) => {
+      atual = g3;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, folha.width, folha.height);
+      c.translate(folha.width / 2, folha.height / 2);
+      c.rotate(g3 * Math.PI / 180);
+      c.drawImage(img, -folha.width / 2, -folha.height / 2, folha.width, folha.height);
+      veic.setIcon({ url: folha.toDataURL("image/png"), scaledSize: new gm.Size(tam, tam), anchor: new gm.Point(tam / 2, tam / 2) });
+    };
+    desenhar(rumo);
+    const ouvintes = [pino.addListener("position_changed", () => veic.setPosition(pino.getPosition())), pino.addListener("map_changed", () => {
+      if (!pino.getMap()) pino.fxSemVeiculo();
+    })];
+    pino.fxSemVeiculo = () => {
+      clearInterval(relogio);
+      ouvintes.forEach((o) => o.remove());
+      veic.setMap(null);
+      pino.fxSemVeiculo = null;
+    };
+    pino.fxVirar = (g3) => {
+      clearInterval(relogio);
+      const de = atual, falta = (g3 - de + 540) % 360 - 180;
+      if (Math.abs(falta) < 4) return;
+      if (parado() || document.hidden) {
+        desenhar(g3);
+        return;
+      }
+      let n = 0;
+      relogio = setInterval(() => {
+        n += 1;
+        desenhar(de + falta * (1 - (1 - n / 10) ** 2));
+        if (n >= 10) clearInterval(relogio);
+      }, 45);
+    };
+    return true;
+  }
+
   // src/core/momentos.js
-  var parado = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  var parado2 = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   var espera = (ms) => new Promise((r) => setTimeout(r, ms));
   var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1"/></svg>';
   async function fxBotaoConquista(btn, texto = "Rota sua!") {
@@ -2719,7 +2793,7 @@
     el.className = "fx-certo";
     el.setAttribute("role", "status");
     el.innerHTML = `<div class="fx-certo-c">${CHECK}</div>${ganho ? `<b class="fx-certo-g">+ ${ganho}</b>` : '<b class="fx-certo-g so">C\xF3digo certo</b>'}`;
-    await espera(parado() ? 0 : 380);
+    await espera(parado2() ? 0 : 380);
     if (!folha.isConnected) return;
     folha.appendChild(el);
     navigator.vibrate?.([18, 50, 28]);
@@ -2756,7 +2830,7 @@
     valor = Number(valor) || 0;
     fxSaldoPartida(chave, valor);
     const s = saldos.get(chave);
-    if (valor - s.v < 5e-3 || parado()) {
+    if (valor - s.v < 5e-3 || parado2()) {
       s.v = s.alvo = valor;
       return valor;
     }
@@ -2793,7 +2867,7 @@
   }
   function fxContar(el, valor, formato, atraso = 500) {
     if (!el) return;
-    if (parado() || document.hidden) {
+    if (parado2() || document.hidden) {
       el.textContent = formato(valor);
       return;
     }
@@ -2813,7 +2887,7 @@
     }, atraso);
   }
   var motos = /* @__PURE__ */ new Map();
-  function fxMotoNaLinha(caixa, chave, alvo, icone) {
+  function fxMotoNaLinha(caixa, chave, alvo, { src, tam }, indoBuscar = false) {
     const svg = caixa?.querySelector("svg");
     const trilho = svg?.querySelector('path[stroke-dasharray="1 9"]');
     if (!trilho?.getTotalLength) return;
@@ -2821,16 +2895,29 @@
     const total = trilho.getTotalLength();
     trilho.insertAdjacentHTML("afterend", `<path d="${d}" stroke="#fff" stroke-width="11" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#6a3df0" stroke-width="5.5" fill="none" stroke-linecap="round"/>`);
     const casca = trilho.nextElementSibling, feito = casca.nextElementSibling;
-    svg.insertAdjacentHTML("beforeend", `<g><circle r="28" fill="#6a3df0" opacity=".16" class="pulse"/><circle r="19" fill="#6a3df0" stroke="#fff" stroke-width="3.5"/><g class="fx-moto-i"><g transform="translate(-12 -12.5)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icone}</g></g></g>`);
+    svg.insertAdjacentHTML("beforeend", `<g><circle r="24" fill="#6a3df0" opacity=".16" class="pulse"/><image href="${src}" x="${-tam / 2}" y="${-tam / 2}" width="${tam}" height="${tam}"/></g>`);
     const moto = svg.lastElementChild;
     const por2 = (f) => {
       const p = trilho.getPointAtLength(total * f);
-      moto.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
-      [casca, feito].forEach((l) => l.setAttribute("stroke-dasharray", `${(total * f).toFixed(1)} ${total + 20}`));
+      const a = trilho.getPointAtLength(total * f - 7), z = trilho.getPointAtLength(total * f + 7);
+      moto.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(Math.atan2(z.y - a.y, z.x - a.x) * 180 / Math.PI + (indoBuscar ? 180 : 0)).toFixed(1)})`);
+      [casca, feito].forEach((l) => l.setAttribute("stroke-dasharray", `${(total * (indoBuscar ? 0 : f)).toFixed(1)} ${total + 20}`));
       motos.set(chave, f);
     };
-    if (parado()) {
+    if (parado2()) {
       por2(alvo);
+      return;
+    }
+    if (indoBuscar) {
+      const ini = motos.get(chave) ?? 0.34, t1 = Date.now();
+      por2(ini);
+      const vai = () => {
+        if (!svg.isConnected) return;
+        const p = Math.min(1, (Date.now() - t1) / 6e3);
+        por2(ini + (alvo - ini) * p * (2 - p));
+        if (p < 1) requestAnimationFrame(vai);
+      };
+      requestAnimationFrame(vai);
       return;
     }
     const de = Math.min(motos.get(chave) ?? 0.03, alvo + 0.1);
@@ -3957,6 +4044,7 @@ ${xref}
     const veicSub = document.getElementById("fx-pe-veiculo-sub");
     const marcaModelo = [dados.veiculoMarca, dados.veiculoModelo].filter(Boolean).join(" ");
     if (veicEl) veicEl.textContent = marcaModelo || dados.veiculoTipo || "Cadastre seu ve\xEDculo";
+    window.fxVeicPinta?.("fx-pe-veic-ic", dados.veiculoTipo, 64);
     if (veicSub) veicSub.innerHTML = marcaModelo || dados.veiculoTipo ? [dados.veiculoCor, dados.veiculoPlaca ? `<span class="mono">${escaparHtmlMarketplace(dados.veiculoPlaca)}</span>` : ""].filter(Boolean).join(" \xB7 ") || escaparHtmlMarketplace(dados.veiculoTipo || "") : "Marca, modelo, cor e placa";
     const sub = (id, t) => {
       const el = document.getElementById(id);
@@ -5646,7 +5734,7 @@ ${xref}
     const y = (p.y + q.y) / 2 + 14 / (256 * 2 ** zoom);
     return { zoom, center: { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI, lng: (a.lng + b.lng) / 2 } };
   }
-  window.fxMapaRealEm = async function(container, { geo = null, endereco = "", zoom = 15, moto = false, destino = null } = {}) {
+  window.fxMapaRealEm = async function(container, { geo = null, endereco = "", zoom = 15, moto = false, destino = null, veiculo = "" } = {}) {
     if (!container) return false;
     try {
       const gm = await carregarGoogleMapsJs();
@@ -5686,6 +5774,8 @@ ${xref}
         if (camada.fxDest) new gm.Marker({ map: camada.fxMapa, position: camada.fxDest, icon: fxAdmIcone(gm, "casa", "", FX_ADM_PINO.cliente) });
         enquadrar();
         camada.fxPino = new gm.Marker({ map: camada.fxMapa, position: camada.fxPos, ...moto ? { icon: fxIconeMotoViva(gm), optimized: false } : {} });
+        camada.fxVeic = veiculo;
+        if (moto) fxPorVeiculo(gm, camada.fxPino, veiculo, camada.fxDest ? fxRumo(camada.fxPos, camada.fxDest) : 0);
         if (moto && camada.fxDest) {
           const ponto = { path: "M 0,0 0,0", strokeColor: "#6a3df0", strokeOpacity: 0.85, strokeWeight: 5, scale: 1 };
           const linha = new gm.Polyline({ map: camada.fxMapa, path: [camada.fxPos, camada.fxDest], strokeOpacity: 0, icons: [{ icon: ponto, offset: "0", repeat: "14px" }] });
@@ -5718,6 +5808,10 @@ ${xref}
         if (camada.fxDest) {
           if (!camada.fxMapa.getBounds()?.contains(pos)) enquadrar();
         } else camada.fxMapa.panTo(pos);
+        if (camada.fxVeic !== veiculo) {
+          camada.fxVeic = veiculo;
+          fxPorVeiculo(gm, camada.fxPino, veiculo, fxRumo(camada.fxPino.getPosition().toJSON(), camada.fxDest || pos));
+        }
         fxMoverMarca(camada.fxPino, pos);
       } else if (camada.fxMapa) {
         camada.fxMapa.setCenter(pos);
@@ -14282,6 +14376,7 @@ ${xref}
       fxBuscandoOff = () => ref.off("value", cb);
     }
   }
+  var fxRotaVeiculo = (rota) => String(rota?.entregadorVeiculoTipo || getPacotesDaRota(rota)[0]?.veiculo || rota?.veiculo || "Moto");
   async function fxEntregadorEncontrado(wrap, uid, rotaId) {
     clearInterval(fxBuscandoTimer);
     const rota = (await db.ref(`usuarios/${uid}/rotas/${rotaId}`).once("value").catch(() => null))?.val() || {};
@@ -14292,9 +14387,10 @@ ${xref}
     fxRadarViraFoto(wrap.querySelector(".map-full svg"), [195, 330], { foto, iniciais: fxIniciais(nome), cor: fxHue(nome) });
     const pilula = wrap.querySelector(".float-pill");
     if (pilula) pilula.innerHTML = `<i class="live"></i>Rota #${fxEsc(rotaId)} aceita`;
-    const veiculo = [rota.entregadorVeiculoModelo, rota.entregadorVeiculoPlaca].filter(Boolean).map(fxEsc).join(" \xB7 ");
+    const tipo = fxRotaVeiculo(rota);
+    const veiculo = [rota.entregadorVeiculoModelo || tipo, rota.entregadorVeiculoPlaca].filter(Boolean).map(fxEsc).join(" \xB7 ");
     wrap.querySelector(".sheet-in").innerHTML = `<div class="grab"></div><div class="fx-achou-t center" role="status"><h2 class="h-lg">Entregador encontrado!</h2>
-      <b>${fxEsc(nome)}${nota > 0 ? ` <span class="fx-achou-n">${FX.ic("star", 15)} ${nota.toFixed(1).replace(".", ",")}</span>` : ""}</b>${veiculo ? `<small class="muted">${veiculo}</small>` : ""}</div>
+      <b>${fxEsc(nome)}${nota > 0 ? ` <span class="fx-achou-n">${FX.ic("star", 15)} ${nota.toFixed(1).replace(".", ",")}</span>` : ""}</b>${FX.v3d(tipo, 104)}${veiculo ? `<small class="muted">${veiculo}</small>` : ""}</div>
       <button type="button" class="btn btn-primary mt20" data-vivo-abrir>Acompanhar rota</button>`;
     let foi = false;
     const abrir2 = () => {
@@ -17167,13 +17263,20 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
     return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new gm.Size(tam, tam), anchor: new gm.Point(tam / 2, tam / 2) };
   }
   var fxSemMovimento = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-  function fxIconeMotoViva(gm) {
+  function fxIconeMotoViva(gm, soOnda = false) {
     const onda = (ini) => `<circle cx="48" cy="48" r="17" fill="${FX_ADM_PINO.moto}" opacity="0"><animate attributeName="r" values="17;46" dur="2.4s" begin="${ini}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".45;0" dur="2.4s" begin="${ini}s" repeatCount="indefinite"/></circle>`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">${fxSemMovimento() ? "" : onda(0) + onda(1.2)}<circle cx="48" cy="48" r="17" fill="${FX_ADM_PINO.moto}" stroke="#fff" stroke-width="3"/><path d="M48 39l7 17-7-4-7 4z" fill="#fff"/></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">${fxSemMovimento() ? "" : onda(0) + onda(1.2)}${soOnda ? "" : `<circle cx="48" cy="48" r="17" fill="${FX_ADM_PINO.moto}" stroke="#fff" stroke-width="3"/><path d="M48 39l7 17-7-4-7 4z" fill="#fff"/>`}</svg>`;
     return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new gm.Size(96, 96), anchor: new gm.Point(48, 48) };
+  }
+  function fxPorVeiculo(gm, pino, tipo, rumo) {
+    fxVeiculoNoPino(gm, pino, tipo, rumo).then((ok) => {
+      if (ok) pino.setIcon(fxIconeMotoViva(gm, true));
+    }).catch(() => {
+    });
   }
   function fxMoverMarca(marca, para) {
     const de = marca.getPosition()?.toJSON?.();
+    if (de && distanciaHaversineKm({ lat: de.lat, lon: de.lng }, { lat: para.lat, lon: para.lng }) > 0.012) marca.fxVirar?.(fxRumo(de, para));
     clearInterval(marca.fxAnda);
     const longe = de && distanciaHaversineKm({ lat: de.lat, lon: de.lng }, { lat: para.lat, lon: para.lng }) > 3;
     if (!de || longe || document.hidden || fxSemMovimento()) {
@@ -17317,6 +17420,8 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
       });
       if (moto) {
         fxAdmMapa.marcaMoto = marca(moto, gpsTipo(r), r.entregadorNome || "Entregador", { z: 9 });
+        const alem = t?.pts?.length > 1 ? t.pts[1] : fim;
+        if (gpsTipo(r) === "moto") fxPorVeiculo(gm, fxAdmMapa.marcaMoto, fxRotaVeiculo(r), alem ? fxRumo(moto, alem) : 0);
         if (motoAntes) {
           fxAdmMapa.marcaMoto.setPosition(motoAntes);
           fxMoverMarca(fxAdmMapa.marcaMoto, moto);
@@ -19583,8 +19688,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   function fxCliAnVideo() {
     const v = document.querySelector("#fx-cli-an video");
     if (!v) return;
-    const parado2 = document.hidden || document.getElementById("fx-cli-an").classList.contains("fx-an-pausa") || document.querySelector("#fx-cli-an .fx-an-sheet, #fx-cli-tela, #fx-cli-folha");
-    if (parado2) {
+    const parado3 = document.hidden || document.getElementById("fx-cli-an").classList.contains("fx-an-pausa") || document.querySelector("#fx-cli-an .fx-an-sheet, #fx-cli-tela, #fx-cli-folha");
+    if (parado3) {
       v.pause();
       return;
     }
@@ -20864,14 +20969,14 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   function fxRecebiPedido() {
     fxDialogo({ titulo: "J\xE1 est\xE1 com o pacote?", texto: `Falta o entregador ${fxRec.codigoEntrega ? "digitar seu c\xF3digo" : "confirmar no app dele"}.`, botaoOk: "Entendi", tom: "brand", icone: "box" });
   }
-  function fxRastreioMapa(conteudo, antigo, geo, destino) {
+  function fxRastreioMapa(conteudo, antigo, geo, destino, veiculo) {
     let el = conteudo.querySelector(".fx-rastreio-mapa[data-vivo]");
     if (!el) return;
     if (antigo) {
       el.replaceWith(antigo);
       el = antigo;
     }
-    window.fxMapaRealEm(el, { geo, zoom: 15, moto: true, destino }).then((ok) => {
+    window.fxMapaRealEm(el, { geo, zoom: 15, moto: true, destino, veiculo }).then((ok) => {
       if (ok || !el.isConnected) return;
       const src = `https://www.google.com/maps?q=${Number(geo.lat)},${Number(geo.lng)}&z=15&output=embed`;
       let f = el.querySelector("iframe");
@@ -21145,18 +21250,19 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const sub = [previsao ? "Previs\xE3o " + previsao : "", d.paradasAntes > 0 ? d.paradasAntes + (d.paradasAntes === 1 ? " parada antes da sua" : " paradas antes da sua") : ""].filter(Boolean).join(" \xB7 ");
     const chegou = d.chegou && !d.ehColeta;
     const tl = (feito, agora, icone, titulo, texto, hora) => `<div class="tl-i${feito ? " done" : ""}${agora ? " now" : ""}"><span class="tl-d">${feito ? ic("check", 13) : agora ? ic(icone, 13) : ""}</span><div><b>${titulo}</b><small>${texto}</small></div><time>${hora || ""}</time></div>`;
-    const veic = [d.veiculoTipo, [d.veiculoMarca, d.veiculoModelo].filter(Boolean).join(" "), d.veiculoCor].filter(Boolean).join(" \xB7 ");
+    const veic = [[d.veiculo.marca, d.veiculo.modelo].filter(Boolean).join(" ") || d.veiculoTipo, d.veiculo.cor].filter(Boolean).join(" \xB7 ");
+    const placa = d.veiculo.placa ? `<span class="fx-placa mono" aria-label="Placa ${fxEsc(d.veiculo.placa)}">${fxEsc(d.veiculo.placa)}</span>` : "";
     return `<div class="fxs fx-rastreio${chegou ? " fx-rastreio-chegou" : ""}">
       ${chegou ? "" : mapa}
       <div class="fx-rastreio-folha">
         ${chegou ? "" : '<div class="grab"></div>'}
         <div class="flex" style="gap:12px">${FX.av(fxIniciais(loja), fxHue(loja), 44)}<div class="grow"><small class="tiny muted">Pedido de ${fxEsc(loja)}</small><b style="display:block;font-size:15px">${d.codigoPedido ? `<span class="mono">#${fxEsc(d.codigoPedido)}</span> \xB7 ` : ""}Ol\xE1, ${fxEsc(String(d.destinatario).split(" ")[0])}!</b></div></div>
-        ${chegou ? `<div class="center mt16"><span class="tile tile-ok" style="width:72px;height:72px;border-radius:24px;margin:0 auto">${ic("moto", 34)}</span><h1 class="h-lg mt16">${fxEsc(d.entregador ? d.entregador.split(" ")[0] : "O entregador")} chegou!</h1><p class="lead" style="margin-top:4px">${d.endereco ? "Ele est\xE1 em " + fxEsc(d.endereco) + "." : "Ele est\xE1 no seu endere\xE7o."}</p></div>` : `<div class="card-flat mt16 fx-rastreio-eta"><small class="muted">${d.etaMin ? d.ehColeta ? "Busca em" : "Chega em" : "Status"}</small><div class="fx-rastreio-grande">${fxEsc(grande)}</div><small class="muted">${fxEsc(sub || d.statusTexto || "")}</small></div>`}
+        ${chegou ? `<div class="center mt16">${FX.v3d(d.veiculoTipo, 132)}<h1 class="h-lg">${fxEsc(d.entregador ? d.entregador.split(" ")[0] : "O entregador")} chegou!</h1><p class="lead" style="margin-top:4px">${d.endereco ? "Ele est\xE1 em " + fxEsc(d.endereco) + "." : "Ele est\xE1 no seu endere\xE7o."}</p>${placa ? `<div class="fx-placa-l">${fxEsc(veic)} ${placa}</div>` : ""}</div>` : `<div class="card-flat mt16 fx-rastreio-eta"><small class="muted">${d.etaMin ? d.ehColeta ? "Busca em" : "Chega em" : "Status"}</small><div class="fx-rastreio-grande">${fxEsc(grande)}</div><small class="muted">${fxEsc(sub || d.statusTexto || "")}</small></div>`}
         ${chegou && !d.cancelado ? `<div class="fx-aqui mt16">${d.aquiEm ? `<span>${ic("check", 18)}</span><p><b>Voc\xEA avisou \xE0s ${fxHora(d.aquiEm)}.</b> ${d.taxaPendente ? "Pague a taxa para ver o c\xF3digo novo." : "V\xE1 at\xE9 a porta e passe o c\xF3digo."}</p>${d.tempoParado ? "" : '<button type="button" class="link" onclick="fxEstouAqui(this)">Avisar de novo</button>'}` : `<p>${d.tempoParado ? "<b>O entregador j\xE1 viu voc\xEA.</b> O tempo de espera parou. " + (d.taxaPendente ? "Pague a taxa para ver o c\xF3digo novo." : "Passe o c\xF3digo para receber.") + "</p>" : d.tempoGratis ? "<b>O entregador est\xE1 na porta.</b><br>C\xF3digo para receber seu pedido.</p>" : '<b>O entregador est\xE1 na porta.</b> Avise que voc\xEA j\xE1 est\xE1 indo.</p><button type="button" class="btn btn-md btn-ok" onclick="fxEstouAqui(this)">Estou aqui</button>'}`}</div>` : ""}
         ${d.naoReconhecidoEm && !d.cancelado ? `<div class="note amber mt12"><span>Voc\xEA avisou a loja que n\xE3o fez este pedido.</span></div>` : ""}
         ${d.legado ? `<div class="fx-rastreio-legado mt12">${d.legado}</div>` : ""}
         ${!chegou && !d.ehColeta && !d.cancelado ? `<div class="card mt12 flex" style="gap:12px;align-items:center">${FX.tile("lock", "brand")}<div class="grow"><b style="font-size:14.5px">Seu c\xF3digo de entrega</b><div class="tiny muted">Aparece aqui quando o entregador chegar</div></div></div>` : ""}
-        ${d.entregador && (d.emRota || chegou) ? `<div class="flex mt12 card" style="gap:12px;align-items:center">${FX.av(fxIniciais(d.entregador), fxHue(d.entregador), 42)}<div class="grow"><b>${fxEsc(d.entregador)}${d.veiculoTipo ? " \xB7 " + fxEsc(d.veiculoTipo) : ""}</b><div class="tiny muted">${[fxNotaTxt(d.nota) && "\u2605 " + fxNotaTxt(d.nota), fxEsc(veic), d.veiculoPlaca && `<span class="mono">${fxEsc(d.veiculoPlaca)}</span>`].filter(Boolean).join(" \xB7 ")}</div></div>${d.aCaminho || chegou ? fxCeBotoesCli(d) : ""}</div>` : ""}
+        ${d.entregador && (d.emRota || chegou) ? `<div class="flex mt12 card" style="gap:12px;align-items:center">${FX.av(fxIniciais(d.entregador), fxHue(d.entregador), 42)}<div class="grow"><b>${fxEsc(d.entregador)}</b><div class="tiny muted">${[fxNotaTxt(d.nota) && "\u2605 " + fxNotaTxt(d.nota), fxEsc(veic)].filter(Boolean).join(" \xB7 ")}</div>${chegou ? "" : placa}</div>${d.aCaminho || chegou ? fxCeBotoesCli(d) : ""}</div>` : ""}
         ${chegou && d.codigoPronto ? '<button type="button" class="btn btn-primary mt16" onclick="fxRecebiPedido()">Recebi meu pedido</button>' : ""}
         ${d.cancelado ? "" : `<div class="tl mt20">
           ${tl(true, false, "check", "Pedido confirmado", fxEsc(loja), fxHora(d.criadoEm))}
@@ -21565,10 +21671,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         endereco: typeof pacoteInfo.enderecoDestino === "object" && pacoteInfo.enderecoDestino ? [pacoteInfo.enderecoDestino.rua, pacoteInfo.enderecoDestino.numero, pacoteInfo.enderecoDestino.bairro].filter(Boolean).join(", ") : String(pacoteInfo.enderecoDestino || ""),
         entregador: dados.entregadorNome || "",
         veiculoTipo: dados.veiculoTipo || "",
-        veiculoMarca: dados.veiculoMarca || "",
-        veiculoModelo: dados.veiculoModelo || "",
-        veiculoCor: dados.veiculoCor || "",
-        veiculoPlaca: dados.veiculoPlaca || "",
+        veiculo: pacoteInfo.entregadorVeiculo || {},
+        // da coleta até a entrega, só neste link
         statusTexto,
         etaMin,
         emRota: statusNorm === "EM_ROTA",
@@ -21582,10 +21686,11 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         legado: (codigoPronto ? [codigoHtml, esperaAvisoHtml, cronometroClienteHtml, subirHtml, pagamentoPendenciasHtml] : [esperaAvisoHtml, cronometroClienteHtml, subirHtml, pagamentoPendenciasHtml, codigoHtml]).join(""),
         logado: !!clienteDadosAtual
       });
-      if (geo && geo.lat && geo.lng) fxRastreioMapa(conteudo, mapaAntigo, geo, pacoteInfo.geo);
+      if (geo && geo.lat && geo.lng) fxRastreioMapa(conteudo, mapaAntigo, geo, pacoteInfo.geo, dados.veiculoTipo);
       else if (statusNorm === "EM_ROTA") {
         const naVez = Number(pacoteInfo.aCaminhoEm) > 0;
-        fxMotoNaLinha(conteudo.querySelector(".fx-rastreio-mapa"), tokenOverride, !dados.coletaConfirmada && !ehColetaReversaTexto ? 0.02 : naVez ? 0.68 : 0.32, FX.ICONS?.[/carro/i.test(dados.veiculoTipo || "") ? "car" : "moto"] || "");
+        const indo = !dados.coletaConfirmada && !ehColetaReversaTexto;
+        fxMotoNaLinha(conteudo.querySelector(".fx-rastreio-mapa"), tokenOverride, indo ? 0.17 : naVez ? 0.68 : 0.32, fxVeicTopo(dados.veiculoTipo), indo);
       }
     } else {
       conteudo.innerHTML = pedidoConcluidoParaCliente ? `
@@ -23882,6 +23987,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
       if (topoTipo) topoTipo.textContent = `${usuarioEhEntregador() ? "Entregador" : "Lojista"} \xB7 toque na foto para alterar`;
       document.getElementById("edit-cnh").value = user.cnh || "";
       document.getElementById("edit-veiculo-tipo").value = user.veiculoTipo || "";
+      window.fxVeicPinta?.("fx-veic-sel-ic", user.veiculoTipo, 44);
       document.getElementById("edit-veiculo-marca").value = user.veiculoMarca || "";
       document.getElementById("edit-veiculo-modelo").value = user.veiculoModelo || "";
       document.getElementById("edit-veiculo-ano").value = user.veiculoAno || "";
@@ -28379,7 +28485,7 @@ Acompanhe em tempo real: ${link}`;
       }
       const uidLojista = getUsuarioIdAtual();
       if (hasDriver && uidLojista) {
-        iniciarListenerGeoTrackingLoja(uidLojista, rotaId);
+        iniciarListenerGeoTrackingLoja(uidLojista, rotaId, fxRotaVeiculo(rota));
       } else {
         pararListenerGeoTrackingLoja();
         atualizarMapaTrackingLoja(null);
@@ -28499,11 +28605,11 @@ Acompanhe em tempo real: ${link}`;
     geoTrackingListenerRef = null;
     geoTrackingListenerCb = null;
   }
-  function iniciarListenerGeoTrackingLoja(lojistaUid, rotaId) {
+  function iniciarListenerGeoTrackingLoja(lojistaUid, rotaId, veiculo) {
     pararListenerGeoTrackingLoja();
     if (!lojistaUid || !rotaId) return;
     const ref = db.ref(`usuarios/${lojistaUid}/rotas/${rotaId}/entregadorGeo`);
-    const callback = (snap) => atualizarMapaTrackingLoja(snap.val());
+    const callback = (snap) => atualizarMapaTrackingLoja(snap.val(), veiculo);
     ref.on("value", callback);
     geoTrackingListenerRef = ref;
     geoTrackingListenerCb = callback;
@@ -28537,7 +28643,7 @@ Acompanhe em tempo real: ${link}`;
       }
     }, true);
   })();
-  function atualizarMapaTrackingLoja(geo) {
+  function atualizarMapaTrackingLoja(geo, veiculo = "") {
     const wrap = document.getElementById("track-loja-map-wrap");
     const frame = document.getElementById("track-loja-map-frame");
     const status = document.getElementById("track-loja-geo-status");
@@ -28555,7 +28661,7 @@ Acompanhe em tempo real: ${link}`;
     if (semGps) semGps.style.display = "none";
     wrap.style.display = "block";
     const novoSrc = `https://www.google.com/maps?q=${lat},${lng}&z=15&output=embed`;
-    window.fxMapaRealEm(wrap, { geo: { lat, lng }, zoom: 15, moto: true }).then((ok) => {
+    window.fxMapaRealEm(wrap, { geo: { lat, lng }, zoom: 15, moto: true, veiculo }).then((ok) => {
       if (ok) {
         frame.removeAttribute("src");
         frame.dataset.src = "";

@@ -303,6 +303,10 @@ return { ic, logoMark, av, badge, st, STATUS, fld, seg, toggle, steps, sheet, ro
 
 /* Comportamento de front-end das telas novas do redesign (vai junto no fx-ui.js).
    O que ainda não tem back-end fica só na tela (estático) até ser ligado. */
+// Veículos 3D (img/veiculos). Sem tipo conhecido, mostra a moto.
+FX.veicNome = (t) => { const n = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase(); return n === 'bike' ? 'bicicleta' : ['bicicleta', 'patinete', 'scooter', 'moto', 'carro', 'van', 'caminhao'].includes(n) ? n : 'moto'; };
+FX.v3d = (t, px) => `<img class="fx-v3d" src="img/veiculos/${FX.veicNome(t)}.webp" style="width:${px}px;height:${px}px" alt="">`;
+window.fxVeicPinta = (id, tipo, px) => { const el = document.getElementById(id); if (el) el.innerHTML = FX.v3d(tipo, px); };
 window.fxTipoCadastro = 'loja';
 window.FX_PLACEHOLDERS = {
   loja: { 'input-nome': 'Ateliê Lume', 'fx-cad-email': 'contato@sualoja.com.br', 'input-whatsapp-cad': '(11) 98765-4321', 'fx-cad-rua': 'Rua Fradique Coutinho', 'fx-cad-num': '1240', 'fx-cad-comp': 'Loja 2', 'fx-cad-bairro': 'Pinheiros', 'fx-cad-ref': 'Ao lado da padaria' },
@@ -527,7 +531,6 @@ window.fxMontarOrdemRota = function () {
   const vEl = document.getElementById('fx-rota-veiculo');
   if (vEl) {
     const lista = [...new Set(itens.map((it) => (it.dataset.veiculo || '').trim()).filter(Boolean))];
-    const icone = (v) => ({ moto: 'moto', bicicleta: 'bike', bike: 'bike', carro: 'car', van: 'truck', patinete: 'zap' })[v.toLowerCase()] || 'moto';
     vEl.textContent = lista.length ? lista.join(' · ') : 'Moto';
     const sub = document.getElementById('fx-rota-veiculo-sub');
     const CAP = { patinete: 'Até 1 kg · 20×20×10 cm', bicicleta: 'Até 3 kg · 30×30×20 cm', bike: 'Até 3 kg · 30×30×20 cm', moto: 'Até 10 kg · 40×40×40 cm', carro: 'Até 50 kg · porta-malas', van: 'Até 200 kg · grandes volumes' };
@@ -542,7 +545,7 @@ window.fxMontarOrdemRota = function () {
       sub.textContent = txt; sub.style.display = txt ? '' : 'none';
     }
     const icEl = document.getElementById('fx-rota-veiculo-ic');
-    if (icEl && window.FX) icEl.innerHTML = FX.tile(icone(lista[0] || 'Moto'), 'brand');
+    if (icEl) icEl.innerHTML = FX.v3d(lista[0], 60);
   }
   const loc = document.getElementById('fx-rota-coleta-local'); const uf = document.getElementById('local-coleta-cidade-uf'); if (loc && uf && uf.textContent.trim() && uf.textContent.trim() !== '--') loc.textContent = window.fxColetaTexto?.() || uf.textContent.trim();
 };

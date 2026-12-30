@@ -227,8 +227,9 @@ const optRow = (id, icon, tone, label, sub, onclick, on = false, labelCls = 'rad
   `<div class="opt radio-row ${on ? 'active' : ''}" id="${id}" onclick="${onclick}">${tile(icon, tone)}<div class="row-m"><b class="${labelCls}">${label}</b><small>${sub}</small></div><span class="radio"></span></div>`;
 const sizeBtn = (id, k, label, sub, w, h2, on = false) =>
   `<button type="button" class="mini-radio-row ${on ? 'active' : ''}" id="${id}" onclick="selecionarTamanho('${k}')"><i class="sq" style="width:${w}px;height:${h2}px"></i><b class="mini-radio-label">${label}</b><small>${sub}</small></button>`;
+const v3d = (nome, px) => `<img class="fx-v3d" src="img/veiculos/${nome}.webp" style="width:${px}px;height:${px}px" alt="">`;
 const veic = (id, nome, desc, preco, icon, on = false) =>
-  `<div class="opt veiculo-item ${on ? 'active' : ''}" id="${id}" onclick="selecionarVeiculo('${nome}', '${preco}')">${tile(icon, 'brand')}<div class="row-m"><b>${nome}</b><small>${desc}</small></div><b class="veiculo-preco num" style="font-size:15px">${preco}</b></div>`;
+  `<div class="opt veiculo-item ${on ? 'active' : ''}" id="${id}" onclick="selecionarVeiculo('${nome}', '${preco}')">${v3d(icon, 72)}<div class="row-m"><b>${nome}</b><small>${desc}</small></div><b class="veiculo-preco num" style="font-size:15px">${preco}</b></div>`;
 
 screen({
   id: 'app-envio-modal', group: 'app', title: 'App · novo pedido (modal)',
@@ -298,11 +299,11 @@ screen({
         </div>
         <p class="tiny muted" style="margin:10px 2px 14px">O preço já inclui a distância até o cliente. Veículos pequenos só aparecem para trajetos curtos.</p>
         <div class="fx-veic-list">
-          ${veic('v-patinete', 'Patinete', 'Até 1 kg · 20×20×10 cm', 'R$ 6,50', 'zap')}
-          ${veic('v-bike', 'Bicicleta', 'Até 3 kg · 30×30×20 cm', 'R$ 8,90', 'bike')}
+          ${veic('v-patinete', 'Patinete', 'Até 1 kg · 20×20×10 cm', 'R$ 6,50', 'patinete')}
+          ${veic('v-bike', 'Bicicleta', 'Até 3 kg · 30×30×20 cm', 'R$ 8,90', 'bicicleta')}
           ${veic('v-moto', 'Moto', 'Até 10 kg · 40×40×40 cm', 'R$ 12,50', 'moto', true)}
-          ${veic('v-carro', 'Carro', 'Até 50 kg · porta-malas', 'R$ 18,00', 'car')}
-          ${veic('v-van', 'Van', 'Até 200 kg · grandes volumes', 'R$ 45,00', 'truck')}
+          ${veic('v-carro', 'Carro', 'Até 50 kg · porta-malas', 'R$ 18,00', 'carro')}
+          ${veic('v-van', 'Van', 'Até 200 kg · grandes volumes', 'R$ 45,00', 'van')}
         </div>
         <div class="fx-step-foot">
           <div class="fx-step-foot-sum"><small id="fx-tr-veic">Moto</small><b id="fx-tr-preco">R$ 12,50</b></div>
@@ -440,7 +441,7 @@ screen({
         <p class="tiny muted" id="fx-coleta-dica" style="margin:10px 2px 0;line-height:1.45"></p>
         <div class="sec"><h2>Veículo</h2></div>
         <!-- Veículo real: vem dos pedidos selecionados (escolhido em "Escolha o transporte"); preenchido por fxMontarOrdemRota -->
-        <div class="card flex" id="fx-rota-veiculo-card"><span id="fx-rota-veiculo-ic">${tile('moto', 'brand')}</span><div class="grow"><b style="display:block;font-size:15px" id="fx-rota-veiculo">—</b><small class="muted tiny" id="fx-rota-veiculo-sub"></small></div></div>
+        <div class="card flex" id="fx-rota-veiculo-card"><span id="fx-rota-veiculo-ic">${v3d('moto', 60)}</span><div class="grow"><b style="display:block;font-size:15px" id="fx-rota-veiculo">—</b><small class="muted tiny" id="fx-rota-veiculo-sub"></small></div></div>
         <div class="sec"><h2>Ordem das paradas</h2></div>
         <div class="card"><div class="tl" id="fx-rota-ordem"></div></div>
         <div class="g3 mt12"><div class="kpi" style="padding:12px"><small>Distância</small><b style="font-size:19px" id="fx-rota-dist">—</b></div><div class="kpi" style="padding:12px"><small>Tempo</small><b style="font-size:19px" id="fx-rota-tempo">—</b></div><div class="kpi" style="padding:12px"><small>Cidades</small><b style="font-size:19px" id="fx-rota-cidades">0/3</b></div></div>
@@ -905,7 +906,7 @@ screen({
     </div>
     ${grpVeic(`<div class="fx-grupo"><div class="fx-grupo-t">Veículo e CNH</div>
     ${afld('CNH', { id: 'edit-cnh', icon: 'file', ph: 'Número da CNH' })}
-    ${`<label class="fld"><span class="fld-l">Tipo de veículo</span><span class="inp">${ic('moto', 18)}<select id="edit-veiculo-tipo" style="flex:1;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink)"><option value="" disabled selected>Selecione o tipo</option><option value="Bicicleta">Bicicleta</option><option value="Patinete">Patinete</option><option value="Scooter">Scooter</option><option value="Moto">Moto</option><option value="Carro">Carro</option><option value="Van">Van</option><option value="Caminhão">Caminhão</option></select></span></label>`}
+    ${`<label class="fld"><span class="fld-l">Tipo de veículo</span><span class="inp fx-veic-inp"><span id="fx-veic-sel-ic">${v3d('moto', 44)}</span><select id="edit-veiculo-tipo" onchange="fxVeicPinta('fx-veic-sel-ic', this.value, 44)" style="flex:1;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink)"><option value="" disabled selected>Selecione o tipo</option><option value="Bicicleta">Bicicleta</option><option value="Patinete">Patinete</option><option value="Scooter">Scooter</option><option value="Moto">Moto</option><option value="Carro">Carro</option><option value="Van">Van</option><option value="Caminhão">Caminhão</option></select></span></label>`}
     ${`<div class="fld-2">${afld('Marca', { id: 'edit-veiculo-marca', ph: 'Honda' })}${afld('Modelo', { id: 'edit-veiculo-modelo', ph: 'CG 160' })}</div>`}
     ${`<div class="fld-2">${afld('Ano', { id: 'edit-veiculo-ano', ph: '2024', extra: 'inputmode="numeric" maxlength="4"' })}${afld('Cor', { id: 'edit-veiculo-cor', ph: 'Preta' })}</div>`}
     ${afld('Placa', { id: 'edit-veiculo-placa', ph: 'AAA0A00' })}
@@ -985,7 +986,7 @@ screen({
         <span class="bd bd-glass" id="fx-pe-nivel" style="display:none"></span>
       </div>
     </div>
-    <div class="card mt16 flex fx-pe-veic">${tile('moto', 'brand')}<div class="grow"><b id="fx-pe-veiculo">Cadastre seu veículo</b><div class="tiny muted" id="fx-pe-veiculo-sub">Marca, modelo, cor e placa</div></div><a class="link" onclick="abrirModalPerfil()">Editar</a></div>
+    <div class="card mt16 flex fx-pe-veic"><span id="fx-pe-veic-ic">${v3d('moto', 64)}</span><div class="grow"><b id="fx-pe-veiculo">Cadastre seu veículo</b><div class="tiny muted" id="fx-pe-veiculo-sub">Marca, modelo, cor e placa</div></div><a class="link" onclick="abrirModalPerfil()">Editar</a></div>
     <div class="list mt12">
       ${rowEnt('shield', 'ok', 'Documentos', 'CNH, endereço e veículo', 'abrirModalDocumentosEntregador()', `<span class="status-chip" id="perfil-documentos-badge" style="display:none"></span>${ic('chevR', 18)}`, 'fx-pe-docs-sub')}
       ${rowEnt('key', 'amber', 'Chave Pix', 'Para receber seus saques', 'fxAbrirChavePix()', ic('chevR', 18), 'fx-pe-pix-sub')}
