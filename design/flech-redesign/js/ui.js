@@ -83,7 +83,7 @@ const tile = (icon, tone = 'brand') => `<span class="tile tile-${tone}">${ic(ico
 const brl = v => 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
 /* ---------- mapa estilizado ---------- */
-function mapSVG({ w = 390, h = 420, route = '', route2 = '', ahead = '', pts = [], rider = null, dark = false, radar = null, many = null, seed = 1, heading = 0 } = {}) {
+function mapSVG({ w = 390, h = 420, route = '', route2 = '', ahead = '', pts = [], rider = null, dark = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark', radar = null, many = null, seed = 1, heading = 0 } = {}) {
   const c = dark
     ? { road: '#2b2639', blk: '#1b1826', park: '#18291f', water: '#13233a', main: '#3a3350', casing: '#0e0c15' }
     : { road: '#ffffff', blk: '#ecebf3', park: '#d6eedd', water: '#cfe2f7', main: '#ffeec2', casing: '#ffffff' };

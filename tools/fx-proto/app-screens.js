@@ -462,7 +462,7 @@ screen({
             <div class="flex" id="fx-rota-pix-expira" style="justify-content:center;margin-top:14px;gap:6px;display:none"><span class="tiny muted">Expira em</span><b class="mono" id="fx-rota-pix-expira-t" style="color:var(--brand)">30:00</b></div>
             <div id="rota-pix-status" class="rota-pix-status rota-pix-status-pending" style="margin-top:8px">Aguardando geração do código...</div>
             <div class="inp mt12" style="height:48px"><span class="mono" id="rota-pix-code" style="font-size:12.5px;color:var(--ink);flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left">--</span><button type="button" id="rota-pix-copy-btn" onclick="copiarCodigoPixRota()" style="color:var(--brand)" aria-label="Copiar código Pix">${ic('copy', 18)}</button></div>
-            <span id="rota-pix-copy-feedback" class="tiny" style="color:var(--ok);font-weight:600"></span>
+            <span id="rota-pix-copy-feedback" class="tiny" style="color:var(--ok-txt);font-weight:600"></span>
             <div id="rota-pix-ambiente" class="tiny muted"></div>
             <div class="flex between mt12 tiny muted"><span>Pacotes: <b id="rota-pix-qtd" style="color:var(--ink)">0</b></span><span>Total: <b id="rota-pix-total" style="color:var(--ink)">R$ 0,00</b></span></div>
           </div>
@@ -525,7 +525,7 @@ screen({
         ${kvRow('Valor do produto', 'envio-detalhe-valor-conteudo')}
         <div class="kv" id="envio-detalhe-cobranca-row" style="display:none"><span>Cobrança na entrega</span><b id="envio-detalhe-cobranca">--</b></div>
         <div class="kv" id="envio-detalhe-frete-row"><span>Frete (loja paga)</span><span class="flex" style="gap:8px"><b id="envio-detalhe-valor-frete">--</b><button type="button" id="envio-detalhe-frete-editar-btn" class="bd bd-brand hidden" style="cursor:pointer;border:0" onclick="iniciarEdicaoFreteEnvio()">editar</button></span></div>
-        <div class="kv hidden" id="envio-detalhe-frete-edicao-row" style="align-items:center"><span>Novo frete</span><span class="flex" style="gap:6px"><span class="inp" style="height:40px;width:120px;padding:0 10px"><em class="pre" style="padding-right:6px">R$</em><input type="text" id="envio-detalhe-frete-input" inputmode="decimal" placeholder="0,00"></span><button type="button" class="ab-btn" style="width:36px;height:36px;color:var(--ok)" onclick="salvarFreteEditadoEnvio()" title="Salvar">${ic('check', 16)}</button><button type="button" class="ab-btn" style="width:36px;height:36px;color:var(--danger)" onclick="cancelarEdicaoFreteEnvio()" title="Cancelar">${ic('x', 16)}</button></span></div>
+        <div class="kv hidden" id="envio-detalhe-frete-edicao-row" style="align-items:center"><span>Novo frete</span><span class="flex" style="gap:6px"><span class="inp" style="height:40px;width:120px;padding:0 10px"><em class="pre" style="padding-right:6px">R$</em><input type="text" id="envio-detalhe-frete-input" inputmode="decimal" placeholder="0,00"></span><button type="button" class="ab-btn" style="width:36px;height:36px;color:var(--ok-txt)" onclick="salvarFreteEditadoEnvio()" title="Salvar">${ic('check', 16)}</button><button type="button" class="ab-btn" style="width:36px;height:36px;color:var(--danger)" onclick="cancelarEdicaoFreteEnvio()" title="Cancelar">${ic('x', 16)}</button></span></div>
         <div class="kv" id="fx-detalhe-rota-row" style="display:none"><span>Rota</span><b class="link" id="fx-detalhe-rota" style="cursor:pointer;color:var(--brand)" onclick="fxAbrirRotaDoDetalhe()">--</b></div>
       </div>
       <!-- Observações e endereços completos (o protótipo não tem; mantidos porque o entregador e a loja precisam deles). Só aparecem quando há conteúdo. -->
@@ -548,12 +548,12 @@ screen({
       ${mapSVG({ h: 440, route: 'M50 380 C 80 330, 110 310, 150 290 S 210 250, 220 230', ahead: 'M220 230 C 250 200, 280 190, 300 175 S 330 140, 320 125', pts: [{ x: 50, y: 380, t: 'store' }, { x: 100, y: 318, t: 'done' }, { x: 300, y: 175, n: '•' }], rider: [220, 230], heading: 35, seed: 8 })}
       <div id="track-loja-map-wrap" style="display:none;position:absolute;inset:0;z-index:2;background:var(--surface-2)">
         <iframe id="track-loja-map-frame" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Localização do entregador" style="width:100%;height:100%;border:0;display:block"></iframe>
-        <small id="track-loja-geo-status" class="float-pill" style="left:12px;bottom:56px;height:30px;font-size:12px">--</small>
+        <small id="track-loja-geo-status" class="fx-mapa-aviso" role="status" hidden></small>
       </div>
       <small id="track-loja-sem-gps" class="float-pill" style="left:12px;bottom:56px;height:30px;font-size:12px;z-index:3">${ic('info', 14)} Mapa ilustrativo · aguardando o GPS do entregador</small>
     </div>
     <div class="ab ab-float"><button type="button" class="ab-btn" onclick="fecharModalTrackingLoja()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"></div><div class="ab-r"><!-- Compartilhar a rota foi removido (pedido do dono 22/12): cada pedido já tem o próprio link de rastreio. --><span class="ab-sp"></span></div></div>
-    <span class="float-pill" style="top:64px;left:50%;translate:-50% 0;z-index:21;white-space:nowrap"><i class="live"></i><span class="mono">#<span id="track-loja-id">--</span></span> · ao vivo</span>
+    <span class="float-pill" style="top:64px;left:50%;translate:-50% 0;z-index:21;white-space:nowrap"><i class="live"></i><span class="mono">#<span id="track-loja-id">--</span></span><span id="track-loja-vivo">&nbsp;· ao vivo</span></span>
     <div class="sheet-in" style="top:49%;overflow:auto;padding-bottom:40px;scrollbar-width:none">
       <div class="grab"></div>
       <div class="card fx-quem" style="margin-top:20px">
@@ -716,7 +716,7 @@ screen({
         <div class="opt active mt20">${tile('key', 'ok')}<div class="row-m"><b id="fx-saque-chave-tipo">Chave Pix</b><small id="fx-saque-chave">Cadastre sua chave antes de sacar</small></div><a class="link tiny" onclick="fxFinFolha('pix')">Trocar</a></div>
         <div class="card mt12">
           <div class="kv"><span>Valor</span><b id="fx-saque-valor-a">R$ 0,00</b></div>
-          <div class="kv"><span>Taxa de saque</span><b style="color:var(--ok)">Grátis</b></div>
+          <div class="kv"><span>Taxa de saque</span><b style="color:var(--ok-txt)">Grátis</b></div>
           <div class="kv total"><span>Cai na sua conta</span><b id="fx-saque-valor-b">R$ 0,00</b></div>
         </div>
         <p class="tiny muted" style="margin:10px 2px 0;line-height:1.45">A Flech paga na sua chave Pix em até alguns dias úteis. O valor sai da carteira quando o pagamento for confirmado.</p>
@@ -797,7 +797,7 @@ screen({
         <div class="note amber"><span>${ic('info', 18)}</span><span><b>Demonstração:</b> a recarga por Pix ainda não está ligada. Nenhuma cobrança foi gerada — não pague este código.</span></div>
         <div class="card mt12">
           <div class="kv"><span>Recarga de saldo</span><b id="fx-pix-valor-a">R$ 300,00</b></div>
-          <div class="kv"><span>Taxa</span><b style="color:var(--ok)">Grátis</b></div>
+          <div class="kv"><span>Taxa</span><b style="color:var(--ok-txt)">Grátis</b></div>
           <div class="kv total"><span>Total</span><b id="fx-pix-valor-b">R$ 300,00</b></div>
         </div>
         <div class="sec"><h2>Como pagar</h2></div>

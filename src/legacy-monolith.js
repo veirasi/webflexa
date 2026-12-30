@@ -21,6 +21,7 @@ import {
 } from './core/ui-sheet.js';
 import { fxSwIniciar, fxSwFechar, fxSwSair, fxSwVoltou, fxSwBotoes, fxDesfazer } from './core/deslizar.js';
 import { fxBotaoDeslizarIniciar, fxBotaoDeslizar } from './core/botao-deslizar.js';
+import { fxNorte, fxMetros, fxLinhaPontos, fxCaminhoNovo, fxCaminhoOnde, fxFaltaTxt } from './core/caminho.js';
 import { fxVeiculoNoPino, fxVeicTopo, fxRumo } from './core/veiculos.js';
 import { fxBotaoConquista, fxCodigoCerto, fxRadarViraFoto, fxSaldoPartida, fxSaldoNum, fxContar, fxMotoNaLinha } from './core/momentos.js';
 window.fxSwFechar = fxSwFechar;
@@ -3037,6 +3038,7 @@ window.fxMapaRealEm = async function (container, { geo = null, endereco = '', zo
         if (destino && Number.isFinite(dLat) && Number.isFinite(dLng)) camada.fxDest = { lat: dLat, lng: dLng };
         // Com destino, o mapa mostra os dois pontos; sem destino, segue só o entregador.
         const enquadrar = () => {
+            if (container.fxEspera) { const d = container.fxEspera.destino || camada.fxDest; if (d) { camada.fxMapa.setCenter(d); camada.fxMapa.setZoom(16); } return; }
             if (!camada.fxDest) { camada.fxMapa.setCenter(camada.fxPos); return; }
             const b = new gm.LatLngBounds(); b.extend(camada.fxPos); b.extend(camada.fxDest);
             camada.fxMapa.fitBounds(b, { top: 46, right: 46, bottom: 74, left: 46 });
@@ -3045,7 +3047,7 @@ window.fxMapaRealEm = async function (container, { geo = null, endereco = '', zo
             if (camada.fxMapa) return;
             const ini = camada.fxDest ? fxMapaEnquadre(camada, camada.fxPos, camada.fxDest) : { center: camada.fxPos, zoom };
             camada.fxMapa = new gm.Map(camada, { ...ini, disableDefaultUI: true, zoomControl: false, gestureHandling: 'cooperative', clickableIcons: false, ...(camada.fxDest ? { maxZoom: 16 } : {}) });
-            if (camada.fxDest) new gm.Marker({ map: camada.fxMapa, position: camada.fxDest, icon: fxAdmIcone(gm, 'casa', '', FX_ADM_PINO.cliente) });
+            if (camada.fxDest) camada.fxCasa = new gm.Marker({ map: camada.fxMapa, position: camada.fxDest, icon: fxAdmIcone(gm, 'casa', '', FX_ADM_PINO.cliente) });
             enquadrar();
             camada.fxPino = new gm.Marker({ map: camada.fxMapa, position: camada.fxPos, ...(moto ? { icon: fxIconeMotoViva(gm), optimized: false } : {}) });
             camada.fxVeic = veiculo;
@@ -3054,6 +3056,7 @@ window.fxMapaRealEm = async function (container, { geo = null, endereco = '', zo
             if (moto && camada.fxDest) {
                 const ponto = { path: 'M 0,0 0,0', strokeColor: '#6a3df0', strokeOpacity: 0.85, strokeWeight: 5, scale: 1 };
                 const linha = new gm.Polyline({ map: camada.fxMapa, path: [camada.fxPos, camada.fxDest], strokeOpacity: 0, icons: [{ icon: ponto, offset: '0', repeat: '14px' }] });
+                camada.fxLinha = linha;
                 camada.fxPino.addListener('position_changed', () => linha.setPath([camada.fxPino.getPosition(), camada.fxDest]));
                 let x = 0;
                 const t = fxSemMovimento() ? 0 : setInterval(() => {
@@ -3063,6 +3066,23 @@ window.fxMapaRealEm = async function (container, { geo = null, endereco = '', zo
                     linha.set('icons', [{ icon: ponto, offset: `${x}px`, repeat: '14px' }]);
                 }, 70);
             }
+            camada.fxEsperar();
+        };
+        // Sem posição nova o veículo sai do mapa: parado, ele diria que o entregador parou. Fica a casa, com um pulso.
+        camada.fxEsperar = () => {
+            if (!camada.fxMapa) return;
+            const e = container.fxEspera, d = e && (e.destino || camada.fxDest);
+            const chave = e ? `${d?.lat},${d?.lng}` : '';
+            if ((camada.fxEsp || '') === chave) return;
+            const voltou = camada.fxEsp && !e;
+            camada.fxEsp = chave;
+            if (voltou) { clearInterval(camada.fxPino.fxAnda); camada.fxPino.setPosition(camada.fxPos); }
+            camada.fxPino.setVisible(!e);
+            camada.fxLinha?.setVisible(!e);
+            camada.fxCasa?.setVisible(!e);
+            camada.fxPulso?.setMap(null);
+            camada.fxPulso = d ? new gm.Marker({ map: camada.fxMapa, position: d, optimized: false, icon: fxIconeCasaViva(gm) }) : null;
+            if (d || voltou) enquadrar();
         };
         if (!camada.fxRO && typeof ResizeObserver !== 'undefined') {
             camada.fxRO = new ResizeObserver(() => {
@@ -3073,7 +3093,8 @@ window.fxMapaRealEm = async function (container, { geo = null, endereco = '', zo
             });
             camada.fxRO.observe(camada);
         }
-        if (camada.fxMapa && moto) { if (camada.fxDest) { if (!camada.fxMapa.getBounds()?.contains(pos)) enquadrar(); } else camada.fxMapa.panTo(pos); if (camada.fxVeic !== veiculo) { camada.fxVeic = veiculo; fxPorVeiculo(gm, camada.fxPino, veiculo, fxRumo(camada.fxPino.getPosition().toJSON(), camada.fxDest || pos)); } fxMoverMarca(camada.fxPino, pos); }
+        if (camada.fxMapa && container.fxEspera) camada.fxEsperar();
+        else if (camada.fxMapa && moto) { camada.fxEsperar(); if (camada.fxDest) { if (!camada.fxMapa.getBounds()?.contains(pos)) enquadrar(); } else camada.fxMapa.panTo(pos); if (camada.fxVeic !== veiculo) { camada.fxVeic = veiculo; fxPorVeiculo(gm, camada.fxPino, veiculo, fxRumo(camada.fxPino.getPosition().toJSON(), camada.fxDest || pos)); } fxMoverMarca(camada.fxPino, pos); }
         else if (camada.fxMapa) { camada.fxMapa.setCenter(pos); camada.fxMapa.setZoom(zoom); camada.fxPino.setPosition(pos); }
         else if (camada.clientWidth && camada.clientHeight) criar();
         return true;
@@ -3082,6 +3103,29 @@ window.fxMapaRealEm = async function (container, { geo = null, endereco = '', zo
         return false;
     }
 };
+// Posição velha não vira veículo parado: depois de 1 min sem novidade, o mapa troca o veículo por um aviso.
+const FX_GPS_NOVO_MS = 60000;
+const fxFrescor = new Map(); // quadro do mapa -> { chave, marca, em, destino, texto, pintar }
+function fxMapaFrescor(el, geo, info) {
+    let a = fxFrescor.get(el);
+    if (!a || a.chave !== info.chave) { a = {}; fxFrescor.set(el, a); }
+    const marca = Number(geo?.atualizadoEm) || 0;
+    // Mudou com a tela aberta: vale a hora daqui (o relógio do outro celular pode estar errado).
+    if (a.marca !== marca) { a.em = a.marca ? Date.now() : Math.min(Date.now(), marca); a.marca = marca; }
+    Object.assign(a, info);
+    fxFrescorVer(el, a);
+}
+function fxFrescorVer(el, a) {
+    const velho = Date.now() - a.em > FX_GPS_NOVO_MS;
+    el.fxEspera = velho ? { destino: fxLL(a.destino()) } : null;
+    a.pintar(velho, velho ? a.texto() : '');
+    el.querySelector(':scope > .fx-gmap')?.fxEsperar?.();
+}
+function fxLL(g) {
+    const lat = Number(g?.lat), lng = Number(g?.lng ?? g?.lon);
+    return g && Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng) ? { lat, lng } : null;
+}
+setInterval(() => fxFrescor.forEach((a, el) => { if (el.isConnected) fxFrescorVer(el, a); else fxFrescor.delete(el); }), 5000);
 window.fxMapaRealEsconder = function (container) {
     const c = container?.querySelector(':scope > .fx-gmap');
     if (c) c.style.display = 'none';
@@ -4278,7 +4322,7 @@ function finalizarSplash(elemento) {
 
 // ===== Redesign Flech (fx) — Início do lojista idêntico ao protótipo (design/flech-redesign, tela "loja-inicio").
 // Usa as peças do protótipo (window.FX, gerado em fx-ui.js) com os dados reais do app.
-function fxHue(txt) { let h = 0; for (const ch of String(txt || '')) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; }
+function fxHue(txt) { let h = 0; for (const ch of String(txt || '')) h = (h * 31 + ch.charCodeAt(0)) % 360; return 215 + (h % 130); } // só do azul ao vermelho: iniciais brancas somem no verde e no amarelo
 function fxIniciais(txt) { return String(typeof gerarIniciais === 'function' ? gerarIniciais(txt) : String(txt || '?').slice(0, 2)).toUpperCase(); }
 function fxEsc(s) { return typeof escaparHtmlMarketplace === 'function' ? escaparHtmlMarketplace(String(s ?? '')) : String(s ?? ''); }
 function fxAspas(s) { return String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
@@ -4900,7 +4944,7 @@ function fxAdsRender() {
             <div class="card mt12 fx-ads-quiz">${fxQuizPergsHtml(false)}</div>
             <p class="tiny" id="fx-ads-aviso" role="alert" style="color:var(--danger);margin:12px 2px 0;min-height:18px"></p>
             <button type="button" class="btn btn-primary mt8" onclick="fxAdsEnviarQuiz(this)">Enviar quiz e publicar</button>`
-            : x.perguntas.length ? `<div class="sec"><h2>Quiz do anúncio</h2></div>${x.perguntas.map((p, i) => `<div class="card mt8"><b>${i + 1}. ${fxEsc(p.p)}</b>${p.o.map((o, k) => `<div class="flex mt8" style="gap:8px;font-size:14px;${k === x.gabarito[i] ? 'color:var(--ok);font-weight:600' : 'color:var(--muted)'}">${ic(k === x.gabarito[i] ? 'check' : 'x', 15)}<span>${fxEsc(o)}</span></div>`).join('')}</div>`).join('')}` : '';
+            : x.perguntas.length ? `<div class="sec"><h2>Quiz do anúncio</h2></div>${x.perguntas.map((p, i) => `<div class="card mt8"><b>${i + 1}. ${fxEsc(p.p)}</b>${p.o.map((o, k) => `<div class="flex mt8" style="gap:8px;font-size:14px;${k === x.gabarito[i] ? 'color:var(--ok-txt);font-weight:600' : 'color:var(--muted)'}">${ic(k === x.gabarito[i] ? 'check' : 'x', 15)}<span>${fxEsc(o)}</span></div>`).join('')}</div>`).join('')}` : '';
         w.innerHTML = `<div class="scr">${barra('Anúncio', '', 'fxAdsIr()')}<div class="body no-tab">
           <div class="flex" style="gap:14px;align-items:center"><img src="${fxEsc(x.imagemUrl)}" alt="" class="fx-ads-img g"><div class="grow" style="min-width:0"><b style="font-size:17px;display:block;margin-bottom:8px">${fxEsc(x.titulo || 'Anúncio')}</b>${fxAdsSelo(x)}</div></div>
           <div class="fx-ads-kpis mt16">${kpi('heart', 'danger', x.curtidas, x.curtidas === 1 ? 'curtida' : 'curtidas')}${kpi('bookmark', 'brand', x.salvos, x.salvos === 1 ? 'salvo' : 'salvos')}${kpi('help', 'amber', x.ganharam, x.ganharam === 1 ? 'acertou o quiz' : 'acertaram o quiz')}</div>
@@ -7840,6 +7884,7 @@ function pararRastreioGpsEntregador() {
         navigator.geolocation.clearWatch(geoRastreioWatchId);
     }
     geoRastreioWatchId = null;
+    fxCaminhoAlvo(null);
     fxGpsAlvos.forEach((a) => a.ref.off('value', a.cb));
     fxGpsAlvos.clear();
     fxBarraEntrega();
@@ -7896,28 +7941,135 @@ function fxGpsAtualizar(rotaAberta = rotaEntSheetRotaAtual) {
     fxBarraEntrega();
     if (!fxGpsAlvos.size || geoRastreioWatchId !== null || !navigator.geolocation) return;
     geoRastreioWatchId = navigator.geolocation.watchPosition(
-        (pos) => {
-            const agora = Date.now();
-            fxEntGps = { lat: pos.coords.latitude, lon: pos.coords.longitude, precisaoM: Number(pos.coords.accuracy) || 0, em: agora };
-            const vivas = [...fxGpsAlvos].filter(([, a]) => a.viva);
-            if (!vivas.length || agora - geoRastreioUltimoEnvio < GEO_RASTREIO_INTERVALO_MS) return;
-            geoRastreioUltimoEnvio = agora;
-            const payload = {
-                lat: pos.coords.latitude,
-                lng: pos.coords.longitude,
-                precisaoM: Math.round(pos.coords.accuracy || 0),
-                atualizadoEm: agora
-            };
-            vivas.forEach(([rotaId, a]) => {
-                db.ref(`usuarios/${a.lojistaUid}/rotas/${rotaId}/entregadorGeo`).set(payload).catch(() => {});
-                db.ref(`rastreioPublico/${rotaId}/entregadorGeo`).set(payload).catch(() => {});
-            });
-        },
+        (pos) => { fxGpsChegou(pos); },
         (err) => {
             console.warn('Geolocalização indisponível:', err?.message || err);
         },
         { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }
     );
+}
+// Cada posição nova: guarda, atualiza o caminho e manda para a loja e o cliente (a cada 15 s, ou já, se for pedido).
+function fxGpsChegou(pos, ja = false) {
+    const agora = Date.now();
+    const c = pos.coords;
+    fxEntGps = { lat: c.latitude, lon: c.longitude, precisaoM: Number(c.accuracy) || 0, em: agora };
+    fxCaminhoAndou({ lat: c.latitude, lng: c.longitude }, Number(c.accuracy) || 0, Number(c.speed) > 1.5 && Number.isFinite(c.heading) ? c.heading : null);
+    return fxGpsEnviar(ja);
+}
+function fxGpsEnviar(ja = false) {
+    const agora = Date.now();
+    const vivas = [...fxGpsAlvos].filter(([, a]) => a.viva);
+    if (!fxEntGps || !vivas.length || (!ja && agora - geoRastreioUltimoEnvio < GEO_RASTREIO_INTERVALO_MS)) return Promise.resolve();
+    geoRastreioUltimoEnvio = agora;
+    const payload = { lat: fxEntGps.lat, lng: fxEntGps.lon, precisaoM: Math.round(fxEntGps.precisaoM), atualizadoEm: fxEntGps.em };
+    return Promise.all(vivas.map(([rotaId, a]) => {
+        // Hora prevista: o tempo do cliente continua certo mesmo com o entregador no Waze e o GPS daqui parado.
+        const x = fxCam && fxCam.rotaId === rotaId && fxCam.chegaEm && !fxCam.chegou ? { ...payload, chegaEm: fxCam.chegaEm, para: fxCam.pacoteId } : payload;
+        return Promise.all([
+            db.ref(`usuarios/${a.lojistaUid}/rotas/${rotaId}/entregadorGeo`).set(x).catch(() => {}),
+            db.ref(`rastreioPublico/${rotaId}/entregadorGeo`).set(x).catch(() => {})
+        ]);
+    }));
+}
+// Posição de agora, já enviada. Espera no máximo 2,5 s.
+function fxGpsAgora() {
+    if (!navigator.geolocation) return Promise.resolve(null);
+    return new Promise((ok) => {
+        setTimeout(() => ok(null), 2500);
+        navigator.geolocation.getCurrentPosition(
+            (p) => { Promise.race([fxGpsChegou(p, true), new Promise((r) => setTimeout(r, 900))]).then(() => ok(fxEntGps)); },
+            () => ok(null), { enableHighAccuracy: true, maximumAge: 5000, timeout: 2400 });
+    });
+}
+// Parado no trânsito o celular não gera posição nova: confirma a mesma, para o cliente não achar que sumiu.
+setInterval(() => {
+    if (geoRastreioWatchId !== null && !document.hidden && [...fxGpsAlvos.values()].some((a) => a.viva) && Date.now() - geoRastreioUltimoEnvio > 25000) fxGpsAgora();
+}, 10000);
+// Voltou do Waze ou do Google Maps: o celular pode ter pausado o GPS. Religa e manda a posição na hora.
+document.addEventListener('visibilitychange', () => {
+    fxTelaAcesa();
+    if (document.hidden || !fxGpsAlvos.size || !navigator.geolocation) return;
+    if (geoRastreioWatchId !== null) { navigator.geolocation.clearWatch(geoRastreioWatchId); geoRastreioWatchId = null; }
+    fxGpsAtualizar();
+    fxGpsAgora();
+});
+
+// ===== [CAMINHO AO VIVO DO ENTREGADOR] (2026-12-29) =====
+// Uma consulta ao Google por corrida e outra só se ele sair do caminho. O resto é conta no aparelho.
+const FX_CAM_FORA_M = 90, FX_CAM_ESPERA_MS = 45000, FX_CAM_MAX = 6;
+let fxCam = null; // { chave, rotaId, pacoteId, destino, rota, pos, sentido, falta, chegaEm, giro, ... }
+function fxCaminhoAlvo(alvo) {
+    if (!alvo) { fxCam = null; fxTelaAcesa(); return; }
+    if (fxCam?.chave !== alvo.chave) {
+        fxCam = { ...alvo, rota: null, pos: null, ancora: null, sentido: null, andou: 0, fora: 0, pedidos: 0, pedidoEm: 0, giro: 0 };
+        if (fxEntGps && Date.now() - fxEntGps.em < 30000) fxCaminhoAndou({ lat: fxEntGps.lat, lng: fxEntGps.lon }, fxEntGps.precisaoM, null);
+    }
+    fxCaminhoPintar();
+    fxTelaAcesa();
+}
+function fxCaminhoAndou(pos, precisao, sentido) {
+    const c = fxCam;
+    if (!c) return;
+    c.pos = pos;
+    if (!c.ancora) c.ancora = pos;
+    const passo = fxMetros(c.ancora, pos);
+    if (sentido !== null) c.sentido = sentido;
+    else if (passo > Math.max(10, Math.min(30, precisao / 2))) c.sentido = fxNorte(c.ancora, pos);
+    if (passo > 10) c.ancora = pos;
+    if (!c.rota) { fxCaminhoPedir(c); return; }
+    const o = fxCaminhoOnde(c.rota, pos, c.andou);
+    c.fora = o.desvio > Math.max(FX_CAM_FORA_M, precisao * 1.5) ? c.fora + 1 : 0;
+    if (c.fora >= 2) fxCaminhoPedir(c);
+    if (!c.fora) c.andou = o.andou;
+    c.falta = o.falta + (c.fora ? o.desvio : 0);
+    c.chegaEm = Date.now() + o.seg * 1000;
+    if (o.rumo !== null && c.sentido !== null) {
+        const alvo = o.rumo - c.sentido;
+        c.giro += ((alvo - c.giro + 540) % 360 + 360) % 360 - 180; // sempre pelo lado mais curto
+    }
+    fxCaminhoPintar();
+}
+async function fxCaminhoPedir(c) {
+    if (!GOOGLE_MAPS_KEY || c.pedindo || c.pedidos >= FX_CAM_MAX || Date.now() - c.pedidoEm < FX_CAM_ESPERA_MS) return;
+    c.pedindo = true; c.pedidos += 1; c.pedidoEm = Date.now();
+    try {
+        const g = normalizarGeo(c.destino);
+        const r = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': GOOGLE_MAPS_KEY, 'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline' },
+            body: JSON.stringify({ origin: montarWaypointRota('', { lat: c.pos.lat, lon: c.pos.lng }), destination: montarWaypointRota(c.endereco, g), travelMode: 'DRIVE', routingPreference: 'TRAFFIC_UNAWARE', languageCode: 'pt-BR', units: 'METRIC' })
+        });
+        const rota = r.ok ? (await r.json())?.routes?.[0] : null;
+        const pontos = fxLinhaPontos(rota?.polyline?.encodedPolyline || '');
+        const seg = parseDurationSecondsGoogle(rota?.duration);
+        if (fxCam !== c || pontos.length < 2 || !Number.isFinite(seg)) return;
+        c.rota = fxCaminhoNovo(pontos, Number(rota.distanceMeters) || 0, seg);
+        c.andou = 0; c.fora = 0;
+        fxCaminhoAndou(c.pos, 0, null);
+        fxGpsEnviar(true);
+    } catch (err) { console.warn('Caminho:', err?.message || err); } finally { c.pedindo = false; }
+}
+function fxCaminhoPintar() {
+    const el = document.querySelector('.fx-entrega-banner');
+    const c = fxCam;
+    if (!el || !c?.rota || el.dataset.chave !== c.chave) return;
+    const por = (sel, txt) => { const n = document.querySelector(sel); if (n && n.textContent !== txt) n.textContent = txt; };
+    const min = Math.max(1, Math.round((c.chegaEm - Date.now()) / 60000));
+    por('.fx-entrega-banner .fx-cam-falta', fxFaltaTxt(c.falta));
+    por('.fx-entrega-banner .fx-cam-hora', new Date(c.chegaEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+    por('.fx-cam-resumo', `${fxFaltaTxt(c.falta)} · ${formatarDuracao(min)}`);
+    el.querySelector('.turn svg').style.transform = `rotate(${Math.round(c.giro) - 45}deg)`; // o desenho nasce virado 45° para a direita
+}
+// Tela acesa enquanto vai ao cliente: com a tela apagada o GPS também para.
+let fxTrava = null;
+async function fxTelaAcesa() {
+    try {
+        if (!fxCam || document.hidden) { const t = fxTrava; fxTrava = null; await t?.release?.(); return; }
+        if (fxTrava || !navigator.wakeLock) return;
+        fxTrava = await navigator.wakeLock.request('screen');
+        fxTrava.addEventListener('release', () => { fxTrava = null; });
+        if (!fxCam) { const t = fxTrava; fxTrava = null; await t?.release?.(); }
+    } catch (e) { fxTrava = null; }
 }
 // Barra "Entrega em andamento": fica presa ao menu, para voltar à entrega com um toque.
 // No Início não aparece, porque a rota ativa já está lá.
@@ -8534,15 +8686,15 @@ function fxEntregaHtml(d) {
         ? `<a class="btn btn-md btn-ghost" href="tel:+${telBr}" onclick="fxEntPresenca('ligar')" aria-label="Ligar">${FX.ic('phone', 18)}</a>${chatCli}<a class="btn btn-md btn-ghost" href="https://wa.me/${telBr}" target="_blank" rel="noopener" aria-label="WhatsApp">${FX.ic('whats', 18)}</a>`
         : `<button type="button" class="btn btn-md btn-ghost" onclick="fxEmBreve('Telefone do cliente não informado')">${FX.ic('phone', 18)}</button>${chatCli}<button type="button" class="btn btn-md btn-ghost" onclick="fxEmBreve('Telefone do cliente não informado')">${FX.ic('whats', 18)}</button>`;
     return `<div class="fxs fx-entrega-tela"><div class="scr fx-entrega-in">
-      <!-- ESTÁTICO — backend pendente: mapa ilustrativo e instrução de curva (precisa de navegação turn-by-turn). -->
+      <!-- ESTÁTICO — mapa ilustrativo. O cartão de cima é real (seta, distância e chegada pelo GPS). -->
       <div class="map-full">${FX.mapSVG({ h: 844, route: 'M120 560 C 140 500, 160 460, 190 420', ahead: 'M190 420 C 220 370, 280 330, 270 260', pts: [{ x: 270, y: 262, t: 'dest' }], rider: [190, 420], heading: 30, seed: 12 })}</div>
       <button type="button" class="ab-btn fx-entrega-voltar" onclick="fecharSheetRotaEntregador()" aria-label="Voltar">${FX.ic('chevL', 22)}</button>
       <button type="button" class="ab-btn fx-entrega-chat fx-chat-atalho fx-chat-cont" onclick="fxEntAbrirChat()" aria-label="Chat com o lojista" title="Chat com o lojista">${FX.ic('chat', 19)}${fxChatBadgeHtml()}</button>
-      ${d.fim ? '' : `<div class="nav-banner fx-entrega-banner"><span class="turn">${FX.ic('nav', 26)}</span><div class="grow"><b>${fxEsc(d.distancia)}</b><small>Siga até ${fxEsc(d.enderecoCurto)}</small></div><div class="center"><b class="mono" style="font-size:16px">${chegada}</b><small style="font-size:11px">chegada</small></div></div>
+      ${d.fim ? '' : `<div class="nav-banner fx-entrega-banner" data-chave="${fxEsc(d.navChave || '')}"><span class="turn">${FX.ic('nav', 26)}</span><div class="grow"><b class="fx-cam-falta">${fxEsc(d.distancia)}</b><small>Siga até ${fxEsc(d.enderecoCurto)}</small></div><div class="center"><b class="mono fx-cam-hora" style="font-size:16px">${chegada}</b><small style="font-size:11px">chegada</small></div></div>
       <a class="float-pill fx-entrega-waze" href="https://waze.com/ul?q=${destino}&navigate=yes" target="_blank" rel="noopener">${FX.ic('layers', 15)} Waze</a>`}
       <div class="sheet-in fx-entrega-sheet" ontouchstart="iniciarSwipeEntSheet(event)" ontouchend="finalizarSwipeEntSheet(event)">
         <div class="grab"></div>
-        <div class="flex between"><span class="bd bd-brand">${d.ehRetirada ? 'Retirada' : 'Parada'} ${d.indice} de ${d.total}</span><span class="tiny muted">${fxEsc(d.distancia)} · ${fxEsc(d.duracao)} · ${fxEsc(d.servico === 'Standard' ? 'Start' : d.servico)}</span></div>
+        <div class="flex between"><span class="bd bd-brand">${d.ehRetirada ? 'Retirada' : 'Parada'} ${d.indice} de ${d.total}</span><span class="tiny muted"><span class="fx-cam-resumo">${fxEsc(d.distancia)} · ${fxEsc(d.duracao)}</span> · ${fxEsc(d.servico === 'Standard' ? 'Start' : d.servico)}</span></div>
         <div class="flex mt12" style="gap:12px">${FX.av(fxIniciais(d.nome), fxHue(d.nome), 48)}<div class="grow" style="min-width:0"><b style="font-size:17px">${fxEsc(d.nome)}</b><div class="tiny muted">${fxEsc(d.endereco)}</div>${d.extra ? `<div class="tiny muted">${fxEsc(d.extra)}</div>` : ''}<div class="tiny muted">Pedido <span class="mono">#${fxEsc(fxNumPedido(d.pedidoId))}</span> · ${fxEsc(d.loja)}</div>${d.volume ? `<div class="fx-ent-volume">${FX.ic('box', 14)} ${fxEsc(d.volume)}</div>` : ''}${d.receber > 0 ? ` <div class="fx-ent-volume">${FX.ic('dollar', 14)} Cobrar o produto: ${precoParaMoeda(d.receber)}</div>` : ''}</div></div>
         ${d.obs ? `<div class="note mt12" style="background:var(--surface-2)"><span>${FX.ic('info', 18)}</span><span>“${fxEsc(d.obs)}”</span></div>` : ''}
         ${d.aCaminho ? `<div class="g3 mt12 fx-ent-contato">${contato}${d.ehRetirada ? '' : `<button type="button" class="btn btn-md btn-ghost" onclick="fxEntAbrirPainel('espera')" aria-label="Espera">${FX.ic('clock', 18)}</button>`}</div>` : ''}
@@ -9165,10 +9317,16 @@ function renderSheetRotaEntregadorConteudo() {
 
     if (window.FX) {
         const codigoFocado = document.activeElement?.id === 'fx-ent-codigo';
+        const navId = String(obterIdPacoteConfirmacao(pac) || '');
+        const navChave = `${rotaObj?.id}|${navId}|${emFaseRetirada ? 'r' : 'e'}`;
+        const indo = bloqueado && !finalizado && !devolucaoStatus && !espera.chegouEm && statusPacoteNorm !== 'CANCELADO' && statusNorm !== 'CANCELADO';
+        if (indo) fxCaminhoAlvo({ chave: navChave, rotaId: String(rotaObj?.id), pacoteId: navId, destino: emFaseRetirada ? pac?.origemGeo : pac?.destinoGeo, endereco: enderecoCompleto });
+        else if (fxCam?.chave === navChave) fxCaminhoAlvo(null);
         content.innerHTML = fxEntregaHtml({
             nome: destinatarioNome,
             endereco: enderecoCompleto,
             enderecoCurto: (enderecoCompleto || '').split(',').slice(0, 2).join(','),
+            navChave,
             extra: enderecoExtra,
             obs,
             pedidoId,
@@ -9193,6 +9351,7 @@ function renderSheetRotaEntregadorConteudo() {
             footerPrincipal,
             podeDevolver: podeSolicitarDevolucao
         });
+        fxCaminhoPintar();
         fxEntRenderPainel(codigoFocado);
     } else {
     content.innerHTML = `
@@ -10039,17 +10198,9 @@ function atualizarCodigoConfirmacaoAtual(valor) {
 const FX_CHEGOU_LONGE_KM = 0.5;
 async function fxEntLongeDoEndereco(pac) {
     const destino = normalizarGeo(pac?.destinoGeo);
-    if (!destino) return null;
-    let gps = fxEntGps && Date.now() - fxEntGps.em < 60000 ? fxEntGps : null;
-    if (!gps && navigator.geolocation) {
-        gps = await new Promise((resolve) => {
-            setTimeout(() => resolve(null), 2500);
-            navigator.geolocation.getCurrentPosition(
-                (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude, precisaoM: Number(p.coords.accuracy) || 0 }),
-                () => resolve(null), { enableHighAccuracy: true, maximumAge: 30000, timeout: 2500 });
-        });
-    }
-    if (!gps) return null;
+    // Posição fresca e já enviada: é ela que fica registrada como prova da chegada.
+    const gps = fxEntGps && Date.now() - fxEntGps.em < 15000 ? (fxGpsEnviar(true), fxEntGps) : await fxGpsAgora();
+    if (!gps || !destino) return null;
     const km = distanciaHaversineKm(gps, destino);
     return Number.isFinite(km) && km - (gps.precisaoM || 0) / 1000 > FX_CHEGOU_LONGE_KM ? km : null;
 }
@@ -11699,7 +11850,7 @@ function fxHistoricoHtml(listaRotas) {
     }).join('');
     const ganho = concl.reduce((acc, r) => acc + obterValorRepasseRota(r, Number(r.distanciaTotal || 0)), 0);
     return `<div class="flex" style="gap:8px"><div class="seg" style="flex:1">${seg}</div><button type="button" class="ab-btn fx-hist-filtro${filtrado ? ' on' : ''}" onclick="fxHistFiltrar()" aria-label="Filtros${filtrado ? ' (ativos)' : ''}">${FX.ic('filter', 18)}</button></div>
-      <div class="card mt16 flex between"><span class="muted" style="font-size:14px">Ganhos no período</span><b class="num" style="font-size:20px;color:var(--ok)">${precoParaMoeda(ganho)}</b></div>
+      <div class="card mt16 flex between"><span class="muted" style="font-size:14px">Ganhos no período</span><b class="num" style="font-size:20px;color:var(--ok-txt)">${precoParaMoeda(ganho)}</b></div>
       <div class="g3 mt12"><div class="kpi" style="padding:12px"><small>Rotas</small><b style="font-size:20px">${concl.length}</b></div><div class="kpi" style="padding:12px"><small>Entregas</small><b style="font-size:20px">${entregas}</b></div><div class="kpi" style="padding:12px"><small>Km</small><b style="font-size:20px">${km}</b></div></div>
       ${cards || `<div class="fx-mkt-vazio mt16">Nenhuma rota ${filtrado ? 'com esses filtros' : 'nesse período'}.</div>`}`;
 }
@@ -12653,7 +12804,7 @@ function fxAdmVisaoRender(d) {
             <div style="flex:1;display:flex;flex-direction:column;gap:10px;font-size:13.5px">${segs.map((s) => `<div class="flex between"><span class="flex" style="gap:8px"><i style="width:10px;height:10px;border-radius:3px;background:${s[2]}"></i>${s[0]}</span><b class="num">${num(s[1])}</b></div>`).join('')}</div></div></div>
     </div>
     <div class="adm-grid fx-adm-linha-2">
-        <div class="card fx-adm-mapa"><div class="fx-adm-mapa-fundo">${mapSVG({ w: 520, h: 320, many: pontos, seed: 15 })}</div>
+        <div class="card fx-adm-mapa"><div class="fx-adm-mapa-fundo">${mapSVG({ w: 520, h: 320, many: pontos, seed: 15, dark: false })}</div>
             <span class="float-pill" style="left:14px;top:14px"><i class="live"></i>${num(d.rotEm)} ${Number(d.rotEm) === 1 ? 'rota' : 'rotas'} ao vivo</span>
             <button type="button" class="btn btn-sm btn-dark" style="position:absolute;right:14px;bottom:14px" onclick="switchAdminTab('routes')">Abrir rotas ${ic('arrowR', 15)}</button></div>
         <div class="card"><div class="card-h"><h3>Top lojistas</h3><small>${topSub}</small></div>${topHtml}</div>
@@ -12759,7 +12910,7 @@ function fxAdmFinRender() {
         const foto = String(sq.foto || '');
         const avs = foto.length > 30 ? `<img src="${fxEsc(foto)}" alt="" style="width:32px;height:32px;border-radius:10px;object-fit:cover;flex:none">` : FX.av(fxIniciais(sq.nome), fxHue(sq.nome), 32);
         const quando = Number(sq.solicitadoEm || 0) ? fxAdmTempoRel(Number(sq.solicitadoEm)) : '';
-        return `<div class="flex" style="padding:9px 0;border-bottom:1px solid var(--line)">${avs}<div class="grow" style="min-width:0"><b style="font-size:13.5px">${fxEsc(sq.nome)}</b><div class="tiny muted">Pix ${fxEsc(String(sq.pixTipo || '').toUpperCase())}${quando ? ' · ' + quando : ''}</div><div class="tiny" style="overflow-wrap:anywhere;user-select:all">${fxEsc(sq.pixChave || 'Sem chave cadastrada')}</div>${sq.pixTitular ? `<div class="tiny muted">${fxEsc([sq.pixTitular, sq.pixInstituicao, sq.pixCidade].filter(Boolean).join(' · '))}</div>` : ''}</div><b class="num" style="font-size:14px">${brl(Number(sq.valor || 0))}</b><button type="button" class="ab-btn" style="width:32px;height:32px;border-radius:10px;color:var(--ok)" title="Marcar como pago" aria-label="Marcar como pago" onclick="marcarSaqueComoPago('${fxAspas(sq.uid)}', '${fxAspas(sq.id)}')">${FX.ic('check', 16)}</button></div>`;
+        return `<div class="flex" style="padding:9px 0;border-bottom:1px solid var(--line)">${avs}<div class="grow" style="min-width:0"><b style="font-size:13.5px">${fxEsc(sq.nome)}</b><div class="tiny muted">Pix ${fxEsc(String(sq.pixTipo || '').toUpperCase())}${quando ? ' · ' + quando : ''}</div><div class="tiny" style="overflow-wrap:anywhere;user-select:all">${fxEsc(sq.pixChave || 'Sem chave cadastrada')}</div>${sq.pixTitular ? `<div class="tiny muted">${fxEsc([sq.pixTitular, sq.pixInstituicao, sq.pixCidade].filter(Boolean).join(' · '))}</div>` : ''}</div><b class="num" style="font-size:14px">${brl(Number(sq.valor || 0))}</b><button type="button" class="ab-btn" style="width:32px;height:32px;border-radius:10px;color:var(--ok-txt)" title="Marcar como pago" aria-label="Marcar como pago" onclick="marcarSaqueComoPago('${fxAspas(sq.uid)}', '${fxAspas(sq.id)}')">${FX.ic('check', 16)}</button></div>`;
     }).join('') + (pend.length > 8 ? `<div class="tiny muted" style="padding-top:8px">+ ${pend.length - 8} saque(s)</div>` : '') : '<div class="fx-adm-vazio">Nenhum saque pendente.</div>';
     const movHtml = movs.length ? movs.slice(0, 20).map((m) => `<tr><td class="num muted">${new Date(m.ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')}</td><td><b style="font-weight:600">${fxEsc(m.desc)}</b></td><td>${fxEsc(m.quem)}</td><td>${FX.badge(m.tipo[0], m.tipo[1])}</td><td class="num" style="text-align:right;font-weight:600">${m.sinal} ${brl(m.valor)}</td></tr>`).join('') : '<tr><td colspan="5"><div class="fx-adm-vazio">Nenhuma movimentação no período.</div></td></tr>';
     box.innerHTML = `
@@ -14555,7 +14706,7 @@ function fxSaqIdInfo(id, x) {
     if (!id) return '';
     if (id.length < 32) return `<span class="muted">${id.length} de 32 caracteres</span>`;
     const erro = fxPixIdErro(id, x);
-    return erro ? `<span style="color:var(--danger)">${fxEsc(erro)}</span>` : `<span style="color:var(--ok)">Pix feito em ${fxDataHoraBr(fxPixIdHora(id))}</span>`;
+    return erro ? `<span style="color:var(--danger)">${fxEsc(erro)}</span>` : `<span style="color:var(--ok-txt)">Pix feito em ${fxDataHoraBr(fxPixIdHora(id))}</span>`;
 }
 const fxSaqDe = (k) => fxSaq.lista.find((x) => fxSaqChave(x) === k);
 function fxSaqDigitar(k, v) {
@@ -15097,6 +15248,10 @@ function fxIconeMotoViva(gm, soOnda = false) {
     const onda = (ini) => `<circle cx="48" cy="48" r="17" fill="${FX_ADM_PINO.moto}" opacity="0"><animate attributeName="r" values="17;46" dur="2.4s" begin="${ini}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".45;0" dur="2.4s" begin="${ini}s" repeatCount="indefinite"/></circle>`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">${fxSemMovimento() ? '' : onda(0) + onda(1.2)}${soOnda ? '' : `<circle cx="48" cy="48" r="17" fill="${FX_ADM_PINO.moto}" stroke="#fff" stroke-width="3"/><path d="M48 39l7 17-7-4-7 4z" fill="#fff"/>`}</svg>`;
     return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new gm.Size(96, 96), anchor: new gm.Point(48, 48) };
+}
+function fxIconeCasaViva(gm) {
+    const svg = fxIconeMotoViva(gm, true).url.replace(encodeURIComponent('</svg>'), encodeURIComponent('<circle cx="48" cy="48" r="17" fill="#6a3df0" stroke="#fff" stroke-width="3"/><path d="M39.500 48l8.500-7.500 8.500 7.500v8h-17z" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>'));
+    return { url: svg, scaledSize: new gm.Size(96, 96), anchor: new gm.Point(48, 48) };
 }
 // O pino só pulsa; em cima dele vai o veículo. Se a imagem falhar, fica a seta de sempre.
 function fxPorVeiculo(gm, pino, tipo, rumo) {
@@ -18014,7 +18169,7 @@ function fxCliDescobrirHtml() {
     const ic = FX.ic;
     const cab = `<div class="flex between" style="margin:2px 0 14px"><div><h1 class="h-lg">Descobrir</h1><p class="tiny muted" style="margin:2px 0 0">Veja ofertas e ganhe moedas</p></div><button type="button" class="coin-pill" onclick="abrirAbaCliente('moedas')">${FX.coin(22)}<span class="fx-cli-saldo">${fxCliSaldoTxt()}</span></button></div>
         <div class="chips" role="group" aria-label="Filtrar ofertas">${['Para você', 'Salvos', 'Vídeos', ...FX_PUB_CATEGORIAS].map((c) => `<button type="button" class="chip${c === fxCliCat ? ' on' : ''}" aria-pressed="${c === fxCliCat}" onclick="fxCliCategoria('${c}')">${c === 'Vídeos' ? ic('play', 13) + ' ' : c === 'Salvos' ? ic('bookmark', 13) + ' ' : ''}${c}</button>`).join('')}</div>
-        <div class="card-flat flex mt12" role="button" tabindex="0" style="background:var(--amber-soft);padding:12px 14px;gap:12px;align-items:center;cursor:pointer" onclick="abrirAbaCliente('moedas')">${FX.coin(30)}<div class="grow"><b style="font-size:14px">Missão do dia: acerte 1 quiz</b><div class="prog mt8" style="max-width:150px"><i class="${fxCliMoe.hoje > 0 ? 'on' : ''}" style="${fxCliMoe.hoje > 0 ? 'background:var(--amber)' : ''}"></i></div></div>${fxCliMoe.hoje > 0 ? `<b style="color:#8a5300;font-size:14px">+${fxCliMoe.hoje}</b>` : ''}</div>`;
+        <div class="card-flat flex mt12" role="button" tabindex="0" style="background:var(--amber-soft);padding:12px 14px;gap:12px;align-items:center;cursor:pointer" onclick="abrirAbaCliente('moedas')">${FX.coin(30)}<div class="grow"><b style="font-size:14px">Missão do dia: acerte 1 quiz</b><div class="prog mt8" style="max-width:150px"><i class="${fxCliMoe.hoje > 0 ? 'on' : ''}" style="${fxCliMoe.hoje > 0 ? 'background:var(--amber)' : ''}"></i></div></div>${fxCliMoe.hoje > 0 ? `<b style="color:var(--amber-txt);font-size:14px">+${fxCliMoe.hoje}</b>` : ''}</div>`;
     const visiveis = fxCliVisiveis();
     let corpo;
     if (fxCliDescobrirCache === null) corpo = '<div class="card center muted mt16">Carregando ofertas...</div>';
@@ -18084,13 +18239,13 @@ function fxCliFidHtml() {
     if (!fxCliFid.lojas.length || fxCliFid.uid !== (obterClienteAuth().currentUser?.uid || '')) return '';
     return `<div class="sec"><h2>Frete grátis por compras</h2></div><div class="card" style="padding:4px 16px">${fxCliFid.lojas.map((l) => {
         const falta = l.meta - l.compras;
-        return `<div class="mission">${FX.tile('truck', l.premios ? 'ok' : 'brand')}<div class="grow"><b style="font-size:14.5px">${fxEsc(l.loja)}</b>${l.premios ? '<small class="tiny" style="display:block;color:var(--ok)">Avise a loja na próxima compra</small>' : `<div class="prog mt8" aria-hidden="true"><i class="on" style="flex:${l.compras || 0.001}"></i><i style="flex:${falta}"></i></div><small class="tiny muted">${falta === 1 ? 'Falta 1 compra' : `Faltam ${falta} compras`}</small>`}</div>${l.premios ? FX.badge('Frete grátis', 'ok') : `<b class="num" style="font-size:14px">${l.compras}/${l.meta}</b>`}</div>`;
+        return `<div class="mission">${FX.tile('truck', l.premios ? 'ok' : 'brand')}<div class="grow"><b style="font-size:14.5px">${fxEsc(l.loja)}</b>${l.premios ? '<small class="tiny" style="display:block;color:var(--ok-txt)">Avise a loja na próxima compra</small>' : `<div class="prog mt8" aria-hidden="true"><i class="on" style="flex:${l.compras || 0.001}"></i><i style="flex:${falta}"></i></div><small class="tiny muted">${falta === 1 ? 'Falta 1 compra' : `Faltam ${falta} compras`}</small>`}</div>${l.premios ? FX.badge('Frete grátis', 'ok') : `<b class="num" style="font-size:14px">${l.compras}/${l.meta}</b>`}</div>`;
     }).join('')}</div>`;
 }
 function fxCliExtratoLinha(m) {
     const quando = new Date(Number(m.em || 0)).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const v = Number(m.valor || 0);
-    const num = `<span class="row-r num" style="${v > 0 ? 'color:var(--ok)' : ''}">${v > 0 ? '+' : '−'} ${Math.abs(v).toLocaleString('pt-BR')}</span>`;
+    const num = `<span class="row-r num" style="${v > 0 ? 'color:var(--ok-txt)' : ''}">${v > 0 ? '+' : '−'} ${Math.abs(v).toLocaleString('pt-BR')}</span>`;
     if (m.tipo === 'troca') return FX.row(FX.tile('gift', 'danger'), fxEsc(`Troca · ${m.titulo || 'Recompensa'}`), `${quando} · ${{ aprovada: 'concluída', recusada: 'recusada, moedas devolvidas' }[m.status] || (m.loja ? `código <b class="mono">${fxEsc(m.protocolo || '')}</b>` : 'em análise')}`, num);
     if (m.tipo === 'estorno') return FX.row(FX.tile('gift', 'ok'), fxEsc(`Devolução · ${m.titulo || 'Recompensa'}`), quando, num);
     return FX.row(FX.tile('help', 'amber'), fxEsc(`Quiz · ${m.titulo || 'Anúncio'}`), quando, num);
@@ -19045,6 +19200,15 @@ function iniciarCronometroEsperaCliente(espera, aoVirar) {
 // TODA a regra continua em renderConteudoRastreioPublico (prazo, paradas, espera, entrega na
 // porta, pagamento Pix/dinheiro, código liberado/bloqueado, coleta reversa). Aqui só o desenho.
 // Minutos até o cliente e paradas antes da dele. Só há previsão com a rota em andamento.
+const FX_ETA_TOLERA_MS = 180000; // passou 3 min da hora e nada: para de prometer minuto
+// O tempo desce sozinho, mesmo sem posição nova (entregador com o Waze aberto).
+setInterval(() => {
+    const el = document.querySelector('.fx-rastreio-grande[data-chega]');
+    if (!el || document.hidden) return;
+    const falta = Number(el.dataset.chega) - Date.now();
+    const txt = falta < -FX_ETA_TOLERA_MS ? 'A caminho' : formatarDuracao(Math.max(1, Math.round(falta / 60000)));
+    if (el.textContent !== txt) el.textContent = txt;
+}, 15000);
 function fxRastreioEta(dados, pacoteId) {
     const nada = { min: null, antes: 0 };
     const pac = dados?.pacotes?.[pacoteId];
@@ -19058,7 +19222,14 @@ function fxRastreioEta(dados, pacoteId) {
     const g = dados.entregadorGeo;
     if (minha === prox && g && Number.isFinite(Number(pac.geo?.lat)) && Number.isFinite(Number(pac.geo?.lon))) {
         const km = distanciaHaversineKm({ lat: g.lat, lon: g.lng }, pac.geo);
-        if (Number.isFinite(km)) return { min: Math.max(1, Math.round((km / 22) * 60)), antes };
+        const fim = (ms) => ({ min: Date.now() > ms + FX_ETA_TOLERA_MS ? null : Math.max(1, Math.round((ms - Date.now()) / 60000)), antes });
+        // Hora prevista pelo caminho real; sem ela, linha reta contada desde a última posição.
+        if (Number(g.chegaEm) > 0 && String(g.para) === String(pacoteId)) return fim(Number(g.chegaEm));
+        if (Number.isFinite(km)) return fim((Number(g.atualizadoEm) || Date.now()) + (km / 22) * 3600000);
+    }
+    // Paradas antes: chegada prevista na parada de agora + o tempo médio de cada uma até a dele.
+    if (antes > 0 && Number(g?.chegaEm) > 0 && Number(dados.duracaoMin) > 0 && dados.pacotes[g.para] && !['ENTREGUE', 'DEVOLVIDO'].includes(dados.pacotes[g.para].status)) {
+        return { min: Math.max(1, Math.round(Math.max(0, Number(g.chegaEm) - Date.now()) / 60000 + (antes * Number(dados.duracaoMin)) / paradas.length)), antes };
     }
     if (minha >= 0 && Number(dados.duracaoMin) > 0) return { min: Math.max(1, Math.round(((minha + 1) / paradas.length) * Number(dados.duracaoMin))), antes };
     return { min: null, antes };
@@ -19075,10 +19246,19 @@ function fxRecebiPedido() {
     fxDialogo({ titulo: 'Já está com o pacote?', texto: `Falta o entregador ${fxRec.codigoEntrega ? 'digitar seu código' : 'confirmar no app dele'}.`, botaoOk: 'Entendi', tom: 'brand', icone: 'box' });
 }
 // Mapa real do cliente: a mesma peça do mapa é reaproveitada a cada atualização, para o entregador deslizar sem recarregar.
-function fxRastreioMapa(conteudo, antigo, geo, destino, veiculo) {
+function fxRastreioMapa(conteudo, antigo, geo, destino, veiculo, chave, aviso) {
     let el = conteudo.querySelector('.fx-rastreio-mapa[data-vivo]');
     if (!el) return;
     if (antigo) { el.replaceWith(antigo); el = antigo; }
+    fxMapaFrescor(el, geo, {
+        chave, destino: () => destino, texto: () => aviso,
+        pintar: (velho, txt) => {
+            let n = el.querySelector(':scope > .fx-mapa-aviso');
+            if (!velho) { n?.remove(); return; }
+            if (!n) { n = document.createElement('span'); n.className = 'fx-mapa-aviso'; n.setAttribute('role', 'status'); el.appendChild(n); }
+            if (n.textContent !== txt) n.textContent = txt;
+        }
+    });
     window.fxMapaRealEm(el, { geo, zoom: 15, moto: true, destino, veiculo }).then((ok) => {
         if (ok || !el.isConnected) return;
         const src = `https://www.google.com/maps?q=${Number(geo.lat)},${Number(geo.lng)}&z=15&output=embed`;
@@ -19307,7 +19487,7 @@ function fxRastreioHtml(d) {
         ${chegou ? '' : '<div class="grab"></div>'}
         <div class="flex" style="gap:12px">${FX.av(fxIniciais(loja), fxHue(loja), 44)}<div class="grow"><small class="tiny muted">Pedido de ${fxEsc(loja)}</small><b style="display:block;font-size:15px">${d.codigoPedido ? `<span class="mono">#${fxEsc(d.codigoPedido)}</span> · ` : ''}Olá, ${fxEsc(String(d.destinatario).split(' ')[0])}!</b></div></div>
         ${chegou ? `<div class="center mt16"><h1 class="h-lg">${fxEsc(d.entregador ? d.entregador.split(' ')[0] : 'O entregador')} chegou!</h1><p class="lead" style="margin-top:4px">${d.endereco ? 'Ele está em ' + fxEsc(d.endereco) + '.' : 'Ele está no seu endereço.'}</p></div>${quem}`
-            : `<div class="card-flat mt16 fx-rastreio-eta"><small class="muted">${d.etaMin ? (d.ehColeta ? 'Busca em' : 'Chega em') : 'Status'}</small><div class="fx-rastreio-grande">${fxEsc(grande)}</div><small class="muted">${fxEsc(sub || d.statusTexto || '')}</small></div>`}
+            : `<div class="card-flat mt16 fx-rastreio-eta"><small class="muted">${d.etaMin ? (d.ehColeta ? 'Busca em' : 'Chega em') : 'Status'}</small><div class="fx-rastreio-grande"${d.etaMin ? ` data-chega="${Date.now() + d.etaMin * 60000}"` : ''}>${fxEsc(grande)}</div><small class="muted">${fxEsc(sub || d.statusTexto || '')}</small></div>`}
         ${chegou && !d.cancelado ? `<div class="fx-aqui mt16">${d.aquiEm ? `<span>${ic('check', 18)}</span><p><b>Você avisou às ${fxHora(d.aquiEm)}.</b> ${d.taxaPendente ? 'Pague a taxa para ver o código novo.' : 'Vá até a porta e passe o código.'}</p>${d.tempoParado ? '' : '<button type="button" class="link" onclick="fxEstouAqui(this)">Avisar de novo</button>'}` : `<p>${d.tempoParado ? '<b>O entregador já viu você.</b> O tempo de espera parou. ' + (d.taxaPendente ? 'Pague a taxa para ver o código novo.' : 'Passe o código para receber.') + '</p>' : d.tempoGratis ? '<b>O entregador está na porta.</b><br>Código para receber seu pedido.</p>' : '<b>O entregador está na porta.</b> Avise que você já está indo.</p><button type="button" class="btn btn-md btn-ok" onclick="fxEstouAqui(this)">Estou aqui</button>'}`}</div>` : ''}
         ${d.naoReconhecidoEm && !d.cancelado ? `<div class="note amber mt12"><span>Você avisou a loja que não fez este pedido.</span></div>` : ''}
         ${d.legado ? `<div class="fx-rastreio-legado mt12">${d.legado}</div>` : ''}
@@ -19546,7 +19726,7 @@ function renderConteudoRastreioPublico(dados, pacoteId, rotaId, conteudoOverride
             if (!souAProximaParada && paradas.length > 1) {
                 statusTexto = `${nomeEnt} está em rota fazendo outras coletas antes da sua.`;
             } else if (souAProximaParada && etaMin) {
-                statusTexto = `${nomeEnt} está indo até você nos próximos ${formatarDuracao(etaMin)} pra buscar seu pedido. Fique atento!`;
+                statusTexto = `${nomeEnt} está indo buscar seu pedido. Fique atento!`;
             } else {
                 statusTexto = `${nomeEnt} está a caminho para buscar com você.`;
             }
@@ -19567,7 +19747,7 @@ function renderConteudoRastreioPublico(dados, pacoteId, rotaId, conteudoOverride
         } else if (!souAProximaParada && paradas.length > 1) {
             statusTexto = `${nomeEnt} está em rota fazendo outras entregas antes da sua.`;
         } else if (souAProximaParada && etaMin) {
-            statusTexto = `${nomeEnt} está indo até você nos próximos ${formatarDuracao(etaMin)}. Fique atento!`;
+            statusTexto = `${nomeEnt} está indo até você. Fique atento!`;
         } else {
             statusTexto = `${nomeEnt} está a caminho com o seu pedido.`;
         }
@@ -19914,7 +20094,11 @@ function renderConteudoRastreioPublico(dados, pacoteId, rotaId, conteudoOverride
             legado: (codigoPronto ? [codigoHtml, esperaAvisoHtml, cronometroClienteHtml, subirHtml, pagamentoPendenciasHtml] : [esperaAvisoHtml, cronometroClienteHtml, subirHtml, pagamentoPendenciasHtml, codigoHtml]).join(''),
             logado: !!clienteDadosAtual
         });
-        if (geo && geo.lat && geo.lng) fxRastreioMapa(conteudo, mapaAntigo, geo, pacoteInfo.geo, dados.veiculoTipo);
+        const antes = minhaParadaIdx >= 0 && idxProximaParadaPendente >= 0 ? minhaParadaIdx - idxProximaParadaPendente : 0;
+        const aviso = !dados.coletaConfirmada && !ehColetaReversaTexto ? 'Entregador indo à loja'
+            : Number(pacoteInfo.aCaminhoEm) > 0 ? 'Entregador indo até você'
+                : antes > 0 ? `${antes} ${antes === 1 ? 'parada' : 'paradas'} antes da sua` : 'Você é o próximo';
+        if (geo && geo.lat && geo.lng) fxRastreioMapa(conteudo, mapaAntigo, geo, pacoteInfo.geo, dados.veiculoTipo, `${rotaId}|${pacoteId}`, aviso);
         else if (statusNorm === 'EM_ROTA') {
             // Sem GPS: a moto fica no trecho da etapa atual (indo à loja, com o pacote, vindo para cá).
             const naVez = Number(pacoteInfo.aCaminhoEm) > 0;
@@ -20936,7 +21120,7 @@ function fxPubPedidoAbrir(id) {
         <b style="font-size:18px">${fxEsc(x.titulo)}</b><p class="tiny muted" style="margin:4px 0 0">${fxEsc(x.loja || '')} · ${fxMidRotulo(x)}${x.duracao ? ' de ' + fxMidDur(x.duracao) : ''} · ${fxEsc(String(x.formato || '4/5').replace('/', ':'))}${x.categoria ? ' · ' + fxEsc(x.categoria) : ''}</p>
         ${x.linkUrl ? `<p class="tiny" style="margin:10px 0 0;overflow-wrap:anywhere"><a class="link" href="${fxEsc(/^https?:\/\//i.test(x.linkUrl) ? x.linkUrl : '')}" target="_blank" rel="noopener noreferrer">${fxEsc(x.linkUrl)}</a></p>` : ''}
         ${x.cupom?.codigo ? `<p class="tiny" style="margin:10px 0 0">Cupom <b class="mono">${fxEsc(x.cupom.codigo)}</b> ${fxEsc(x.cupom.texto || '')}</p>` : ''}
-        ${pergs.map((p, i) => `<div class="card mt12" style="padding:12px 14px"><b style="font-size:14px">${i + 1}. ${fxEsc(p.p)}</b>${Object.values(p.o || {}).map((o, k) => `<div class="flex mt8" style="gap:8px;font-size:13.5px;${k === Number(certas[i]) ? 'color:var(--ok);font-weight:600' : 'color:var(--muted)'}">${FX.ic(k === Number(certas[i]) ? 'check' : 'x', 14)}<span>${fxEsc(o)}</span></div>`).join('')}</div>`).join('')}
+        ${pergs.map((p, i) => `<div class="card mt12" style="padding:12px 14px"><b style="font-size:14px">${i + 1}. ${fxEsc(p.p)}</b>${Object.values(p.o || {}).map((o, k) => `<div class="flex mt8" style="gap:8px;font-size:13.5px;${k === Number(certas[i]) ? 'color:var(--ok-txt);font-weight:600' : 'color:var(--muted)'}">${FX.ic(k === Number(certas[i]) ? 'check' : 'x', 14)}<span>${fxEsc(o)}</span></div>`).join('')}</div>`).join('')}
         <div class="fld-2 mt16">${campo('fx-quiz-moedas', 'Moedas por acerto', 10, 500)}${campo('fx-quiz-limite', 'Limite de clientes', 100, 1000000)}</div><p class="tiny muted" id="fx-quiz-custo" style="margin:0"></p>
         <label class="fld mt12"><span class="fld-l">Motivo, se for negar</span><span class="inp"><input id="fx-ped-motivo" maxlength="160" placeholder="A loja vê este texto"></span></label></div></div>
       <p class="fx-pub-status" id="fx-pub-status" role="status"></p>
@@ -23239,7 +23423,7 @@ function renderClientesSelector(filtro = '') {
                 ${fxSwBotoes({ editar: `abrirEditarCliente('${c.id}')`, excluir: `excluirClienteComDesfazer('${c.id}')` })}
                 <button type="button" class="fx-swipe-c selector-cliente-card" data-client-id="${c.id}"
                         onclick="handleSelectorCardClick(event, '${c.id}', '${nomeEsc}', '${endEsc}', '${whatsEsc}')">
-                    <div class="row">${avatar}<div class="row-m"><b>${fxEsc(c.nome || 'Cliente')}</b><small>${fxEsc(formatEnderecoDisplay(c.endereco) || 'Sem endereço')}</small><small class="flex" style="gap:5px;color:var(--ok);font-weight:600">${FX.ic('whats', 13)}${fxEsc(c.whatsapp || '')}</small></div>${c.frequente ? FX.badge('Frequente', 'amber') : ''}${FX.ic('chevR', 18)}</div>
+                    <div class="row">${avatar}<div class="row-m"><b>${fxEsc(c.nome || 'Cliente')}</b><small>${fxEsc(formatEnderecoDisplay(c.endereco) || 'Sem endereço')}</small><small class="flex" style="gap:5px;color:var(--ok-txt);font-weight:600">${FX.ic('whats', 13)}${fxEsc(c.whatsapp || '')}</small></div>${c.frequente ? FX.badge('Frequente', 'amber') : ''}${FX.ic('chevR', 18)}</div>
                 </button>
             </div>
         `;
@@ -24863,7 +25047,8 @@ function alternarAccordionDocumentoEntregador(chave) {
 // "Dados pessoais" pede o CPF (usuarios/{uid}/cpf), que o console compara com a CNH.
 // A linha "Chave Pix" saiu daqui (pedido do dono 2026-12-10): já existe no Perfil, logo abaixo de Documentos.
 let fxDocSel = '';
-const FX_DOC_SUB = { comprovanteEndereco: 'Conta de luz, água ou internet', cnh: 'Frente e verso, dentro da validade', docVeiculo: 'CRLV atualizado', selfie: 'Rosto e CNH visíveis' };
+const FX_DOC_SUB = { comprovanteEndereco: 'Conta de luz ou água', cnh: 'Frente e verso', docVeiculo: 'CRLV atualizado', selfie: 'Rosto e CNH visíveis' };
+const FX_DOC_CURTO = { comprovanteEndereco: 'Endereço', docVeiculo: 'Veículo', selfie: 'Selfie' };
 const FX_DOC_ICONE = { comprovanteEndereco: 'home', cnh: 'file', docVeiculo: 'moto', selfie: 'camera' };
 function fxDocsHtml(docs, nome) {
     const todos = DOCUMENTOS_ENTREGADOR_TIPOS;
@@ -24876,7 +25061,7 @@ function fxDocsHtml(docs, nome) {
     const tom = (st) => st === 'aprovado' ? 'ok' : st === 'pendente' ? 'amber' : st === 'rejeitado' ? 'danger' : 'brand';
     const linhaReal = (t) => {
         const st = docs[t.chave]?.status || '';
-        return `<div class="row fx-doc-row${fxDocSel === t.chave ? ' sel' : ''}" onclick="fxDocSelecionar('${t.chave}')">${FX.tile(FX_DOC_ICONE[t.chave] || 'file', tom(st))}<div class="row-m"><b>${fxEsc(t.label)}</b><small>${fxEsc(FX_DOC_SUB[t.chave] || '')}</small></div>${bd(st)}</div>`;
+        return `<div class="row fx-doc-row${fxDocSel === t.chave ? ' sel' : ''}" onclick="fxDocSelecionar('${t.chave}')">${FX.tile(FX_DOC_ICONE[t.chave] || 'file', tom(st))}<div class="row-m"><b>${fxEsc(FX_DOC_CURTO[t.chave] || t.label)}</b><small>${fxEsc(FX_DOC_SUB[t.chave] || '')}</small></div>${bd(st)}</div>`;
     };
     const porChave = Object.fromEntries(todos.map((t) => [t.chave, t]));
     const sel = porChave[fxDocSel];
@@ -25665,7 +25850,7 @@ function renderExtratoPagamento(transacoes = []) {
             <div class="row" style="cursor:pointer" data-ts="${Number(item?.criadoEm || 0)}" data-cred="${isCredito ? 1 : 0}" onclick="abrirDetalheTransacaoExtrato('${idEsc}')">
                 ${FX.tile(icone, tom)}
                 <div class="row-m"><b>${escapeHtmlChat(titulo)}</b><small>${formatarDataExtrato(item?.criadoEm)}${qtdTx ? ` · ${qtdTx} ${qtdTx === 1 ? 'entrega' : 'entregas'}` : ''}</small></div>
-                <span class="row-r num" style="${isCredito ? 'color:var(--ok)' : ''}">${isCredito ? '+' : '−'} ${precoParaMoeda(Number(item?.valor || 0))}</span>
+                <span class="row-r num" style="${isCredito ? 'color:var(--ok-txt)' : ''}">${isCredito ? '+' : '−'} ${precoParaMoeda(Number(item?.valor || 0))}</span>
             </div>
         `;
     }).join('');
@@ -25750,7 +25935,7 @@ function abrirDetalheTransacaoExtrato(id) {
         fxAlvo.innerHTML = `
             <div class="center" style="padding:6px 0 14px">
                 ${FX.tile(isCredito ? 'arrowDown' : 'receipt', isCredito ? 'ok' : 'brand')}
-                <div class="num" style="font-size:34px;font-weight:750;letter-spacing:-.04em;margin-top:10px;${isCredito ? 'color:var(--ok)' : ''}">${isCredito ? '+' : '−'} ${valorTxt}</div>
+                <div class="num" style="font-size:34px;font-weight:750;letter-spacing:-.04em;margin-top:10px;${isCredito ? 'color:var(--ok-txt)' : ''}">${isCredito ? '+' : '−'} ${valorTxt}</div>
                 <small class="muted">${escaparHtmlMarketplace(item?.descricao || (isCredito ? 'Crédito' : 'Débito'))}</small>
             </div>
             <div class="card">
@@ -27062,7 +27247,7 @@ function abrirModalMetaDiaEntregador() {
       <div class="grab"></div><div class="sheet-h"><h2 class="h-md">Meta de hoje</h2><button type="button" class="ab-btn" onclick="fxMetaFechar()" aria-label="Fechar">${FX.ic('x', 18)}</button></div>
       ${d.alvo ? `<div class="fx-meta-sit"><div class="fx-meta-l"><b class="fx-meta-v">${precoParaMoeda(fxMeta.ganho)}</b><span>${d.pct}% da meta</span></div><span class="fx-meta-bar"><i style="width:${d.pct}%"></i></span><p>${fxMetaDica(d)}</p></div>` : ''}
       ${fxMeta.aceitas.length ? `<div class="fx-meta-tit"><b>Suas rotas aceitas</b><span>${precoParaMoeda(fxMeta.aReceber)} a receber</span></div><div class="list fx-meta-rotas">${fxMeta.aceitas.map((r) => `<button type="button" class="row" onclick="fxMetaFechar();abrirSheetRotaEntregadorHome('${fxEsc(fxAspas(r.id))}')"><span class="row-m"><b class="mono">${fxEsc(r.id)}</b><small>${r.totalPacotes} ${Number(r.totalPacotes) === 1 ? 'entrega' : 'entregas'} · em andamento</small></span><b>${precoParaMoeda(r.totalValor || 0)}</b></button>`).join('')}</div>` : ''}
-      ${d.rotas.length ? `<div class="fx-meta-tit"><b>Rotas sugeridas</b><span>Ainda não aceitas</span></div><div class="list fx-meta-rotas">${d.rotas.map((x) => `<button type="button" class="row" onclick="fxMetaFechar();abrirSheetBuscaRota('${fxEsc(fxAspas(x.r.id))}','${fxEsc(fxAspas(x.r.lojistaUid))}')"><span class="row-m"><b class="mono">${fxEsc(x.r.id)}</b><small>${x.c.pedidos} ${x.c.pedidos === 1 ? 'entrega' : 'entregas'} · cerca de ${formatarDuracao(x.c.minutos)}</small></span><b style="color:var(--ok)">${precoParaMoeda(x.v)}</b></button>`).join('')}</div>` : ''}
+      ${d.rotas.length ? `<div class="fx-meta-tit"><b>Rotas sugeridas</b><span>Ainda não aceitas</span></div><div class="list fx-meta-rotas">${d.rotas.map((x) => `<button type="button" class="row" onclick="fxMetaFechar();abrirSheetBuscaRota('${fxEsc(fxAspas(x.r.id))}','${fxEsc(fxAspas(x.r.lojistaUid))}')"><span class="row-m"><b class="mono">${fxEsc(x.r.id)}</b><small>${x.c.pedidos} ${x.c.pedidos === 1 ? 'entrega' : 'entregas'} · cerca de ${formatarDuracao(x.c.minutos)}</small></span><b style="color:var(--ok-txt)">${precoParaMoeda(x.v)}</b></button>`).join('')}</div>` : ''}
       <div class="fld-2 mt16"><label class="fld"><span class="fld-l">Quanto quer ganhar</span><span class="inp"><em class="pre">R$</em><input id="meta-dia-alvo-ganhos" inputmode="decimal" autocomplete="off" placeholder="150,00" value="${d.alvo ? d.alvo.toFixed(2).replace('.', ',') : ''}"></span></label>
       <label class="fld"><span class="fld-l">Trabalhar até</span><span class="inp"><input id="meta-dia-hora" type="time" value="${d.hora}"></span></label></div>
       <button type="submit" class="btn btn-primary mt16">Salvar meta</button></form>`;
@@ -27192,7 +27377,7 @@ async function avisarClienteStatusWhatsapp(whatsapp, nome, statusLabel, token) {
 const fxTrkVivo = { rotaId: '', ref: null, assinatura: '' };
 function fxTrkVivoParar() {
     if (fxTrkVivo.ref) fxTrkVivo.ref.off('value', fxTrkVivo.cb);
-    Object.assign(fxTrkVivo, { rotaId: '', ref: null, assinatura: '' });
+    Object.assign(fxTrkVivo, { rotaId: '', ref: null, assinatura: '', dados: null });
 }
 function fxTrkVivoLigar(rotaId) {
     if (fxTrkVivo.rotaId === String(rotaId)) return;
@@ -27202,12 +27387,46 @@ function fxTrkVivoLigar(rotaId) {
     fxTrkVivo.cb = (snap) => {
         const d = snap.val();
         if (!d) return;
+        fxTrkVivo.dados = d;
+        fxTrkEta();
+        fxFrescor.forEach((a, el) => { if (el.id === 'track-loja-map-wrap') fxFrescorVer(el, a); });
         const nova = JSON.stringify([d.statusRota, !!d.coletaConfirmada, d.entregadorNome || '', Object.entries(d.pacotes || {}).map(([id, p]) => [id, p?.status, !!p?.entregadorChegou])]);
         const antes = fxTrkVivo.assinatura;
         fxTrkVivo.assinatura = nova;
         if (antes && antes !== nova && String(trackLojaIdAtual) === String(rotaId)) abrirModalTrackingLoja(rotaId);
     };
     fxTrkVivo.ref.on('value', fxTrkVivo.cb, () => {});
+}
+// A loja vê a mesma previsão do cliente, e ela desce sozinha.
+function fxTrkEta() {
+    const el = document.getElementById('fx-trk-eta');
+    const id = el?.dataset.pac, d = fxTrkVivo.dados;
+    if (!id || !d?.pacotes?.[id] || document.hidden) return;
+    const eta = (x) => {
+        const p = window.pacotesRaizCache?.[getUsuarioIdAtual()]?.[x];
+        return fxRastreioEta({ ...d, pacotes: { ...d.pacotes, [x]: { ...d.pacotes[x], geo: d.tipoFluxo === 'coleta_reversa' ? p?.origemGeo : p?.destinoGeo } } }, x).min;
+    };
+    const chegou = d.pacotes[id].entregadorChegou;
+    const min = chegou ? null : eta(id);
+    const txt = chegou ? '<b style="color:var(--ink)">No endereço</b>' : min ? `Chega em <b style="color:var(--ink)">${formatarDuracao(min)}</b>` : '<b style="color:var(--ink)">A caminho</b>';
+    if (el.dataset.txt !== txt) { el.dataset.txt = txt; el.innerHTML = txt; }
+    document.querySelectorAll('#track-loja-timeline time[data-pac]').forEach((t) => {
+        const m = d.pacotes[t.dataset.pac] ? (t.dataset.pac === id ? min : eta(t.dataset.pac)) : null;
+        if (m) t.textContent = `~${fxHora(Date.now() + m * 60000)}`;
+    });
+}
+setInterval(fxTrkEta, 15000);
+// Para onde o entregador vai agora, visto pela loja.
+function fxTrkAlvo() {
+    const d = fxTrkVivo.dados;
+    if (!d) return { texto: 'Entregador em rota', geo: null };
+    const reversa = d.tipoFluxo === 'coleta_reversa';
+    const ent = Object.entries(d.pacotes || {}).find(([, p]) => p?.status !== 'ENTREGUE' && (Number(p?.aCaminhoEm) > 0 || p?.entregadorChegou));
+    const p = ent && window.pacotesRaizCache?.[getUsuarioIdAtual()]?.[ent[0]];
+    const nome = String(p?.destinatario || 'o cliente').split(' ')[0];
+    if (ent) return { texto: ent[1].entregadorChegou ? (p?.destinatario ? `No endereço de ${nome}` : 'No endereço do cliente') : `Indo até ${nome}`, geo: ent[1].geo || (reversa ? p?.origemGeo : p?.destinoGeo) };
+    if (!d.coletaConfirmada && !reversa) return { texto: 'Indo à loja', geo: window.usuarioLogado?.endereco?.geo };
+    return { texto: 'Entregador em rota', geo: null };
 }
 async function abrirModalTrackingLoja(rotaId) {
     if (!rotaId) return;
@@ -27335,8 +27554,9 @@ async function abrirModalTrackingLoja(rotaId) {
         const fxDireita = fxProxEta
             ? `Chega em <b style="color:var(--ink)">${Math.max(1, Math.round((fxProxEta - fxAgora) / 60000))} min</b>`
             : `Entregues <b style="color:var(--ink)">${fxEntregues} de ${fxTotal}</b>`;
+        const fxPacProx = fxProx >= 0 && fxColetado && fxStRota === 'EM_ROTA' ? String(obterIdPacoteConfirmacao(fxLista[fxProx] || {}) || '') : '';
         timelineEl.innerHTML = `
-            <div class="card-flat mt16" style="padding:14px"><div class="flex between"><b>${fxTitulo}</b><span class="tiny muted">${fxDireita}</span></div>
+            <div class="card-flat mt16" style="padding:14px"><div class="flex between"><b>${fxTitulo}</b><span class="tiny muted" id="fx-trk-eta" data-pac="${fxEsc(fxPacProx)}">${fxDireita}</span></div>
                 <div class="prog mt12">${fxLista.map((p, i) => `<i class="${fxConcluido(p) ? 'on' : (i === fxProx && fxColetado ? 'now' : '')}" style="cursor:pointer" onclick="mostrarInfoParadaTrackingLoja(${i}, ${i + 1})"></i>`).join('')}</div></div>
             <div class="tl mt20">
                 <div class="tl-i ${fxColetado ? 'done' : (fxStRota === 'EM_ROTA' ? 'now' : '')}"><span class="tl-d">${fxColetado ? FX.ic('check', 13) : FX.ic('store', 13)}</span><div><b>Coleta · ${escaparHtmlMarketplace(fxLoja)}</b><small>${fxColetado ? `${fxTotal} ${fxTotal === 1 ? 'pacote conferido' : 'pacotes conferidos'}` : 'Aguardando retirada'}</small></div><time>${fxHora(rota?.coletaConfirmadaEm)}</time></div>
@@ -27346,10 +27566,11 @@ async function abrirModalTrackingLoja(rotaId) {
                     const volta = fxVolta(p);
                     const eta = volta || feito ? 0 : fxEtaParada(Math.max(0, fxPend.indexOf(i)));
                     const sub = volta ? volta : feito ? (sn === 'CANCELADO' ? 'Cancelado' : 'Entregue · código confirmado') : (p?.destinoEndereco || p?.destinoCompleto || '--');
-                    return `<div class="tl-i ${feito ? 'done' : (i === fxProx && fxColetado ? 'now' : '')}" style="cursor:pointer" onclick="mostrarInfoParadaTrackingLoja(${i}, ${i + 1})"><span class="tl-d">${volta ? FX.ic('box', 13) : feito ? FX.ic('check', 13) : i + 1}</span><div style="min-width:0"><b>${escaparHtmlMarketplace(p?.destinatario || 'Cliente')}</b><small>${escaparHtmlMarketplace(sub)}</small></div><time>${volta ? fxHora(p?.devolvidoEm) : feito ? fxHora(p?.entregueEm) : (eta ? `~${fxHora(eta)}` : '')}</time></div>`;
+                    return `<div class="tl-i ${feito ? 'done' : (i === fxProx && fxColetado ? 'now' : '')}" style="cursor:pointer" onclick="mostrarInfoParadaTrackingLoja(${i}, ${i + 1})"><span class="tl-d">${volta ? FX.ic('box', 13) : feito ? FX.ic('check', 13) : i + 1}</span><div style="min-width:0"><b>${escaparHtmlMarketplace(p?.destinatario || 'Cliente')}</b><small>${escaparHtmlMarketplace(sub)}</small></div><time${volta || feito ? '' : ` data-pac="${fxEsc(String(obterIdPacoteConfirmacao(p || {}) || ''))}"`}>${volta ? fxHora(p?.devolvidoEm) : feito ? fxHora(p?.entregueEm) : (eta ? `~${fxHora(eta)}` : '')}</time></div>`;
                 }).join('')}
             </div>
         `;
+        fxTrkEta();
     }
 
     // Entregador
@@ -27601,6 +27822,7 @@ function pararListenerGeoTrackingLoja() {
     }
     geoTrackingListenerRef = null;
     geoTrackingListenerCb = null;
+    fxFrescor.delete(document.getElementById('track-loja-map-wrap'));
 }
 
 function iniciarListenerGeoTrackingLoja(lojistaUid, rotaId, veiculo) {
@@ -27665,18 +27887,19 @@ function atualizarMapaTrackingLoja(geo, veiculo = '') {
     // Mapa da API (se ajusta ao quadro e só move o pino a cada leitura do GPS, sem piscar);
     // se a API falhar, cai no mapa embutido.
     const novoSrc = `https://www.google.com/maps?q=${lat},${lng}&z=15&output=embed`;
+    fxMapaFrescor(wrap, geo, {
+        chave: String(trackLojaIdAtual), destino: () => fxTrkAlvo().geo, texto: () => fxTrkAlvo().texto,
+        pintar: (velho, txt) => {
+            status.hidden = !velho;
+            if (status.textContent !== txt) status.textContent = txt;
+            const vivo = document.getElementById('track-loja-vivo');
+            if (vivo) vivo.hidden = velho;
+        }
+    });
     window.fxMapaRealEm(wrap, { geo: { lat, lng }, zoom: 15, moto: true, veiculo }).then((ok) => {
         if (ok) { frame.removeAttribute('src'); frame.dataset.src = ''; return; }
         if (frame.dataset.src !== novoSrc) { frame.dataset.src = novoSrc; frame.src = novoSrc; }
     });
-
-    const atualizadoEm = Number(geo?.atualizadoEm || 0);
-    if (atualizadoEm) {
-        const minutosAtras = Math.max(0, Math.round((Date.now() - atualizadoEm) / 60000));
-        status.innerText = minutosAtras <= 0 ? 'Localização atualizada agora' : `Localização atualizada há ${minutosAtras} min`;
-    } else {
-        status.innerText = '--';
-    }
 }
 
 // Considera a rota "parada" se o entregador aceitou há mais de 2h e ainda não iniciou
