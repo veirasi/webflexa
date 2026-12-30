@@ -2088,6 +2088,7 @@
     proximaPaginaDetalheRota: () => proximaPaginaDetalheRota,
     recuperarSenhaReal: () => recuperarSenhaReal,
     recusarSolicitacaoSubida: () => recusarSolicitacaoSubida,
+    redimensionarImagemParaDataUrl: () => redimensionarImagemParaDataUrl,
     registrarEstadosPacotesRota: () => registrarEstadosPacotesRota,
     registrarPresencaUsuario: () => registrarPresencaUsuario,
     rejeitarDocumentoEntregadorAdmin: () => rejeitarDocumentoEntregadorAdmin,
@@ -3277,14 +3278,9 @@ ${xref}
       const v = document.getElementById(id);
       if (v) fxLimparCampos(v, true);
     });
-    window.fxLogoArquivo = null;
+    window.fxCadFoto = "";
+    window.fxCadFotoPinta?.();
     window.fxCadCepCamposDe = "";
-    const logo = document.getElementById("fx-logo-box");
-    if (logo) {
-      logo.dataset.vazio ||= logo.innerHTML;
-      logo.style.backgroundImage = "";
-      logo.innerHTML = logo.dataset.vazio;
-    }
     document.getElementById("cadastro-aceite-termos")?.classList.remove("on", "fx-on");
     ["fx-cep-card", "fx-cep-badge", "fx-cep-geral"].forEach((id) => document.getElementById(id)?.classList.add("hidden"));
     document.querySelectorAll("#view-auth .fx-erro").forEach((x) => x.classList.remove("fx-erro"));
@@ -24474,7 +24470,10 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
-          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
           resolve(canvas.toDataURL("image/jpeg", qualidade));
         };
         img.src = e.target.result;
@@ -24520,10 +24519,10 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     const novosDados = {
       nome: document.getElementById("edit-nome").value,
       instagram: document.getElementById("edit-instagram").value,
-      whatsapp: document.getElementById("edit-whatsapp").value,
-      foto: document.getElementById("edit-preview-img").src
-      // Imagem em Base64
+      whatsapp: document.getElementById("edit-whatsapp").value
     };
+    const fotoNova = document.getElementById("edit-preview-img").src;
+    if (/^data:image\//.test(fotoNova)) novosDados.foto = fotoNova;
     if (usuarioEhEntregador()) {
       novosDados.cnh = document.getElementById("edit-cnh").value;
       novosDados.veiculoTipo = document.getElementById("edit-veiculo-tipo").value;
@@ -28024,6 +28023,8 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
       return;
     }
     const ehEntregador = tipoCadastroSelecionado === "entrega";
+    const fotoCad = String(window.fxCadFoto || "");
+    if (!/^data:image\//.test(fotoCad)) return alert(ehEntregador ? "Coloque sua foto." : "Coloque o logotipo da loja.");
     if (ehEntregador) {
       if (!cnh) {
         alert("Preencha o numero da CNH para cadastro de entregador.");
@@ -28047,6 +28048,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
         whatsapp,
         tipo: ehEntregador ? "entregador" : "loja",
         criadoEm: Date.now(),
+        foto: fotoCad,
         termosAceitos: { versao: FX_LEGAL_VERSAO, em: Date.now() }
       };
       if (ehEntregador) payload.cnh = cnh;
@@ -28088,12 +28090,6 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
         } catch (_) {
         }
         payload.endereco = enderecoCad;
-      }
-      if (window.fxLogoArquivo && !ehEntregador) {
-        try {
-          payload.foto = await redimensionarImagemParaDataUrl(window.fxLogoArquivo);
-        } catch (_) {
-        }
       }
       await db.ref("usuarios/" + cred.user.uid).set(payload);
       await db.ref("telefoneParaEmail/" + whatsapp).set(email);

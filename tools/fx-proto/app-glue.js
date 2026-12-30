@@ -11,6 +11,7 @@ window.FX_PLACEHOLDERS = {
 };
 
 window.fxSelecionarTipo = function (tipo) {
+  if (tipo !== window.fxTipoCadastro && window.fxCadFoto) { window.fxCadFoto = ''; fxCadFotoPinta(); }
   window.fxTipoCadastro = tipo;
   if (typeof window.selecionarTipoCadastro === 'function') window.selecionarTipoCadastro(tipo);
   const gCnh = document.getElementById('group-cnh');
@@ -45,14 +46,23 @@ window.fxForcaSenha = function (v) {
   }
 };
 
-window.fxPreviewLogo = function (input) {
+/* Logotipo da loja / foto do entregador: obrigatório no cadastro (dono, 30/12/2026). */
+window.fxPreviewLogo = async function (input) {
   const f = input.files && input.files[0];
-  const box = document.getElementById('fx-logo-box');
-  window.fxLogoArquivo = f || null;
-  if (!f || !box) return;
-  const r = new FileReader();
-  r.onload = () => { box.style.backgroundImage = `url(${r.result})`; box.style.backgroundSize = 'cover'; box.style.backgroundPosition = 'center'; box.innerHTML = ''; };
-  r.readAsDataURL(f);
+  input.value = '';
+  if (!f) return;
+  try { window.fxCadFoto = await window.redimensionarImagemParaDataUrl(f); } catch (e) { fxMostrarErrosCadastro('dados', [['fx-logo-box', 'Não abriu. Escolha outra imagem.']]); return; }
+  fxCadFotoPinta();
+  const l = document.getElementById('fx-cad-foto');
+  l?.classList.remove('fx-erro');
+  if (l?.nextElementSibling?.classList.contains('fx-erro-msg')) l.nextElementSibling.remove();
+  window.fxValidarCadastroAoVivo();
+};
+window.fxCadFotoPinta = function () {
+  const box = document.getElementById('fx-logo-box'); if (!box) return;
+  const v = window.fxCadFoto || '';
+  box.style.backgroundImage = v ? `url(${v})` : '';
+  box.classList.toggle('fx-tem', !!v);
 };
 
 window.fxBuscarCep = async function (valor) {
@@ -103,6 +113,7 @@ function fxErrosPassoCadastro(passo) {
   const tipo = window.fxTipoCadastro || 'loja';
   const e = [];
   if (passo === 'dados') {
+    if (!window.fxCadFoto) e.push(['fx-logo-box', tipo === 'loja' ? 'Coloque o logotipo da loja.' : 'Coloque sua foto.']);
     if (fxCadVal('input-nome').length < 2) e.push(['input-nome', tipo === 'loja' ? 'Digite o nome da loja.' : 'Digite seu nome.']);
     if (fxCadVisivel('fx-cad-responsavel') && fxCadVal('fx-cad-responsavel').length < 2) e.push(['fx-cad-responsavel', 'Digite seu nome.']);
     if (tipo === 'entrega' && fxDigitos(fxCadVal('input-cnh')).length !== 11) e.push(['input-cnh', 'A CNH tem 11 números.']);
@@ -133,7 +144,7 @@ function fxMostrarErrosCadastro(passo, erros) {
     const m = document.createElement('div'); m.className = 'fx-erro-msg'; m.textContent = msg;
     caixa.insertAdjacentElement('afterend', m);
   });
-  if (erros.length) { const p = document.getElementById(erros[0][0]); if (p && p.focus && p.tagName === 'INPUT') p.focus(); }
+  if (erros.length) { const p = document.getElementById(erros[0][0]); if (p && p.focus && p.tagName === 'INPUT') p.focus(); else setTimeout(() => p?.closest('.body')?.scrollTo(0, 0), 0); }
 }
 window.fxValidarCadastroAoVivo = function () {
   const b2 = document.getElementById('fx-cad-continuar'); if (b2) b2.classList.toggle('fx-btn-off', fxErrosPassoCadastro('dados').length > 0);
@@ -155,8 +166,8 @@ window.fxAvancarCadastro = function () {
 };
 
 window.fxFinalizarCadastro = function () {
-  // Recarregou no último passo: a senha não é guardada, então pede de novo no passo dela.
-  if (!document.getElementById('fx-cad-senha-bloco')?.classList.contains('hidden') && !document.getElementById('pass-cad')?.value) {
+  // Recarregou no último passo: a senha e a foto não são guardadas, então pede de novo no passo delas.
+  if (!window.fxCadFoto || (!document.getElementById('fx-cad-senha-bloco')?.classList.contains('hidden') && !document.getElementById('pass-cad')?.value)) {
     window.mostrarPassoAuth?.('cadastro-dados');
     fxMostrarErrosCadastro('dados', fxErrosPassoCadastro('dados'));
     return;

@@ -29,7 +29,7 @@
         // Permissão dada aqui valeria para tudo o que está abaixo, inclusive o dinheiro. Por isso só
         // vale no cadastro (conta que ainda não existe, sem saldo); depois cada campo tem a sua regra
         // e o que não está na lista cai em "$campo" (segurança 1, 28/12/2026).
-        ".write": "$uid === auth.uid && !data.child('tipo').exists() && !data.child('status').exists() && newData.child('tipo').exists() && !data.child('financeiro').exists() && !data.child('saques').exists() && !newData.child('saques').exists() && !newData.child('documentos').exists() && !newData.child('status').exists() && !newData.child('rotas').exists() && !newData.child('pacotes').exists() && !newData.child('codigos').exists() && !newData.child('chats').exists() && !newData.child('faltas').exists() && !newData.child('pausa').exists() && !newData.child('rotasNaoConcluidas').exists() && (!newData.child('financeiro').exists() || (newData.child('financeiro').child('saldo').val() === 0 && !newData.child('financeiro').child('transacoes').exists() && !newData.child('financeiro').child('divida').exists()))",
+        ".write": "$uid === auth.uid && !data.child('tipo').exists() && !data.child('status').exists() && newData.child('tipo').exists() && (newData.child('tipo').val() === 'cliente' || (newData.child('foto').isString() && newData.child('foto').val().beginsWith('data:image/'))) && !data.child('financeiro').exists() && !data.child('saques').exists() && !newData.child('saques').exists() && !newData.child('documentos').exists() && !newData.child('status').exists() && !newData.child('rotas').exists() && !newData.child('pacotes').exists() && !newData.child('codigos').exists() && !newData.child('chats').exists() && !newData.child('faltas').exists() && !newData.child('pausa').exists() && !newData.child('rotasNaoConcluidas').exists() && (!newData.child('financeiro').exists() || (newData.child('financeiro').child('saldo').val() === 0 && !newData.child('financeiro').child('transacoes').exists() && !newData.child('financeiro').child('divida').exists()))",
         "$campo": { ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
 
         // Só o servidor grava (segurança 2, 29/12/2026): faltas e pausas do entregador, e os códigos e links dos pedidos.
@@ -44,7 +44,7 @@
         // OUTRO usuário. Não inclui financeiro nem clientes.
         "nome": { ".read": "auth != null", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
         "loja": { ".read": "auth != null", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
-        "foto": { ".read": "auth != null", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
+        "foto": { ".read": "auth != null", ".write": "$uid === auth.uid && (newData.exists() || root.child('usuarios').child($uid).child('tipo').val() === 'cliente') && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
         "logo": { ".read": "auth != null", ".write": "$uid === auth.uid && root.child('usuarios').child($uid).child('status').val() !== 'suspenso'" },
 
         // Mesmo nível de exposição que já existia (não é regressão nova):

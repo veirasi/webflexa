@@ -177,10 +177,9 @@ window.addEventListener('load', () => !fxRetomarPronto && ['view-auth', 'view-re
 // Entrada e cadastro: nada de quem se cadastrou ou entrou antes.
 function fxZerarAuth() {
     ['view-auth', 'view-recuperar', 'view-admin-login'].forEach((id) => { const v = document.getElementById(id); if (v) fxLimparCampos(v, true); });
-    window.fxLogoArquivo = null;
+    window.fxCadFoto = '';
+    window.fxCadFotoPinta?.();
     window.fxCadCepCamposDe = '';
-    const logo = document.getElementById('fx-logo-box');
-    if (logo) { logo.dataset.vazio ||= logo.innerHTML; logo.style.backgroundImage = ''; logo.innerHTML = logo.dataset.vazio; }
     document.getElementById('cadastro-aceite-termos')?.classList.remove('on', 'fx-on');
     ['fx-cep-card', 'fx-cep-badge', 'fx-cep-geral'].forEach((id) => document.getElementById(id)?.classList.add('hidden'));
     document.querySelectorAll('#view-auth .fx-erro').forEach((x) => x.classList.remove('fx-erro'));
@@ -22496,7 +22495,10 @@ function redimensionarImagemParaDataUrl(file, maxDim = 480, qualidade = 0.75) {
                 const canvas = document.createElement('canvas');
                 canvas.width = width;
                 canvas.height = height;
-                canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#fff'; // fundo transparente virava preto no JPEG
+                ctx.fillRect(0, 0, width, height);
+                ctx.drawImage(img, 0, 0, width, height);
                 resolve(canvas.toDataURL('image/jpeg', qualidade));
             };
             img.src = e.target.result;
@@ -22556,9 +22558,11 @@ async function salvarPerfil() {
     const novosDados = {
         nome: document.getElementById('edit-nome').value,
         instagram: document.getElementById('edit-instagram').value,
-        whatsapp: document.getElementById('edit-whatsapp').value,
-        foto: document.getElementById('edit-preview-img').src // Imagem em Base64
+        whatsapp: document.getElementById('edit-whatsapp').value
     };
+    // Só foto escolhida agora: sem isso o desenho padrão era gravado como se fosse a foto.
+    const fotoNova = document.getElementById('edit-preview-img').src;
+    if (/^data:image\//.test(fotoNova)) novosDados.foto = fotoNova;
 
     if (usuarioEhEntregador()) {
         novosDados.cnh = document.getElementById('edit-cnh').value;
@@ -26655,6 +26659,9 @@ cadastrarReal = async function cadastrarRealComTipo() {
     }
 
     const ehEntregador = tipoCadastroSelecionado === 'entrega';
+    // Logotipo da loja e foto do entregador são obrigatórios (dono, 30/12/2026). As regras do banco também exigem.
+    const fotoCad = String(window.fxCadFoto || '');
+    if (!/^data:image\//.test(fotoCad)) return alert(ehEntregador ? 'Coloque sua foto.' : 'Coloque o logotipo da loja.');
     if (ehEntregador) {
         if (!cnh) {
             alert('Preencha o numero da CNH para cadastro de entregador.');
@@ -26684,6 +26691,7 @@ cadastrarReal = async function cadastrarRealComTipo() {
             whatsapp,
             tipo: ehEntregador ? 'entregador' : 'loja',
             criadoEm: Date.now(),
+            foto: fotoCad,
             termosAceitos: { versao: FX_LEGAL_VERSAO, em: Date.now() }
         };
         if (ehEntregador) payload.cnh = cnh;
@@ -26730,13 +26738,6 @@ cadastrarReal = async function cadastrarRealComTipo() {
                 // sem geo não trava o cadastro; dá pra ajustar depois no Perfil
             }
             payload.endereco = enderecoCad;
-        }
-        if (window.fxLogoArquivo && !ehEntregador) {
-            try {
-                payload.foto = await redimensionarImagemParaDataUrl(window.fxLogoArquivo);
-            } catch (_) {
-                // imagem inválida: segue sem logo
-            }
         }
 
         await db.ref('usuarios/' + cred.user.uid).set(payload);
@@ -28266,6 +28267,7 @@ export {
   abrirSobre,
   abrirThreadChat,
   acaoPrincipalModalRota,
+  redimensionarImagemParaDataUrl,
   aceitarRotaMarketplaceEntregador,
   aceitarSolicitacaoSubida,
   adminAlterarStatusPacotes,

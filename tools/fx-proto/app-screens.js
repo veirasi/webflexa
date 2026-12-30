@@ -159,7 +159,7 @@ screen({
       ${steps(2, 3, '2 de 3')}
       <h1 class="h-lg" id="fx-cad-titulo-dados">Conte sobre sua loja</h1>
       <div class="mt20">
-        <label class="flex mb12" style="gap:14px;cursor:pointer" data-fx-so="loja"><span class="dashed" id="fx-logo-box" style="width:76px;height:76px;padding:0;justify-content:center;border-radius:24px">${ic('camera', 24)}</span><input type="file" accept="image/*" style="display:none" onchange="fxPreviewLogo(this)"><div><b style="font-size:15px">Logo da loja</b><div class="tiny muted">Aparece no rastreio do cliente</div></div></label>
+        <label class="flex mb12" id="fx-cad-foto" style="gap:14px;cursor:pointer"><span class="dashed" id="fx-logo-box" style="width:76px;height:76px;padding:0;justify-content:center;border-radius:24px;flex:none">${ic('camera', 24)}</span><input type="file" accept="image/*" style="display:none" onchange="fxPreviewLogo(this)"><div data-fx-so="loja"><b style="font-size:15px">Logotipo da loja</b></div><div data-fx-so="entrega" class="hidden"><b style="font-size:15px">Sua foto</b></div></label>
         <label class="fld"><span class="fld-l" id="label-nome">Nome da loja</span><span class="inp"><span data-fx-so="loja" style="display:flex">${ic('store', 18)}</span><span data-fx-so="entrega" class="hidden" style="display:flex">${ic('user', 18)}</span><input type="text" id="input-nome" placeholder="Ateliê Lume" autocomplete="organization"></span></label>
         <div data-fx-so="loja">${afld('Seu nome', { id: 'fx-cad-responsavel', icon: 'user', ph: 'Carolina Mendes', extra: 'autocomplete="name"' })}</div>
         ${afld('Número da CNH', { id: 'input-cnh', gid: 'group-cnh', gcls: 'hidden', icon: 'file', ph: 'Somente números', extra: 'inputmode="numeric" maxlength="11"' })}
