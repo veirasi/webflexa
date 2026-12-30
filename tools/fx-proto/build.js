@@ -1501,7 +1501,8 @@ body.usuario-entregador #modal-pagamento .body{padding-bottom:120px!important}
 /* Entrega em andamento (protótipo ent-navegacao), tela cheia por cima da folha da rota */
 .fxs.fx-entrega-tela{position:fixed;inset:0;z-index:12600;display:flex;justify-content:center;background:#0c0914}
 .fxs .fx-entrega-in{position:relative!important;width:100%;max-width:430px;height:100%;overflow:hidden}
-.fxs .fx-entrega-in .map-full svg{width:100%;height:100%;display:block}
+.fxs .fx-entrega-in .map-full>svg{width:100%;height:100%;display:block}
+.fxs .fx-ent-gmap{position:absolute!important;inset:0;background:var(--surface-2)}
 .fxs .fx-entrega-voltar{position:absolute;z-index:22;top:calc(env(safe-area-inset-top,0px) + 12px);left:14px}
 .fxs .fx-entrega-banner{top:calc(env(safe-area-inset-top,0px) + 62px)!important}
 .fxs .fx-entrega-banner small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
@@ -1568,7 +1569,7 @@ body.usuario-entregador #modal-pagamento .body{padding-bottom:120px!important}
 .fxs .fx-ent-tempo.ok{background:var(--ok-soft,#e6f6ee)}
 .fxs .fx-ent-tempo.ok svg{color:var(--ok-txt)}
 .fxs .fx-ent-tempo button{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:11px;background:none;color:var(--brand);font:inherit;font-weight:650;cursor:pointer}
-.fxs .fx-ent-tempo button.on{background:var(--ok);color:#fff}
+.fxs .fx-ent-tempo button.on{background:#0b7d56;color:#fff}
 .fxs .sheet .fx-ent-tempo{margin:12px 0 0}
 .fxs .fx-aqui .btn{flex:none;width:auto;padding:0 20px}
 .fxs .fx-tentativa a.btn{text-decoration:none}
@@ -1605,7 +1606,10 @@ body:not(.usuario-entregador) #modal-pagamento .fx-so-ent{display:none!important
 .fxs .fx-rastreio-mapa{isolation:isolate;height:300px;border-radius:24px;overflow:hidden;position:relative;background:var(--surface-2)}
 .fxs .fx-rastreio-mapa iframe{width:100%;height:100%;border:0;display:block}
 .fxs iframe[src*="google.com/maps"]{background:var(--surface-2)}
-.fxs .fx-mapa-aviso{position:absolute;z-index:5;left:50%;bottom:50px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;height:38px;padding:0 16px;border-radius:99px;background:#15121e;color:#fff;font-size:14px;font-weight:700;white-space:nowrap;box-shadow:var(--shadow-lg)}
+.fxs .fx-mapa-aviso{position:absolute;z-index:5;left:50%;bottom:50px;transform:translateX(-50%);display:grid;grid-template-columns:8px auto;align-items:center;column-gap:9px;min-height:38px;padding:7px 16px;border-radius:20px;background:#15121e;color:#fff;font-size:14px;font-weight:700;white-space:nowrap;box-shadow:var(--shadow-lg)}
+.fxs .fx-mapa-aviso b{font-weight:700}.fxs .fx-mapa-aviso small{grid-column:2;color:#b8b3c9;font-size:12.5px;font-weight:600}
+/* o mapa termina na folha: a marca do Google não pode ficar coberta */
+.fxs .fx-rastreio-mapa>.fx-gmap{bottom:32px!important}.fxs #track-loja-map-wrap>.fx-gmap{bottom:44px!important}
 .fxs .fx-mapa-aviso::before{content:'';width:8px;height:8px;border-radius:50%;background:#8f6bff;flex:none;animation:fxAvisoPulso 1.6s ease-in-out infinite}
 .fxs .fx-mapa-aviso[hidden]{display:none}.fxs #track-loja-geo-status{bottom:58px}
 @keyframes fxAvisoPulso{50%{opacity:.35;transform:scale(.7)}}
