@@ -556,14 +556,17 @@ screen({
       <small id="track-loja-sem-gps" class="float-pill" style="left:12px;bottom:56px;height:30px;font-size:12px;z-index:3">${ic('info', 14)} Mapa ilustrativo · aguardando o GPS do entregador</small>
     </div>
     <div class="ab ab-float"><button type="button" class="ab-btn" onclick="fecharModalTrackingLoja()" aria-label="Voltar">${ic('chevL', 22)}</button><div class="ab-t"></div><div class="ab-r"><!-- Compartilhar a rota foi removido (pedido do dono 22/12): cada pedido já tem o próprio link de rastreio. --><span class="ab-sp"></span></div></div>
-    <span class="float-pill" style="top:64px;left:50%;translate:-50% 0;z-index:21"><i class="live"></i><span class="mono">#<span id="track-loja-id">--</span></span> · ao vivo</span>
+    <span class="float-pill" style="top:64px;left:50%;translate:-50% 0;z-index:21;white-space:nowrap"><i class="live"></i><span class="mono">#<span id="track-loja-id">--</span></span> · ao vivo</span>
     <div class="sheet-in" style="top:49%;overflow:auto;padding-bottom:40px;scrollbar-width:none">
       <div class="grab"></div>
-      <div class="flex" id="track-driver-row">
-        <img id="track-driver-foto" src="img/avatar.png" alt="Entregador" style="width:52px;height:52px;border-radius:30%;object-fit:cover;flex:none;background:var(--surface-2)">
-        <div class="grow" style="min-width:0"><b id="track-driver-nome" style="display:block;font-size:17px">--</b><small class="tiny muted" id="track-driver-rol">Entregador</small></div>
+      <div class="card fx-quem" style="margin-top:20px">
+      <div class="fx-quem-v" id="track-driver-v"><div><b class="fx-placa" id="track-driver-placa"></b><small id="track-driver-veic"></small></div><span id="track-driver-veic-ic"></span></div>
+      <div class="fx-quem-n" id="track-driver-row">
+        <img id="track-driver-foto" class="fx-quem-f" src="img/avatar.png" alt=""><span id="track-driver-ini" class="hidden"></span>
+        <div class="grow"><b id="track-driver-nome">--</b><small id="track-driver-rol"></small></div>
         <button type="button" class="ab-btn" id="track-driver-chat" title="Mensagem">${ic('chat', 19)}</button>
         <button type="button" class="ab-btn" id="track-driver-call" title="Ligar ou abrir o WhatsApp">${ic('phone', 18)}</button>
+      </div>
       </div>
       <!-- Números da rota: o protótipo não mostra; ficam ocultos (o app ainda preenche). --><div class="g3 mt16" style="display:none">
         <div class="card-flat" style="padding:12px"><small class="tiny muted">Pacotes</small><b style="display:block" id="track-loja-pacotes">--</b></div>

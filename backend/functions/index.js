@@ -1584,6 +1584,8 @@ async function liberarRotasAtrasadasServer() {
           entregadorVeiculoModelo: null,
           entregadorVeiculoPlaca: null,
           entregadorVeiculoTipo: null,
+          entregadorVeiculoMarca: null,
+          entregadorVeiculoCor: null,
           codigoConfirmacaoColeta: null,
           atualizadoEm: agora
         };
@@ -1992,6 +1994,8 @@ async function creditarRotaServer(lojaUid, rotaId, entregadorId) {
   if (valor <= 0) return { creditado: false, saldoAtualizado: await saldoAgora(), valorCreditado: 0 };
   const trava = await livroRef(lojaUid, rotaId, 'creditadoEm').transaction((v) => (v ? undefined : Date.now()));
   if (!trava.committed) return { creditado: false, jaCreditado: true, saldoAtualizado: await saldoAgora() };
+
+  await entregasServer(entregadorId, livro.ids.filter((id) => ['entregue', 'devolvido'].includes(livro.pacotes[id]?.estado)).length, rotaId).catch(() => {});
 
   // Primeiro abate a dívida em dinheiro; só o que sobra vira saldo livre.
   const divida = Number((await db.ref(`usuarios/${entregadorId}/financeiro/divida`).once('value')).val() || 0);
@@ -2995,7 +2999,7 @@ async function avaliarEntregador(req, res, requester) {
   await db.ref(`avaliacoesResumo/${entregadorUid}`).transaction((atual) => {
     const soma = Number(atual?.soma || 0) + nota;
     const qtd = Number(atual?.qtd || 0) + 1;
-    return { soma, qtd, media: Math.round((soma / qtd) * 100) / 100 };
+    return { ...atual, soma, qtd, media: Math.round((soma / qtd) * 100) / 100 };
   });
   const marca = autor === 'loja' ? `usuarios/${lojistaUid}/avaliacoesFeitas/${pacoteId}` : `rastreioPublico/${rotaId}/pacotes/${pacoteId}/avaliacaoNota`;
   await db.ref(marca).set(nota).catch(() => {});
@@ -3288,7 +3292,27 @@ async function retirarFaltaServer(requester, body) {
 const linkVeiculo = (token) => `rastreioToken/${token}/privado/entregadorVeiculo`;
 async function lerVeiculoServer(uid) {
   const [tipo, marca, modelo, cor, placa] = (await Promise.all(['Tipo', 'Marca', 'Modelo', 'Cor', 'Placa'].map((k) => db.ref(`usuarios/${uid}/veiculo${k}`).once('value')))).map((s) => textoLimpo(s.val(), 40));
-  return { marca, modelo, cor, placa: ['Bicicleta', 'Patinete'].includes(tipo) ? '' : placa.toUpperCase().slice(0, 12) };
+  return { tipo, marca, modelo, cor, placa: ['Bicicleta', 'Patinete'].includes(tipo) ? '' : placa.toUpperCase().slice(0, 12) };
+}
+// O que vai no link: veículo e foto. Foto só se for imagem de verdade e leve.
+async function lerQuemEntregaServer(uid) {
+  const foto = String((await db.ref(`usuarios/${uid}/foto`).once('value')).val() || '');
+  const boa = foto.length < 150000 && /^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s"'<>]+)$/.test(foto);
+  return { ...(await lerVeiculoServer(uid)), ...(boa ? { foto } : {}) };
+}
+// Entregas feitas (devolução conta como viagem). Fica junto da nota, que a loja já lê; só o servidor grava.
+async function entregasServer(uid, somar = 0, rotaAtual = '') {
+  const ref = db.ref(`avaliacoesResumo/${uid}/entregas`);
+  let base = Number((await ref.once('value')).val());
+  if (!base && !somar) base = 0;
+  let antigas = 0;
+  if (!base) { // primeira vez: soma o histórico
+    const rotas = (await db.ref(`usuarios/${uid}/rotas`).once('value')).val() || {};
+    antigas = Object.entries(rotas).filter(([id, r]) => id !== rotaAtual && normalizarStatusRotaServer(r?.status || '') === 'CONCLUIDO').reduce((t, [, r]) => t + (Number(r?.quantidade) || 0), 0);
+  }
+  if (!somar && !antigas) return base;
+  const tx = await ref.transaction((v) => (Number(v) || antigas) + somar);
+  return Number(tx.snapshot.val()) || 0;
 }
 const veiculoNosLinks = (rota, veiculo) => Object.fromEntries(Object.values(rota?.tokensRastreio || {}).map(String).filter(idValido).map((t) => [linkVeiculo(t), veiculo]));
 
@@ -3303,7 +3327,7 @@ async function soltarRotaServer(lojaUid, rotaId, livro) {
     [`rastreioPublico/${rotaId}/coletaConfirmada`]: false, [`rastreioPublico/${rotaId}/atualizadoEm`]: agora
   };
   const rotaLoja = `usuarios/${lojaUid}/rotas/${rotaId}`;
-  ['entregadorId', 'aceitoPor', 'aceitoEm', 'entregadorNome', 'entregadorFoto', 'entregadorVeiculoModelo', 'entregadorVeiculoPlaca', 'entregadorVeiculoTipo', 'codigoConfirmacaoColeta', 'coletaConfirmada', 'coletaConfirmadaEm', 'fotoColeta', 'entregadorGeo']
+  ['entregadorId', 'aceitoPor', 'aceitoEm', 'entregadorNome', 'entregadorFoto', 'entregadorVeiculoModelo', 'entregadorVeiculoPlaca', 'entregadorVeiculoTipo', 'entregadorVeiculoMarca', 'entregadorVeiculoCor', 'codigoConfirmacaoColeta', 'coletaConfirmada', 'coletaConfirmadaEm', 'fotoColeta', 'entregadorGeo']
     .forEach((k) => { updates[`${rotaLoja}/${k}`] = null; });
   Object.assign(updates, { [`${rotaLoja}/status`]: 'BUSCANDO', [`${rotaLoja}/pagamentoStatus`]: 'BUSCANDO', [`${rotaLoja}/atualizadoEm`]: agora });
   const abertos = livro.ids.filter((id) => !livro.pacotes[id]?.estado);
@@ -3359,7 +3383,7 @@ async function acaoRotaServer(requester, body) {
       return String(x.entregadorId || '') === eu ? { ...x, coletaConfirmada: true, coletaConfirmadaEm: agora, atualizadoEm: agora } : undefined;
     });
     if (!r.committed || !r.snapshot.exists()) throw erroDinheiro('nao_e_sua');
-    const veiculo = await lerVeiculoServer(eu);
+    const veiculo = await lerQuemEntregaServer(eu);
     await db.ref().update({ ...veiculoNosLinks(rota, veiculo), [`${rotaEnt}/coletaConfirmada`]: true, [`${rotaEnt}/coletaConfirmadaEm`]: agora, [`${publico}/coletaConfirmada`]: true, [`${publico}/coletaConfirmadaEm`]: agora });
     await avisarServer(lojaUid, { tipo: 'coleta_confirmada', titulo: 'Pacotes retirados', mensagem: `${nomeEnt} retirou os pacotes da rota #${rotaId}.`, rotaId });
     return { ok: true, em: agora };
@@ -3428,7 +3452,7 @@ async function acaoRotaServer(requester, body) {
     }));
     if (reversa && !pacote.retiradaConfirmada) {
       await noPublico.update({ aCaminhoEm: agora });
-      if (idValido(String(pacote.tokenRastreio || ''))) await db.ref(linkVeiculo(pacote.tokenRastreio)).set(await lerVeiculoServer(eu));
+      if (idValido(String(pacote.tokenRastreio || ''))) await db.ref(linkVeiculo(pacote.tokenRastreio)).set(await lerQuemEntregaServer(eu));
       return { ok: true, em: agora }; }
     if (pacote.corridaIniciadaEm) return { ok: true, em: Number(pacote.corridaIniciadaEm) };
     await syncEnvioFields(lojaUid, pacoteId, { corridaIniciadaEm: agora });
@@ -4490,7 +4514,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         }
       }
 
-      const [nomeSnap, fotoSnap, lojistaNomeSnap, lojistaLojaSnap, lojistaFotoSnap, lojistaLogoSnap, veicModeloSnap, veicPlacaSnap, veicTipoSnap] = await Promise.all([
+      const [nomeSnap, fotoSnap, lojistaNomeSnap, lojistaLojaSnap, lojistaFotoSnap, lojistaLogoSnap, veicModeloSnap, veicPlacaSnap, veicTipoSnap, veicMarcaSnap, veicCorSnap] = await Promise.all([
         db.ref(`usuarios/${uidEntregador}/nome`).once('value'),
         db.ref(`usuarios/${uidEntregador}/foto`).once('value'),
         db.ref(`usuarios/${lojistaUid}/nome`).once('value'),
@@ -4503,7 +4527,9 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         // DAQUELA rota ver a placa — e fica o veículo que fez aquela entrega.
         db.ref(`usuarios/${uidEntregador}/veiculoModelo`).once('value'),
         db.ref(`usuarios/${uidEntregador}/veiculoPlaca`).once('value'),
-        db.ref(`usuarios/${uidEntregador}/veiculoTipo`).once('value')
+        db.ref(`usuarios/${uidEntregador}/veiculoTipo`).once('value'),
+        db.ref(`usuarios/${uidEntregador}/veiculoMarca`).once('value'),
+        db.ref(`usuarios/${uidEntregador}/veiculoCor`).once('value')
       ]);
       const entregadorVeiculoModelo = String(veicModeloSnap.val() || '').trim().slice(0, 60);
       const entregadorVeiculoPlaca = String(veicPlacaSnap.val() || '').trim().toUpperCase().slice(0, 12);
@@ -4527,6 +4553,8 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
         entregadorVeiculoModelo,
         entregadorVeiculoPlaca,
         entregadorVeiculoTipo,
+        entregadorVeiculoMarca: textoLimpo(veicMarcaSnap.val(), 40),
+        entregadorVeiculoCor: textoLimpo(veicCorSnap.val(), 40),
         aceitoPor: uidEntregador,
         aceitoEm: agora,
         status: 'EM_ROTA',
@@ -4634,6 +4662,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, secr
       await db.ref(`rastreioPublico/${rotaId}`).update({
         entregadorNome,
         veiculoTipo: entregadorVeiculoTipo || null,
+        entregadorEntregas: (await entregasServer(uidEntregador).catch(() => 0)) || null,
         entregadorNota: (await db.ref(`avaliacoesResumo/${uidEntregador}/media`).once('value').catch(() => null))?.val() || null,
         statusRota: 'EM_ROTA',
         atualizadoEm: agora

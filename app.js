@@ -14380,17 +14380,15 @@ ${xref}
   async function fxEntregadorEncontrado(wrap, uid, rotaId) {
     clearInterval(fxBuscandoTimer);
     const rota = (await db.ref(`usuarios/${uid}/rotas/${rotaId}`).once("value").catch(() => null))?.val() || {};
-    const nota = rota.entregadorId ? await Promise.race([db.ref(`avaliacoesResumo/${rota.entregadorId}/media`).once("value").then((s) => Number(s.val() || 0)).catch(() => 0), new Promise((ok) => setTimeout(() => ok(0), 1200))]) : 0;
+    const res = rota.entregadorId ? await Promise.race([db.ref(`avaliacoesResumo/${rota.entregadorId}`).once("value").then((s) => s.val() || {}).catch(() => ({})), new Promise((ok) => setTimeout(() => ok({}), 1200))]) : {};
     if (!wrap.isConnected) return;
     const nome = String(rota.entregadorNome || "Entregador");
     const foto = String(rota.entregadorFoto || "").length > 30 ? String(rota.entregadorFoto) : "";
     fxRadarViraFoto(wrap.querySelector(".map-full svg"), [195, 330], { foto, iniciais: fxIniciais(nome), cor: fxHue(nome) });
     const pilula = wrap.querySelector(".float-pill");
     if (pilula) pilula.innerHTML = `<i class="live"></i>Rota #${fxEsc(rotaId)} aceita`;
-    const tipo = fxRotaVeiculo(rota);
-    const veiculo = [rota.entregadorVeiculoModelo || tipo, rota.entregadorVeiculoPlaca].filter(Boolean).map(fxEsc).join(" \xB7 ");
-    wrap.querySelector(".sheet-in").innerHTML = `<div class="grab"></div><div class="fx-achou-t center" role="status"><h2 class="h-lg">Entregador encontrado!</h2>
-      <b>${fxEsc(nome)}${nota > 0 ? ` <span class="fx-achou-n">${FX.ic("star", 15)} ${nota.toFixed(1).replace(".", ",")}</span>` : ""}</b>${FX.v3d(tipo, 104)}${veiculo ? `<small class="muted">${veiculo}</small>` : ""}</div>
+    wrap.querySelector(".sheet-in").innerHTML = `<div class="grab"></div><div class="fx-achou-t" role="status"><h2 class="h-lg center">Entregador encontrado!</h2>
+      ${fxQuemHtml({ nome, foto, nota: res.media, entregas: res.entregas, tipo: fxRotaVeiculo(rota), marca: rota.entregadorVeiculoMarca, modelo: rota.entregadorVeiculoModelo, cor: rota.entregadorVeiculoCor, placa: rota.entregadorVeiculoPlaca })}</div>
       <button type="button" class="btn btn-primary mt20" data-vivo-abrir>Acompanhar rota</button>`;
     let foi = false;
     const abrir2 = () => {
@@ -21048,7 +21046,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const nome = fxEsc(fxAspas(d.entregador));
     const t = d.token === fxCeCli.token ? fxContadorTexto(fxCeNaoLidasCli()) : "";
     const tk = fxEsc(fxAspas(d.token));
-    return `<button type="button" class="ab-btn" aria-label="Ligar para o entregador" onclick="fxCeLigar('${tk}','${nome}')">${FX.ic("phone", 18)}</button><button type="button" class="ab-btn fx-chat-cont fx-ce-cli" aria-label="Conversar com o entregador" onclick="fxCeAbrirCliente('${tk}','${nome}')">${FX.ic("chat", 18)}<i class="fx-sino-n${t ? "" : " hidden"}">${t}</i></button>`;
+    return `<button type="button" class="ab-btn fx-chat-cont fx-ce-cli" aria-label="Conversar com o entregador" onclick="fxCeAbrirCliente('${tk}','${nome}')">${FX.ic("chat", 18)}<i class="fx-sino-n${t ? "" : " hidden"}">${t}</i></button><button type="button" class="ab-btn" aria-label="Ligar para o entregador" onclick="fxCeLigar('${tk}','${nome}')">${FX.ic("phone", 18)}</button>`;
   }
   async function fxCeLigar(token = fxCe?.token, nome = fxCe?.quem) {
     if (fxCe?.lado === "entregador") {
@@ -21250,19 +21248,19 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const sub = [previsao ? "Previs\xE3o " + previsao : "", d.paradasAntes > 0 ? d.paradasAntes + (d.paradasAntes === 1 ? " parada antes da sua" : " paradas antes da sua") : ""].filter(Boolean).join(" \xB7 ");
     const chegou = d.chegou && !d.ehColeta;
     const tl = (feito, agora, icone, titulo, texto, hora) => `<div class="tl-i${feito ? " done" : ""}${agora ? " now" : ""}"><span class="tl-d">${feito ? ic("check", 13) : agora ? ic(icone, 13) : ""}</span><div><b>${titulo}</b><small>${texto}</small></div><time>${hora || ""}</time></div>`;
-    const veic = [[d.veiculo.marca, d.veiculo.modelo].filter(Boolean).join(" ") || d.veiculoTipo, d.veiculo.cor].filter(Boolean).join(" \xB7 ");
-    const placa = d.veiculo.placa ? `<span class="fx-placa mono" aria-label="Placa ${fxEsc(d.veiculo.placa)}">${fxEsc(d.veiculo.placa)}</span>` : "";
+    const v = d.veiculo;
+    const quem = d.entregador && (d.emRota || chegou) ? fxQuemHtml({ nome: d.entregador, foto: v.foto, nota: d.nota, entregas: d.entregas, tipo: v.tipo || d.veiculoTipo, marca: v.marca, modelo: v.modelo, cor: v.cor, placa: v.placa, botoes: d.aCaminho || chegou ? fxCeBotoesCli(d) : "" }) : "";
     return `<div class="fxs fx-rastreio${chegou ? " fx-rastreio-chegou" : ""}">
       ${chegou ? "" : mapa}
       <div class="fx-rastreio-folha">
         ${chegou ? "" : '<div class="grab"></div>'}
         <div class="flex" style="gap:12px">${FX.av(fxIniciais(loja), fxHue(loja), 44)}<div class="grow"><small class="tiny muted">Pedido de ${fxEsc(loja)}</small><b style="display:block;font-size:15px">${d.codigoPedido ? `<span class="mono">#${fxEsc(d.codigoPedido)}</span> \xB7 ` : ""}Ol\xE1, ${fxEsc(String(d.destinatario).split(" ")[0])}!</b></div></div>
-        ${chegou ? `<div class="center mt16">${FX.v3d(d.veiculoTipo, 132)}<h1 class="h-lg">${fxEsc(d.entregador ? d.entregador.split(" ")[0] : "O entregador")} chegou!</h1><p class="lead" style="margin-top:4px">${d.endereco ? "Ele est\xE1 em " + fxEsc(d.endereco) + "." : "Ele est\xE1 no seu endere\xE7o."}</p>${placa ? `<div class="fx-placa-l">${fxEsc(veic)} ${placa}</div>` : ""}</div>` : `<div class="card-flat mt16 fx-rastreio-eta"><small class="muted">${d.etaMin ? d.ehColeta ? "Busca em" : "Chega em" : "Status"}</small><div class="fx-rastreio-grande">${fxEsc(grande)}</div><small class="muted">${fxEsc(sub || d.statusTexto || "")}</small></div>`}
+        ${chegou ? `<div class="center mt16"><h1 class="h-lg">${fxEsc(d.entregador ? d.entregador.split(" ")[0] : "O entregador")} chegou!</h1><p class="lead" style="margin-top:4px">${d.endereco ? "Ele est\xE1 em " + fxEsc(d.endereco) + "." : "Ele est\xE1 no seu endere\xE7o."}</p></div>${quem}` : `<div class="card-flat mt16 fx-rastreio-eta"><small class="muted">${d.etaMin ? d.ehColeta ? "Busca em" : "Chega em" : "Status"}</small><div class="fx-rastreio-grande">${fxEsc(grande)}</div><small class="muted">${fxEsc(sub || d.statusTexto || "")}</small></div>`}
         ${chegou && !d.cancelado ? `<div class="fx-aqui mt16">${d.aquiEm ? `<span>${ic("check", 18)}</span><p><b>Voc\xEA avisou \xE0s ${fxHora(d.aquiEm)}.</b> ${d.taxaPendente ? "Pague a taxa para ver o c\xF3digo novo." : "V\xE1 at\xE9 a porta e passe o c\xF3digo."}</p>${d.tempoParado ? "" : '<button type="button" class="link" onclick="fxEstouAqui(this)">Avisar de novo</button>'}` : `<p>${d.tempoParado ? "<b>O entregador j\xE1 viu voc\xEA.</b> O tempo de espera parou. " + (d.taxaPendente ? "Pague a taxa para ver o c\xF3digo novo." : "Passe o c\xF3digo para receber.") + "</p>" : d.tempoGratis ? "<b>O entregador est\xE1 na porta.</b><br>C\xF3digo para receber seu pedido.</p>" : '<b>O entregador est\xE1 na porta.</b> Avise que voc\xEA j\xE1 est\xE1 indo.</p><button type="button" class="btn btn-md btn-ok" onclick="fxEstouAqui(this)">Estou aqui</button>'}`}</div>` : ""}
         ${d.naoReconhecidoEm && !d.cancelado ? `<div class="note amber mt12"><span>Voc\xEA avisou a loja que n\xE3o fez este pedido.</span></div>` : ""}
         ${d.legado ? `<div class="fx-rastreio-legado mt12">${d.legado}</div>` : ""}
         ${!chegou && !d.ehColeta && !d.cancelado ? `<div class="card mt12 flex" style="gap:12px;align-items:center">${FX.tile("lock", "brand")}<div class="grow"><b style="font-size:14.5px">Seu c\xF3digo de entrega</b><div class="tiny muted">Aparece aqui quando o entregador chegar</div></div></div>` : ""}
-        ${d.entregador && (d.emRota || chegou) ? `<div class="flex mt12 card" style="gap:12px;align-items:center">${FX.av(fxIniciais(d.entregador), fxHue(d.entregador), 42)}<div class="grow"><b>${fxEsc(d.entregador)}</b><div class="tiny muted">${[fxNotaTxt(d.nota) && "\u2605 " + fxNotaTxt(d.nota), fxEsc(veic)].filter(Boolean).join(" \xB7 ")}</div>${chegou ? "" : placa}</div>${d.aCaminho || chegou ? fxCeBotoesCli(d) : ""}</div>` : ""}
+        ${chegou ? "" : quem}
         ${chegou && d.codigoPronto ? '<button type="button" class="btn btn-primary mt16" onclick="fxRecebiPedido()">Recebi meu pedido</button>' : ""}
         ${d.cancelado ? "" : `<div class="tl mt20">
           ${tl(true, false, "check", "Pedido confirmado", fxEsc(loja), fxHora(d.criadoEm))}
@@ -21393,11 +21391,23 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     box.style.display = lista.length ? "" : "none";
     document.getElementById("fx-detalhe-fotos-in").innerHTML = lista.map(([n, f]) => `<a href="${fxEsc(f.url)}" target="_blank" rel="noopener noreferrer"><img src="${fxEsc(f.url)}" alt="Foto da ${n.toLowerCase()}" loading="lazy"><b>${n}</b><small>${fxHora(f.em)}</small></a>`).join("");
   }
+  var fxFotoOk = (f) => /^(data:image\/|https:\/\/)/.test(String(f || "")) && String(f).length > 30;
+  var fxVeicTexto = (marca, modelo, cor) => [[marca, modelo].filter(Boolean).join(" "), cor].filter(Boolean).join(" \xB7 ");
+  function fxNotaEntregas(nota, entregas) {
+    const n = Number(entregas) || 0;
+    return [fxNotaTxt(nota) && `<span class="fx-quem-e">${FX.ic("star", 13)}</span>${fxNotaTxt(nota)}`, n > 0 && `${n.toLocaleString("pt-BR")} ${n === 1 ? "entrega" : "entregas"}`].filter(Boolean).join(" \xB7 ");
+  }
+  function fxQuemHtml({ nome, foto, nota, entregas, tipo, marca, modelo, cor, placa, botoes = "" }) {
+    const veic = fxVeicTexto(marca, modelo, cor);
+    const sub = fxNotaEntregas(nota, entregas);
+    return `<div class="card mt12 fx-quem"><div class="fx-quem-v"><div><b class="fx-placa">${fxEsc(placa || tipo || "Moto")}</b>${veic ? `<small>${fxEsc(veic)}</small>` : ""}</div>${FX.v3d(tipo, 84)}</div>
+      <div class="fx-quem-n">${fxFotoOk(foto) ? `<img class="fx-quem-f" src="${fxEsc(foto)}" alt="">` : FX.av(fxIniciais(nome), fxHue(nome), 44)}<div class="grow"><b>${fxEsc(nome)}</b>${sub ? `<small>${sub}</small>` : ""}</div>${botoes}</div></div>`;
+  }
   async function fxNotaDe(uid) {
     if (!uid) return null;
     try {
       const v = (await db.ref(`avaliacoesResumo/${uid}`).once("value")).val();
-      return Number(v?.qtd) > 0 ? { media: Number(v.media), qtd: Number(v.qtd) } : null;
+      return Number(v?.qtd) > 0 ? { media: Number(v.media), qtd: Number(v.qtd), entregas: Number(v.entregas) || 0 } : null;
     } catch (e) {
       return null;
     }
@@ -21663,6 +21673,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         codigoPronto: codigoPronto || !fxRec.codigoEntrega,
         avalChave,
         nota: dados.entregadorNota,
+        entregas: dados.entregadorEntregas,
         concluido: pedidoConcluidoParaCliente,
         ehColeta: ehColetaReversaTexto,
         lojaNome: dados.lojaNome,
@@ -28427,7 +28438,8 @@ Acompanhe em tempo real: ${link}`;
       if (rowDriver) rowDriver.style.display = "flex";
       aplicarFotoComPlaceholder(fotoEl, "");
       if (nomeEl) nomeEl.innerText = "--";
-      if (rolEl) rolEl.innerText = "Entregador";
+      if (rolEl) rolEl.innerText = "";
+      document.getElementById("track-driver-v")?.classList.toggle("hidden", !(rota?.entregadorId || rota?.aceitoPor));
       setBtnState(btnCall, false);
       setBtnState(btnChat, false);
       const entregadorId = rota?.entregadorId || rota?.aceitoPor || rota?.aceitoPorUid || rota?.entregadorUid || rota?.entregador?.id || rota?.entregador?.uid || entregadorInfoDireto?.id;
@@ -28451,15 +28463,23 @@ Acompanhe em tempo real: ${link}`;
         const driver = { ...driverBanco, ...entregadorInfoDireto };
         if (nomeEl) nomeEl.innerText = driver.nome || driver.displayName || "Entregador";
         if (rolEl) {
-          const tipoVeic = (getPacotesDaRota(rota)[0]?.veiculo || rota?.veiculo || "").toString();
-          const modelo = String(rota?.entregadorVeiculoModelo || "").trim() || tipoVeic;
-          const placa = String(rota?.entregadorVeiculoPlaca || "").trim().toUpperCase();
-          const nota = await fxNotaDe(entregadorId);
-          rolEl.innerHTML = `${nota ? `<span style="color:var(--amber)">\u2605</span> ${fxNotaTxt(nota.media)} \xB7 ` : ""}${escaparHtmlMarketplace(modelo || "Entregador")}${placa ? ` \xB7 <span class="mono">${escaparHtmlMarketplace(placa)}</span>` : ""}`;
+          const res = (await db.ref(`avaliacoesResumo/${entregadorId}`).once("value").catch(() => null))?.val() || {};
+          rolEl.innerHTML = fxNotaEntregas(res.media, res.entregas);
+          const tipo = fxRotaVeiculo(rota);
+          const pl = document.getElementById("track-driver-placa"), ve = document.getElementById("track-driver-veic");
+          if (pl) pl.textContent = String(rota?.entregadorVeiculoPlaca || "").toUpperCase() || tipo;
+          if (ve) ve.textContent = fxVeicTexto(rota?.entregadorVeiculoMarca, rota?.entregadorVeiculoModelo, rota?.entregadorVeiculoCor);
+          window.fxVeicPinta?.("track-driver-veic-ic", tipo, 84);
         }
         if (fotoEl) {
           const foto = driver.foto || driver.photoURL || driver.avatar || driver.logo;
           aplicarFotoComPlaceholder(fotoEl, foto || "");
+          const ini = document.getElementById("track-driver-ini"), n = nomeEl?.innerText || "";
+          if (ini) {
+            ini.innerHTML = FX.av(fxIniciais(n), fxHue(n), 44);
+            ini.classList.toggle("hidden", !!foto);
+          }
+          fotoEl.classList.toggle("hidden", !foto && !!ini);
         }
         const telefone = driver.whatsapp || driver.telefone || driver.celular || rota?.telefoneEntregador || driver?.contato || "";
         if (btnCall) {

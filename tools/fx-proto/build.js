@@ -120,9 +120,21 @@ body #main-nav .nav-center-plus span{display:none}
 .fxs .fx-brilho::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:45%;background:linear-gradient(100deg,transparent,#ffffff4d,transparent);animation:fxMoBrilho 1.1s ease-out both}
 @keyframes fxMoBrilho{from{transform:translateX(-120%)}to{transform:translateX(330%)}}
 .fxs .fx-ent-chip{position:relative;overflow:hidden}
-.fxs .fx-placa{display:inline-block;margin-top:6px;padding:3px 9px;border:1.5px solid var(--ink);border-radius:7px;font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--ink);background:var(--surface)}
-.fxs .fx-placa-l{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;margin-top:8px;font-size:14px;font-weight:600}
-.fxs .fx-placa-l .fx-placa{margin-top:0}
+.fxs .fx-quem{padding:0!important;overflow:hidden;text-align:left}
+.fxs .fx-quem-v{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.fxs .fx-quem-v.hidden{display:none}
+.fxs .fx-quem-v>div{min-width:0}
+.fxs .fx-placa{display:block!important;margin:0!important;white-space:nowrap;font-size:24px!important;line-height:1.1;font-weight:750;letter-spacing:.01em}
+.fxs .fx-quem-v small{display:block;margin-top:4px;font-size:13.5px;color:var(--muted)}
+.fxs .fx-quem-v .fx-v3d{margin:-12px -4px -12px 0!important}
+.fxs .fx-quem-n{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.fxs .fx-quem-n .grow{min-width:0}
+.fxs .fx-quem-n b{display:block;margin:0!important;font-size:15px!important}
+.fxs .fx-quem-n small{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
+.fxs .fx-quem-n .av,.fxs .fx-quem-f{border-radius:50%}
+.fxs .fx-quem-f{width:44px;height:44px;object-fit:cover;flex:none;background:var(--surface-2)}
+.fxs .fx-quem-e{color:var(--amber);margin-right:3px}
+.fxs .fx-quem-e svg{display:inline-block;fill:currentColor;vertical-align:-1.5px}
 .fxs .fx-v3d{display:block;flex:none;object-fit:contain}
 .fxs .fx-achou-t .fx-v3d,.fxs.fx-rastreio .center>.fx-v3d{margin:2px auto -4px}
 .fxs .fx-veic-inp .fx-v3d{margin:-10px 0 -10px -8px}
