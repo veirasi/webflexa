@@ -19988,13 +19988,15 @@ function renderConteudoRastreioPublico(dados, pacoteId, rotaId, conteudoOverride
     // Cliente já com o entregador, ou conta já paga: não faz sentido oferecer a entrega na porta.
     const semPorta = !subirStatus && (!!pacoteInfo.paradaEm || entregaQuitada);
     const subidaResolvida = semPorta || pacoteInfo.codigoLiberado || (!!subirStatus && subirStatus !== 'pendente');
+    // Enquanto a chave "Entrega na porta" não é respondida, ela é o único cartão: código e pagamento vêm depois do Continuar.
+    const perguntaPorta = entregadorPresenteParaTaxas && !subirStatus && !semPorta && !pacoteInfo.codigoLiberado;
     const codigoAbertoHtml = fxCodigoCartao(pacoteInfo.codigoConfirmacaoEntrega, false, !!pacoteInfo.codigoTrocadoEm);
     let codigoHtml = '';
     if (ehColetaReversaTexto) {
         if (pacoteInfo.codigoConfirmacaoRetirada && !pacoteInfo.retiradaConfirmada) {
             codigoHtml = fxCodigoCartao(pacoteInfo.codigoConfirmacaoRetirada, true);
         }
-    } else if (fxRec.codigoEntrega && pacoteInfo.codigoConfirmacaoEntrega && pacoteInfo.status !== 'ENTREGUE' && pacoteInfo.status !== 'DEVOLVIDO' && pacoteInfo.entregadorChegou) {
+    } else if (!perguntaPorta && fxRec.codigoEntrega && pacoteInfo.codigoConfirmacaoEntrega && pacoteInfo.status !== 'ENTREGUE' && pacoteInfo.status !== 'DEVOLVIDO' && pacoteInfo.entregadorChegou) {
         // A pendência vem antes: código liberado de graça volta a travar se a espera passar dos 5 minutos.
         if (valorTotalEstimado > 0) {
             // Pedido do dono (2026-10-08): código travado até a PENDÊNCIA
@@ -20011,39 +20013,18 @@ function renderConteudoRastreioPublico(dados, pacoteId, rotaId, conteudoOverride
             codigoHtml = codigoAbertoHtml;
         } else if (subidaComprometida) {
             codigoHtml = `<div class="rastreio-pub-codigo rastreio-pub-codigo-bloqueado"><span>Código de confirmação</span><i data-lucide="lock" size="26"></i><small>Seu código aparece aqui assim que a entrega na porta for confirmada</small></div>`;
-        } else if (subirStatus || semPorta) {
-            // 'recusado' ou 'dispensado' — a entrega na porta já foi
-            // resolvida (de um jeito que não gera taxa) e não há mais nada
-            // pendente: o código abre direto, sem precisar do clique extra
-            // de "Gerar código" (esse clique só existe pra fechar a opção de
-            // pedir entrega na porta depois — aqui ela já está fechada).
-            codigoHtml = codigoAbertoHtml;
         } else {
-            codigoHtml = `<div class="rastreio-pub-codigo rastreio-pub-codigo-bloqueado"><span>Código de confirmação</span><i data-lucide="key-round" size="26"></i><small>Ainda dentro do tempo de carência — se gerar o código agora, não vai mais poder pedir entrega na porta depois</small><button type="button" class="flex-btn flex-btn-primary" onclick="liberarCodigoSemTaxaCliente('${escaparHtmlMarketplace(rotaId)}', '${escaparHtmlMarketplace(pacoteId)}', this)">Gerar código</button></div>`;
+            // 'recusado' ou 'dispensado': nada pendente, o código abre direto.
+            codigoHtml = codigoAbertoHtml;
         }
     }
 
-    // Pedido de entrega na porta em si (perguntar/aguardar aceite) —
-    // independente do pagamento, que fica no card combinado logo abaixo.
-    // Pedido do dono (2026-10-08): agora é uma escolha explícita Sim/Não —
-    // "Não" fecha a opção de vez (igual recusado) e libera o card de
-    // pagamento na hora, sem taxa de entrega na porta nenhuma.
+    // Entrega na porta (dono, 30/12/2026): chave desligada + Continuar. Desligada dispensa, ligada pede ao entregador.
     let subirHtml = '';
-    if (rotaId && entregadorPresenteParaTaxas) {
-        // Se o cliente já gerou o código de graça (ver codigoHtml acima),
-        // pedir entrega na porta agora não faz mais sentido — ele já tem o
-        // código em mãos havia tempo, então essa opção simplesmente some
-        // (reforçado no servidor pelo .validate de subirStatus em
-        // database.rules.json).
-        if (!subirStatus && !semPorta && !pacoteInfo.codigoLiberado) {
-            subirHtml += `
-                <div class="rastreio-pub-subir">
-                    <p>O entregador chegou! Precisa que ele entregue até a porta do seu apartamento?</p>
-                    <div class="flex-btn-row">
-                        <button type="button" id="rastreio-pub-subida-sim-btn" class="flex-btn flex-btn-secondary" onclick="solicitarSubidaCliente('${escaparHtmlMarketplace(rotaId)}', '${escaparHtmlMarketplace(pacoteId)}', this)">Sim (+${precoParaMoeda(TAXA_SUBIR_FIXA)})</button>
-                        <button type="button" id="rastreio-pub-subida-nao-btn" class="flex-btn flex-btn-secondary cinza" onclick="dispensarSubidaCliente('${escaparHtmlMarketplace(rotaId)}', '${escaparHtmlMarketplace(pacoteId)}', this)">Não</button>
-                    </div>
-                </div>`;
+    if (entregadorPresenteParaTaxas) {
+        if (perguntaPorta) {
+            const on = fxPortaLigada === fxTokenNaTela;
+            subirHtml += `<div class="card fx-porta${on ? ' on' : ''}"><div class="fx-porta-l"><b>Entrega na porta</b><button type="button" class="fx-porta-tg" role="switch" aria-checked="${on}" aria-label="Entrega na porta" onclick="fxPortaLigar(this)"><span class="tg${on ? ' on' : ''}"><i></i></span></button></div><div class="fx-porta-taxa" aria-live="polite"><small>Entrega na porta tem uma taxa de ${precoParaMoeda(TAXA_SUBIR_FIXA)}</small></div><button type="button" class="btn btn-primary" onclick="fxPortaContinuar(this)">Continuar</button></div>`;
         } else if (subirStatus === 'pendente') {
             subirHtml += `<div class="rastreio-pub-subir rastreio-pub-subir-aguardando"><i data-lucide="clock" size="16"></i> Aguardando o entregador confirmar...</div>`;
         } else if (subirStatus === 'recusado') {
@@ -20237,52 +20218,22 @@ function renderConteudoRastreioPublico(dados, pacoteId, rotaId, conteudoOverride
     }
 }
 
-function solicitarSubidaCliente(rotaId, pacoteId, btn) {
-    if (!rotaId || !pacoteId) return;
-    const outroBtn = document.getElementById('rastreio-pub-subida-nao-btn');
-    const textoOriginal = btn?.innerText;
-    if (btn) { btn.disabled = true; btn.innerText = 'Enviando...'; }
-    if (outroBtn) outroBtn.disabled = true;
-    chamarPaymentsProxyPublico('/presenca-entrega', { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: 'porta-sim' }).catch((err) => {
-        alert(err?.message === 'codigo_liberado' ? 'O código já foi liberado.' : 'Não foi possível enviar o pedido agora. Tente de novo.');
-        if (btn) { btn.disabled = false; btn.innerText = textoOriginal || `Sim (+${precoParaMoeda(TAXA_SUBIR_FIXA)})`; }
-        if (outroBtn) outroBtn.disabled = false;
-    });
+// A tela se redesenha sozinha: a posição da chave fica guardada por entrega.
+let fxPortaLigada = null;
+function fxPortaLigar(btn) {
+    const on = btn.getAttribute('aria-checked') !== 'true';
+    fxPortaLigada = on ? fxTokenNaTela : null;
+    btn.setAttribute('aria-checked', on);
+    btn.firstElementChild.classList.toggle('on', on);
+    btn.closest('.fx-porta').classList.toggle('on', on);
 }
-
-// Pedido do dono (2026-10-08): "Não" fecha de vez a opção de entrega na
-// porta pra esse pacote — mesma ideia de "recusado" (nenhuma taxa de subida
-// nunca vai existir aqui), só que a decisão partiu do CLIENTE, não do
-// entregador. Isso resolve o pedido explícito: antes dessa escolha existir,
-// o card de pagamento combinado (ver subidaResolvida) ficava liberado em
-// paralelo com esse convite, deixando o cliente pagar e DEPOIS ainda pedir
-// entrega na porta, gerando uma segunda cobrança pro mesmo pedido.
-function dispensarSubidaCliente(rotaId, pacoteId, btn) {
-    if (!rotaId || !pacoteId) return;
-    const outroBtn = document.getElementById('rastreio-pub-subida-sim-btn');
-    if (btn) { btn.disabled = true; }
-    if (outroBtn) outroBtn.disabled = true;
-    chamarPaymentsProxyPublico('/presenca-entrega', { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: 'porta-nao' }).catch(() => {
-        alert('Não foi possível registrar agora. Tente de novo.');
-        if (btn) btn.disabled = false;
-        if (outroBtn) outroBtn.disabled = false;
-    });
-}
-
-// Pedido do dono (2026-10-07): dentro da carência grátis, sem nenhuma taxa
-// pendente ainda, o cliente escolhe EXPLICITAMENTE ver o código agora — e
-// isso fecha de vez a opção de pedir entrega na porta pra esse pacote depois
-// (ver .validate de subirStatus em database.rules.json), senão dava pra
-// "espiar" o código de graça e só depois pedir a entrega na porta sem pagar.
-async function liberarCodigoSemTaxaCliente(rotaId, pacoteId, btn) {
-    if (!rotaId || !pacoteId) return;
-    if (btn) { btn.disabled = true; btn.innerText = 'Gerando código...'; }
-    // O servidor confere o tempo grátis e libera o código.
+async function fxPortaContinuar(btn) {
+    btn.disabled = true;
     try {
-        await chamarPaymentsProxyPublico('/presenca-entrega', { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: 'codigo' });
+        await chamarPaymentsProxyPublico('/presenca-entrega', { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: fxPortaLigada === fxTokenNaTela ? 'porta-sim' : 'porta-nao' });
     } catch (err) {
-        alert({ taxa: 'O tempo grátis de espera terminou. Pague a taxa de espera para ver o código.', porta: 'Você pediu entrega na porta. O código aparece quando ela for confirmada.' }[err?.message] || 'Não foi possível gerar o código agora. Tente de novo.');
-        if (btn) { btn.disabled = false; btn.innerText = 'Gerar código'; }
+        btn.disabled = false;
+        alert(err?.message === 'codigo_liberado' ? 'O código já foi liberado.' : 'Não foi possível continuar. Tente de novo.');
     }
 }
 
@@ -28380,7 +28331,8 @@ export {
   criarPagamentoPixTesteClienteLocal,
   definirCobrancaEntregaAtiva,
   desistirRotaEntregador,
-  dispensarSubidaCliente,
+  fxPortaLigar,
+  fxPortaContinuar,
   detalheRotaParaTexto,
   encerrarListenerMensagensChat,
   entSheetNext,
@@ -28492,7 +28444,6 @@ export {
   irParaRevisao,
   irParaVeiculos,
   lerValorMonetarioInput,
-  liberarCodigoSemTaxaCliente,
   liberarRotaParadaLojista,
   limparBadgeChat,
   limparFiltrosRotaEntregador,
@@ -28661,7 +28612,6 @@ export {
   solicitarDevolucaoPacoteAtual,
   solicitarExclusaoDadosLgpd,
   solicitarSaque,
-  solicitarSubidaCliente,
   switchAdminTab,
   telaInicialPorTipoUsuario,
   telaPerfilPorTipoUsuario,

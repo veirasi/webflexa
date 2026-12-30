@@ -1878,7 +1878,6 @@
     definirCobrancaEntregaAtiva: () => definirCobrancaEntregaAtiva,
     desistirRotaEntregador: () => desistirRotaEntregador,
     detalheRotaParaTexto: () => detalheRotaParaTexto,
-    dispensarSubidaCliente: () => dispensarSubidaCliente,
     encerrarListenerMensagensChat: () => encerrarListenerMensagensChat,
     entSheetNext: () => entSheetNext,
     entSheetPrev: () => entSheetPrev,
@@ -1943,6 +1942,8 @@
     formatarTamanhoTotalRota: () => formatarTamanhoTotalRota,
     formatarTempoCompacto: () => formatarTempoCompacto,
     formatarTempoPainel: () => formatarTempoPainel,
+    fxPortaContinuar: () => fxPortaContinuar,
+    fxPortaLigar: () => fxPortaLigar,
     garantirEstimativaAtual: () => garantirEstimativaAtual,
     garantirGeoClienteSelecionado: () => garantirGeoClienteSelecionado,
     garantirPacotesDaRota: () => garantirPacotesDaRota,
@@ -1989,7 +1990,6 @@
     irParaRevisao: () => irParaRevisao,
     irParaVeiculos: () => irParaVeiculos,
     lerValorMonetarioInput: () => lerValorMonetarioInput,
-    liberarCodigoSemTaxaCliente: () => liberarCodigoSemTaxaCliente,
     liberarRotaParadaLojista: () => liberarRotaParadaLojista,
     limparBadgeChat: () => limparBadgeChat,
     limparFiltrosRotaEntregador: () => limparFiltrosRotaEntregador,
@@ -2159,7 +2159,6 @@
     solicitarDevolucaoPacoteAtual: () => solicitarDevolucaoPacoteAtual,
     solicitarExclusaoDadosLgpd: () => solicitarExclusaoDadosLgpd,
     solicitarSaque: () => solicitarSaque,
-    solicitarSubidaCliente: () => solicitarSubidaCliente,
     switchAdminTab: () => switchAdminTab,
     telaInicialPorTipoUsuario: () => telaInicialPorTipoUsuario,
     telaPerfilPorTipoUsuario: () => telaPerfilPorTipoUsuario,
@@ -21971,13 +21970,14 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const subidaComprometida = subirStatus === "pendente" || subirStatus === "aceito";
     const semPorta = !subirStatus && (!!pacoteInfo.paradaEm || entregaQuitada);
     const subidaResolvida = semPorta || pacoteInfo.codigoLiberado || !!subirStatus && subirStatus !== "pendente";
+    const perguntaPorta = entregadorPresenteParaTaxas && !subirStatus && !semPorta && !pacoteInfo.codigoLiberado;
     const codigoAbertoHtml = fxCodigoCartao(pacoteInfo.codigoConfirmacaoEntrega, false, !!pacoteInfo.codigoTrocadoEm);
     let codigoHtml = "";
     if (ehColetaReversaTexto) {
       if (pacoteInfo.codigoConfirmacaoRetirada && !pacoteInfo.retiradaConfirmada) {
         codigoHtml = fxCodigoCartao(pacoteInfo.codigoConfirmacaoRetirada, true);
       }
-    } else if (fxRec.codigoEntrega && pacoteInfo.codigoConfirmacaoEntrega && pacoteInfo.status !== "ENTREGUE" && pacoteInfo.status !== "DEVOLVIDO" && pacoteInfo.entregadorChegou) {
+    } else if (!perguntaPorta && fxRec.codigoEntrega && pacoteInfo.codigoConfirmacaoEntrega && pacoteInfo.status !== "ENTREGUE" && pacoteInfo.status !== "DEVOLVIDO" && pacoteInfo.entregadorChegou) {
       if (valorTotalEstimado > 0) {
         const msgPendencia = pacoteInfo.cobrancaEscolha === "dinheiro" ? `Aguarde o entregador confirmar o recebimento (${precoParaMoeda(valorExibidoPendencia)}) para ver seu c\xF3digo` : `Pague o valor pendente (${precoParaMoeda(valorExibidoPendencia)}) para ver seu c\xF3digo`;
         codigoHtml = `<div class="rastreio-pub-codigo rastreio-pub-codigo-bloqueado"><span>C\xF3digo de confirma\xE7\xE3o</span><i data-lucide="lock" size="26"></i><small>${msgPendencia}</small></div>`;
@@ -21985,23 +21985,15 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         codigoHtml = codigoAbertoHtml;
       } else if (subidaComprometida) {
         codigoHtml = `<div class="rastreio-pub-codigo rastreio-pub-codigo-bloqueado"><span>C\xF3digo de confirma\xE7\xE3o</span><i data-lucide="lock" size="26"></i><small>Seu c\xF3digo aparece aqui assim que a entrega na porta for confirmada</small></div>`;
-      } else if (subirStatus || semPorta) {
-        codigoHtml = codigoAbertoHtml;
       } else {
-        codigoHtml = `<div class="rastreio-pub-codigo rastreio-pub-codigo-bloqueado"><span>C\xF3digo de confirma\xE7\xE3o</span><i data-lucide="key-round" size="26"></i><small>Ainda dentro do tempo de car\xEAncia \u2014 se gerar o c\xF3digo agora, n\xE3o vai mais poder pedir entrega na porta depois</small><button type="button" class="flex-btn flex-btn-primary" onclick="liberarCodigoSemTaxaCliente('${escaparHtmlMarketplace(rotaId)}', '${escaparHtmlMarketplace(pacoteId)}', this)">Gerar c\xF3digo</button></div>`;
+        codigoHtml = codigoAbertoHtml;
       }
     }
     let subirHtml = "";
-    if (rotaId && entregadorPresenteParaTaxas) {
-      if (!subirStatus && !semPorta && !pacoteInfo.codigoLiberado) {
-        subirHtml += `
-                <div class="rastreio-pub-subir">
-                    <p>O entregador chegou! Precisa que ele entregue at\xE9 a porta do seu apartamento?</p>
-                    <div class="flex-btn-row">
-                        <button type="button" id="rastreio-pub-subida-sim-btn" class="flex-btn flex-btn-secondary" onclick="solicitarSubidaCliente('${escaparHtmlMarketplace(rotaId)}', '${escaparHtmlMarketplace(pacoteId)}', this)">Sim (+${precoParaMoeda(TAXA_SUBIR_FIXA)})</button>
-                        <button type="button" id="rastreio-pub-subida-nao-btn" class="flex-btn flex-btn-secondary cinza" onclick="dispensarSubidaCliente('${escaparHtmlMarketplace(rotaId)}', '${escaparHtmlMarketplace(pacoteId)}', this)">N\xE3o</button>
-                    </div>
-                </div>`;
+    if (entregadorPresenteParaTaxas) {
+      if (perguntaPorta) {
+        const on = fxPortaLigada === fxTokenNaTela;
+        subirHtml += `<div class="card fx-porta${on ? " on" : ""}"><div class="fx-porta-l"><b>Entrega na porta</b><button type="button" class="fx-porta-tg" role="switch" aria-checked="${on}" aria-label="Entrega na porta" onclick="fxPortaLigar(this)"><span class="tg${on ? " on" : ""}"><i></i></span></button></div><div class="fx-porta-taxa" aria-live="polite"><small>Entrega na porta tem uma taxa de ${precoParaMoeda(TAXA_SUBIR_FIXA)}</small></div><button type="button" class="btn btn-primary" onclick="fxPortaContinuar(this)">Continuar</button></div>`;
       } else if (subirStatus === "pendente") {
         subirHtml += `<div class="rastreio-pub-subir rastreio-pub-subir-aguardando"><i data-lucide="clock" size="16"></i> Aguardando o entregador confirmar...</div>`;
       } else if (subirStatus === "recusado") {
@@ -22158,51 +22150,21 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       pararCronometroEsperaCliente();
     }
   }
-  function solicitarSubidaCliente(rotaId, pacoteId, btn) {
-    if (!rotaId || !pacoteId) return;
-    const outroBtn = document.getElementById("rastreio-pub-subida-nao-btn");
-    const textoOriginal = btn?.innerText;
-    if (btn) {
-      btn.disabled = true;
-      btn.innerText = "Enviando...";
-    }
-    if (outroBtn) outroBtn.disabled = true;
-    chamarPaymentsProxyPublico("/presenca-entrega", { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: "porta-sim" }).catch((err) => {
-      alert(err?.message === "codigo_liberado" ? "O c\xF3digo j\xE1 foi liberado." : "N\xE3o foi poss\xEDvel enviar o pedido agora. Tente de novo.");
-      if (btn) {
-        btn.disabled = false;
-        btn.innerText = textoOriginal || `Sim (+${precoParaMoeda(TAXA_SUBIR_FIXA)})`;
-      }
-      if (outroBtn) outroBtn.disabled = false;
-    });
+  var fxPortaLigada = null;
+  function fxPortaLigar(btn) {
+    const on = btn.getAttribute("aria-checked") !== "true";
+    fxPortaLigada = on ? fxTokenNaTela : null;
+    btn.setAttribute("aria-checked", on);
+    btn.firstElementChild.classList.toggle("on", on);
+    btn.closest(".fx-porta").classList.toggle("on", on);
   }
-  function dispensarSubidaCliente(rotaId, pacoteId, btn) {
-    if (!rotaId || !pacoteId) return;
-    const outroBtn = document.getElementById("rastreio-pub-subida-sim-btn");
-    if (btn) {
-      btn.disabled = true;
-    }
-    if (outroBtn) outroBtn.disabled = true;
-    chamarPaymentsProxyPublico("/presenca-entrega", { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: "porta-nao" }).catch(() => {
-      alert("N\xE3o foi poss\xEDvel registrar agora. Tente de novo.");
-      if (btn) btn.disabled = false;
-      if (outroBtn) outroBtn.disabled = false;
-    });
-  }
-  async function liberarCodigoSemTaxaCliente(rotaId, pacoteId, btn) {
-    if (!rotaId || !pacoteId) return;
-    if (btn) {
-      btn.disabled = true;
-      btn.innerText = "Gerando c\xF3digo...";
-    }
+  async function fxPortaContinuar(btn) {
+    btn.disabled = true;
     try {
-      await chamarPaymentsProxyPublico("/presenca-entrega", { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: "codigo" });
+      await chamarPaymentsProxyPublico("/presenca-entrega", { rastreioToken: fxTokenNaTela || tokenRastreioAtual, acao: fxPortaLigada === fxTokenNaTela ? "porta-sim" : "porta-nao" });
     } catch (err) {
-      alert({ taxa: "O tempo gr\xE1tis de espera terminou. Pague a taxa de espera para ver o c\xF3digo.", porta: "Voc\xEA pediu entrega na porta. O c\xF3digo aparece quando ela for confirmada." }[err?.message] || "N\xE3o foi poss\xEDvel gerar o c\xF3digo agora. Tente de novo.");
-      if (btn) {
-        btn.disabled = false;
-        btn.innerText = "Gerar c\xF3digo";
-      }
+      btn.disabled = false;
+      alert(err?.message === "codigo_liberado" ? "O c\xF3digo j\xE1 foi liberado." : "N\xE3o foi poss\xEDvel continuar. Tente de novo.");
     }
   }
   var pagamentoPendenciasClienteAtual = null;

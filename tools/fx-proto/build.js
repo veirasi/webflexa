@@ -1700,6 +1700,17 @@ body:not(.usuario-entregador) #modal-pagamento .fx-so-ent{display:none!important
 .fxs .fx-comentario{display:block;width:100%;min-height:70px;border-radius:16px;border:1.5px solid var(--line);background:var(--surface-2);padding:12px 14px;font:inherit;font-size:14px;color:var(--ink);resize:vertical}
 /* blocos montados pela regra do app (espera, entrega na porta, pagamento, código) */
 .fxs .fx-rastreio-legado .rastreio-pub-subir{display:block;padding:14px;border-radius:18px;background:var(--surface-2);font-size:14px;margin-top:10px;color:var(--ink)}
+.fxs .fx-rastreio-legado .fx-porta{padding:16px;margin-top:10px}
+.fxs .fx-rastreio-legado .fx-porta-l{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fxs .fx-rastreio-legado .fx-porta-l b{font-size:15.5px}
+.fxs .fx-rastreio-legado .fx-porta-tg{border:0;background:none;width:44px;height:44px;padding:11px 3px;margin:-7px -3px;flex:none;cursor:pointer}
+.fxs .fx-rastreio-legado .fx-porta .tg{display:block;width:38px;height:22px}
+.fxs .fx-rastreio-legado .fx-porta .tg i{width:18px;height:18px;top:2px;left:2px}
+.fxs .fx-rastreio-legado .fx-porta .tg.on i{left:18px}
+.fxs .fx-rastreio-legado .fx-porta-taxa{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .24s,opacity .24s,visibility .24s}
+.fxs .fx-rastreio-legado .fx-porta.on .fx-porta-taxa{grid-template-rows:1fr;opacity:1;visibility:visible}
+.fxs .fx-rastreio-legado .fx-porta-taxa small{display:block;overflow:hidden;min-height:0;font-size:12px;color:var(--muted)}
+.fxs .fx-rastreio-legado .fx-porta .btn{margin-top:12px}
 .fxs .fx-rastreio-legado .rastreio-pub-subir p{margin:0 0 8px;display:flex;gap:8px;align-items:flex-start}
 .fxs .fx-rastreio-legado .rastreio-pub-subir p svg{flex:none;margin-top:2px}
 .fxs .fx-rastreio-legado .rastreio-pub-subir-ok{background:var(--ok-soft);color:var(--ok-txt);font-weight:650}
@@ -1728,7 +1739,6 @@ body:not(.usuario-entregador) #modal-pagamento .fx-so-ent{display:none!important
 .fxs .fx-rastreio-legado .ent-sheet-pix-qr-img{display:block;width:180px;height:180px;margin:8px auto}
 .fxs .fx-rastreio-legado .ent-sheet-pix-copia{display:block;width:100%;min-height:64px;border-radius:12px;border:1px solid var(--line);font:12px ui-monospace,monospace;padding:8px}
 .fxs .fx-rastreio-legado .ent-sheet-pix-status{display:block;margin-top:8px;font-size:13px;color:var(--muted)}
-body:has(#splash-screen:not([style*="display: none"])) #fx-demo-btn{display:none!important}
 /* Abertura (dono, 28/12: opção B "noite que acende"): alvo, vento, a flecha crava, o roxo toma a tela e o app se abre a partir do alvo. */
 @property --sp-r{syntax:'<length>';inherits:false;initial-value:0px}
 #splash-screen{--sp-a:#0e0a1c;--sp-b:#6a3df0;display:block;overflow:hidden;background:var(--sp-a)!important;transition:none}
