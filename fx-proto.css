@@ -12,7 +12,6 @@
 #main-nav #fx-barra-entrega>i{width:9px;height:9px;flex:none;border-radius:99px;background:#5ee0a0}
 #main-nav #fx-barra-entrega>b{flex:1;text-align:left;font-weight:650}
 #main-nav #fx-barra-entrega>span{display:flex;align-items:center;gap:4px;color:#fff;font-size:14px}
-body.fx-com-barra .view.active{padding-bottom:180px}
 body #main-nav{position:fixed;left:0;right:0;margin:0 auto;width:calc(100% - 28px);max-width:402px;bottom:calc(22px + env(safe-area-inset-bottom,0px));height:70px;border-radius:26px;align-items:center;justify-content:space-around;padding:0 6px;background:color-mix(in srgb,#15121e 92%,transparent);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 18px 40px -14px #15121e99,inset 0 1px 0 #ffffff14;border:0;z-index:50;font-family:'Geist',system-ui,sans-serif}
 body #main-nav #nav-active-indicator{display:none}
 body #main-nav .nav-item{flex:1;height:56px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:#8d88a3;text-decoration:none;background:none;transition:color .2s}
@@ -1781,6 +1780,15 @@ body.modo-rastreio-publico .container:has(#view-rastreio-publico.active){padding
 #rastreio-pub-conteudo .fx-rastreio:not(.fx-rastreio-chegou) .fx-rastreio-folha{margin:-34px -20px 0;padding:8px 20px 22px;border-radius:30px 30px 0 0}
 .fxs .hero .bd-glass:has(.live)::before{display:none}
 .fxs.fx-page{margin:-24px -10px 0;padding:calc(env(safe-area-inset-top,0px) + 12px) 20px 130px;background:var(--bg);min-height:100dvh}
+/* Fim das telas com barra: uma medida só, 20px acima da barra (antes somava três reservas) */
+body{--fx-fim:calc(112px + env(safe-area-inset-bottom,0px))}
+body.fx-com-barra{--fx-fim:calc(174px + env(safe-area-inset-bottom,0px))}
+html.fx-no-fim{overscroll-behavior-y:none}
+body:not(.lojista-desktop-mode):not(.admin-mode) .container:has(>.view.active :is(.fx-page,.fx-mkt,.fx-minhas,.fx-ent-sheet)){padding-bottom:0}
+body.cliente-app-mode .container:has(#view-rastreio-publico.active){padding-bottom:var(--fx-fim)}
+body.cliente-app-mode .fxs.fx-cli-pedidos{padding-bottom:0!important}
+body:not(.lojista-desktop-mode) :is(#view-perfil,#view-perfil-entregador,#view-dash-entregador,#view-dash-loja,#view-novo-envio,#view-rotas,#view-buscar).active{padding-bottom:0!important}
+body:not(.lojista-desktop-mode) .fxs:is(.fx-page,.fx-mkt,.fx-pe,.fx-minhas),body:not(.lojista-desktop-mode) .fxs .fx-ent-sheet{padding-bottom:var(--fx-fim)}
 .fxs>.fx-screen{position:fixed;top:0;bottom:0;left:50%;translate:-50% 0;width:min(100%,430px);z-index:60;overflow:hidden;background:var(--bg)}
 /* Cliente: foto ou iniciais + saudação (2026-12-28) */
 .rastreio-pub-header-row .rastreio-pub-header-right{grid-column:2}

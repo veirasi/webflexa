@@ -19,5 +19,6 @@
 
 import * as legacy from './legacy-monolith.js';
 import './core/medir.js';
+import './core/mola.js';
 
 Object.assign(window, legacy);

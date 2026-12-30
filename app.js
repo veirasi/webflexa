@@ -2295,10 +2295,10 @@
   }
   function montarEnderecoParaCalculo(cliente, fallbackEndereco = "") {
     const campos = extrairCamposEnderecoCliente(cliente || {});
-    const base = montarEnderecoCliente(campos);
+    const base2 = montarEnderecoCliente(campos);
     const cep = formatarCep(campos.cep);
-    if (base && cep) return `${base} - CEP ${cep}`;
-    return base || fallbackEndereco || "";
+    if (base2 && cep) return `${base2} - CEP ${cep}`;
+    return base2 || fallbackEndereco || "";
   }
   function formatarEnderecoEstruturado(end) {
     if (!end) return "";
@@ -2308,9 +2308,9 @@
     return `${ruaNum}${bairro}${cidadeUf ? ` - ${cidadeUf}` : ""}`.trim();
   }
   function formatarEnderecoLojaParaCalculo(end) {
-    const base = formatarEnderecoEstruturado(end);
+    const base2 = formatarEnderecoEstruturado(end);
     const cep = formatarCep(end?.cep);
-    let endereco2 = base && cep ? `${base} - CEP ${cep}` : base;
+    let endereco2 = base2 && cep ? `${base2} - CEP ${cep}` : base2;
     const complemento = (end?.comp || "").trim();
     if (complemento) endereco2 += ` (${complemento})`;
     return endereco2.trim();
@@ -2556,9 +2556,9 @@
       }
       posicionar(g.w, x);
     });
-    const soltar = (e) => {
+    const soltar2 = (e) => {
       if (!g || e.pointerId !== g.id) return;
-      const { w, x, andou, base } = g;
+      const { w, x, andou, base: base2 } = g;
       g = null;
       if (!andou) return;
       document.body.classList.remove("fx-sw-ativo");
@@ -2567,11 +2567,11 @@
       if (e.type === "pointerup" && w.classList.contains("sw-cheio")) {
         abrir(w);
         w.querySelector(".fx-sw-del")?.click();
-      } else if (base ? x > largura(w) * 0.7 : x > largura(w) * 0.35) abrir(w);
+      } else if (base2 ? x > largura(w) * 0.7 : x > largura(w) * 0.35) abrir(w);
       else fxSwFechar();
     };
-    document.addEventListener("pointerup", soltar);
-    document.addEventListener("pointercancel", soltar);
+    document.addEventListener("pointerup", soltar2);
+    document.addEventListener("pointercancel", soltar2);
     document.addEventListener("click", (e) => {
       const c = e.target.closest?.(".fx-swipe-c");
       const w = c?.closest(".fx-swipe");
@@ -2689,7 +2689,7 @@
       g2.x = Math.max(0, Math.min(curso(g2.b), dx));
       por(g2.b, g2.x);
     });
-    const soltar = (e) => {
+    const soltar2 = (e) => {
       if (!g2 || e.pointerId !== g2.id) return;
       const { b, x, andou } = g2;
       g2 = null;
@@ -2698,8 +2698,8 @@
       if (e.type === "pointerup" && x > curso(b) * 0.75) concluir(b);
       else voltar(b);
     };
-    document.addEventListener("pointerup", soltar);
-    document.addEventListener("pointercancel", soltar);
+    document.addEventListener("pointerup", soltar2);
+    document.addEventListener("pointercancel", soltar2);
     document.addEventListener("click", (e) => {
       const b = e.target.closest?.(".fx-dsl");
       if (b && Date.now() - (b._naoClica || 0) > 350) concluir(b);
@@ -2765,8 +2765,8 @@
     }
     const falta = Math.max(0, (c.total - melhor.m) * c.escala);
     const frente = noPonto(c, Math.min(c.total, melhor.m + 35));
-    const base = melhor.desvio > 25 ? pos : noPonto(c, melhor.m);
-    return { desvio: melhor.desvio, andou: melhor.m, falta, seg: c.metros > 0 ? c.seg * falta / c.metros : 0, rumo: fxMetros(base, frente) > 2 ? fxNorte(base, frente) : null };
+    const base2 = melhor.desvio > 25 ? pos : noPonto(c, melhor.m);
+    return { desvio: melhor.desvio, andou: melhor.m, falta, seg: c.metros > 0 ? c.seg * falta / c.metros : 0, rumo: fxMetros(base2, frente) > 2 ? fxNorte(base2, frente) : null };
   }
   var fxFaltaTxt = (m) => m < 40 ? "Chegando" : m < 995 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1e3).toFixed(1).replace(".", ",")} km`;
 
@@ -2957,7 +2957,7 @@
     }, atraso);
   }
   var motos = /* @__PURE__ */ new Map();
-  function fxMotoNaLinha(caixa, chave, alvo, { src, tam }, indoBuscar = false) {
+  function fxMotoNaLinha(caixa, chave, alvo2, { src, tam }, indoBuscar = false) {
     const svg = caixa?.querySelector("svg");
     const trilho = svg?.querySelector('path[stroke-dasharray="1 9"]');
     if (!trilho?.getTotalLength) return;
@@ -2975,7 +2975,7 @@
       motos.set(chave, f);
     };
     if (parado2()) {
-      por2(alvo);
+      por2(alvo2);
       return;
     }
     if (indoBuscar) {
@@ -2984,13 +2984,13 @@
       const vai = () => {
         if (!svg.isConnected) return;
         const p = Math.min(1, (Date.now() - t1) / 6e3);
-        por2(ini + (alvo - ini) * p * (2 - p));
+        por2(ini + (alvo2 - ini) * p * (2 - p));
         if (p < 1) requestAnimationFrame(vai);
       };
       requestAnimationFrame(vai);
       return;
     }
-    const de = Math.min(motos.get(chave) ?? 0.03, alvo + 0.1);
+    const de = Math.min(motos.get(chave) ?? 0.03, alvo2 + 0.1);
     const t0 = Date.now();
     por2(de);
     const passo = () => {
@@ -2998,7 +2998,7 @@
       const t = (Date.now() - t0) / 1e3;
       const p = Math.min(1, t / 2.2);
       const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
-      const f = de >= alvo ? de + (alvo + 0.1 - de) * Math.min(1, t / 45) : p < 1 ? de + (alvo - de) * e : alvo + 0.1 * Math.min(1, (t - 2.2) / 45);
+      const f = de >= alvo2 ? de + (alvo2 + 0.1 - de) * Math.min(1, t / 45) : p < 1 ? de + (alvo2 - de) * e : alvo2 + 0.1 * Math.min(1, (t - 2.2) / 45);
       por2(f);
       if (t < 48) requestAnimationFrame(passo);
     };
@@ -3015,9 +3015,9 @@
     return [...String(t ?? "").normalize("NFC").replace(/\s+/g, " ")].map((c) => ESPECIAIS[c] || c >= " " && c <= "~" || c >= "\x80" && c <= "\xFF" ? ESPECIAIS[c] || c : "").join("").trim();
   }
   function larguraTexto(t, tam, negrito = false) {
-    const base = String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const base2 = String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     let soma = 0;
-    for (const c of base) soma += LARG2[c.charCodeAt(0) - 32] ?? 556;
+    for (const c of base2) soma += LARG2[c.charCodeAt(0) - 32] ?? 556;
     return soma * tam / 1e3 * (negrito ? 1.07 : 1);
   }
   function quebrarTexto(t, tam, max, negrito = false) {
@@ -4716,8 +4716,8 @@ ${xref}
       const el = document.getElementById("sz-" + k);
       if (el) el.classList.remove("active");
     });
-    const alvo = document.getElementById("sz-" + String(tam || "").toLowerCase());
-    if (alvo) alvo.classList.add("active");
+    const alvo2 = document.getElementById("sz-" + String(tam || "").toLowerCase());
+    if (alvo2) alvo2.classList.add("active");
   }
   function selecionarTipoFluxoEnvio(tipo) {
     tipoFluxoEnvioAtual = tipo === "coleta_reversa" ? "coleta_reversa" : "entrega";
@@ -5564,11 +5564,11 @@ ${xref}
     return Number((distancia * taxaKm).toFixed(2));
   }
   function calcularFreteEstimado({ servico, veiculo, distanciaKm }) {
-    const base = calcularFreteBaseServico({ servico, distanciaKm });
+    const base2 = calcularFreteBaseServico({ servico, distanciaKm });
     const mapaAjusteServico = AJUSTE_VEICULO_POR_SERVICO[servico] || AJUSTE_VEICULO_POR_SERVICO.Standard;
     const ajuste = mapaAjusteServico?.[veiculo] || 0;
     const minimoServico = TAXA_MINIMA[servico] || TAXA_MINIMA.Standard;
-    return Number(Math.max(0, minimoServico, base + ajuste).toFixed(2));
+    return Number(Math.max(0, minimoServico, base2 + ajuste).toFixed(2));
   }
   var TAXA_PLATAFORMA_FAIXAS = [
     { ate: 5, taxa: 1 },
@@ -5631,11 +5631,11 @@ ${xref}
   function calcularTaxaPlataformaRota(valorFrete, distanciaKm) {
     const v = Number(valorFrete || 0);
     if (v <= 0) return 0;
-    const alvo = calcularTaxaPlataformaAlvo(v);
+    const alvo2 = calcularTaxaPlataformaAlvo(v);
     const km = Number(distanciaKm);
-    if (!Number.isFinite(km) || km <= 0) return Number(alvo.toFixed(2));
+    if (!Number.isFinite(km) || km <= 0) return Number(alvo2.toFixed(2));
     const taxaMaxSemFurarPiso = Math.max(0, v - km * PISO_KM_ENTREGADOR);
-    return Number(Math.min(alvo, taxaMaxSemFurarPiso).toFixed(2));
+    return Number(Math.min(alvo2, taxaMaxSemFurarPiso).toFixed(2));
   }
   function calcularValorRepasseEntregador(valorFrete, distanciaKm) {
     const v = Number(valorFrete || 0);
@@ -6272,10 +6272,10 @@ ${xref}
   }
   function selecionarVeiculo(tipo, preco) {
     const mapaIds = { Patinete: "v-patinete", Bicicleta: "v-bike", Moto: "v-moto", Carro: "v-carro", Van: "v-van" };
-    const alvo = document.getElementById(mapaIds[tipo]);
-    if (alvo?.classList.contains("disabled")) return;
+    const alvo2 = document.getElementById(mapaIds[tipo]);
+    if (alvo2?.classList.contains("disabled")) return;
     ["v-patinete", "v-bike", "v-moto", "v-carro", "v-van"].forEach((id) => document.getElementById(id)?.classList.remove("active"));
-    if (alvo) alvo.classList.add("active");
+    if (alvo2) alvo2.classList.add("active");
     veiculoSelecionado = tipo;
     if (preco) veiculoPrecoSelecionado = preco;
     atualizarPrecoEstimadoAtual();
@@ -8707,17 +8707,17 @@ ${xref}
     return status === filtro;
   }
   var FX_CAMPOS_VIVOS_PACOTE = ["entregueEm", "corridaIniciadaEm", "cobrancaEntrega", "devolucaoStatus", "motivoDevolucao", "motivoDevolucaoDetalhe", "codigoConfirmacaoDevolucao", "codigoConfirmacaoEntrega", "codigoConfirmacaoRetirada", "tokenRastreio", "rotaId", "registroAusencia", "naoReconhecidoEm"];
-  function fxSobreporStatusPacote(alvo, p) {
-    if (!alvo || !p) return alvo;
+  function fxSobreporStatusPacote(alvo2, p) {
+    if (!alvo2 || !p) return alvo2;
     const st = p.status || p.statusRaw;
     if (st) {
-      alvo.status = String(st).toUpperCase();
-      alvo.statusRaw = String(p.statusRaw || st).toUpperCase();
+      alvo2.status = String(st).toUpperCase();
+      alvo2.statusRaw = String(p.statusRaw || st).toUpperCase();
     }
     FX_CAMPOS_VIVOS_PACOTE.forEach((k) => {
-      if (p[k] !== void 0 && p[k] !== null && p[k] !== "") alvo[k] = k === "entregueEm" || k === "corridaIniciadaEm" ? Number(p[k]) : p[k];
+      if (p[k] !== void 0 && p[k] !== null && p[k] !== "") alvo2[k] = k === "entregueEm" || k === "corridaIniciadaEm" ? Number(p[k]) : p[k];
     });
-    return alvo;
+    return alvo2;
   }
   function montarMapaEnviosPorId() {
     const mapa = /* @__PURE__ */ new Map();
@@ -10552,24 +10552,24 @@ ${xref}
     });
     quer.forEach((lojistaUid, id) => {
       if (fxGpsAlvos.has(id)) return;
-      const alvo = { lojistaUid, viva: false, ref: db.ref(`usuarios/${uid}/rotas/${id}/status`), cb: null };
-      alvo.cb = (snap) => {
-        if (fxGpsAlvos.get(id) !== alvo) return;
+      const alvo2 = { lojistaUid, viva: false, ref: db.ref(`usuarios/${uid}/rotas/${id}/status`), cb: null };
+      alvo2.cb = (snap) => {
+        if (fxGpsAlvos.get(id) !== alvo2) return;
         const st = snap.val();
-        alvo.viva = normalizarStatusRotaFiltro(st || "") === "EM_ROTA";
-        if (alvo.viva) return;
+        alvo2.viva = normalizarStatusRotaFiltro(st || "") === "EM_ROTA";
+        if (alvo2.viva) return;
         const rotas = window.usuarioLogado?.rotas;
         if (rotas?.[id]) {
           if (st) rotas[id] = { ...rotas[id], status: st };
           else delete rotas[id];
         }
-        alvo.ref.off("value", alvo.cb);
+        alvo2.ref.off("value", alvo2.cb);
         fxGpsAlvos.delete(id);
         if (!fxGpsAlvos.size) pararRastreioGpsEntregador();
         else fxBarraEntrega();
       };
-      fxGpsAlvos.set(id, alvo);
-      alvo.ref.on("value", alvo.cb);
+      fxGpsAlvos.set(id, alvo2);
+      alvo2.ref.on("value", alvo2.cb);
     });
     fxBarraEntrega();
     if (!fxGpsAlvos.size || geoRastreioWatchId !== null || !navigator.geolocation) return;
@@ -10637,15 +10637,15 @@ ${xref}
   var FX_CAM_ESPERA_MS = 45e3;
   var FX_CAM_MAX = 6;
   var fxCam = null;
-  function fxCaminhoAlvo(alvo) {
-    if (!alvo) {
+  function fxCaminhoAlvo(alvo2) {
+    if (!alvo2) {
       fxCam = null;
       fxEntMapaAndar();
       fxTelaAcesa();
       return;
     }
-    if (fxCam?.chave !== alvo.chave) {
-      fxCam = { ...alvo, rota: null, pos: null, ancora: null, sentido: null, andou: 0, fora: 0, pedidos: 0, pedidoEm: 0, giro: 0 };
+    if (fxCam?.chave !== alvo2.chave) {
+      fxCam = { ...alvo2, rota: null, pos: null, ancora: null, sentido: null, andou: 0, fora: 0, pedidos: 0, pedidoEm: 0, giro: 0 };
       if (fxEntGps && Date.now() - fxEntGps.em < 3e4) fxCaminhoAndou({ lat: fxEntGps.lat, lng: fxEntGps.lon }, fxEntGps.precisaoM, null);
     }
     fxCaminhoPintar();
@@ -10671,8 +10671,8 @@ ${xref}
     c.falta = o.falta + (c.fora ? o.desvio : 0);
     c.chegaEm = Date.now() + o.seg * 1e3;
     if (o.rumo !== null && c.sentido !== null) {
-      const alvo = o.rumo - c.sentido;
-      c.giro += ((alvo - c.giro + 540) % 360 + 360) % 360 - 180;
+      const alvo2 = o.rumo - c.sentido;
+      c.giro += ((alvo2 - c.giro + 540) % 360 + 360) % 360 - 180;
     }
     fxCaminhoPintar();
   }
@@ -10719,17 +10719,17 @@ ${xref}
     el.querySelector(".turn svg").style.transform = `rotate(${Math.round(c.giro) - 45}deg)`;
   }
   var fxEntMapa = { div: null, mapa: null, moto: null, alvo: null, pino: null, linha: null, solto: 0, ro: null };
-  async function fxEntMapaPor(alvo) {
+  async function fxEntMapaPor(alvo2) {
     const m = fxEntMapa;
-    const mudou = m.alvo?.chave !== alvo.chave;
-    m.alvo = mudou ? alvo : { ...alvo, geo: alvo.geo || m.alvo.geo };
+    const mudou = m.alvo?.chave !== alvo2.chave;
+    m.alvo = mudou ? alvo2 : { ...alvo2, geo: alvo2.geo || m.alvo.geo };
     if (m.mapa) fxEntMapaEncaixar();
     try {
       const gm = await carregarGoogleMapsJs();
-      if (m.alvo.chave !== alvo.chave) return;
-      if (!m.alvo.geo && alvo.endereco) {
-        const geo = await new Promise((ok) => new gm.Geocoder().geocode({ address: alvo.endereco, region: "br" }, (r, st) => ok(st === "OK" && r?.[0] ? r[0].geometry.location.toJSON() : null)));
-        if (m.alvo.chave !== alvo.chave) return;
+      if (m.alvo.chave !== alvo2.chave) return;
+      if (!m.alvo.geo && alvo2.endereco) {
+        const geo = await new Promise((ok) => new gm.Geocoder().geocode({ address: alvo2.endereco, region: "br" }, (r, st) => ok(st === "OK" && r?.[0] ? r[0].geometry.location.toJSON() : null)));
+        if (m.alvo.chave !== alvo2.chave) return;
         m.alvo.geo = geo;
       }
       if (!m.alvo.geo && !fxEntGps) return;
@@ -11395,13 +11395,13 @@ ${xref}
     const primeiro = fxEsc(String(d.nome).split(" ")[0]);
     const linha = (feito, t, sub, acao = "") => `<div class="row fx-tentativa${feito ? " on" : ""}"><span class="check">${FX.ic("check", 14)}</span><div class="row-m"><b>${t}</b><small>${sub}</small></div>${acao}</div>`;
     const btn = (t, f) => `<button type="button" class="btn btn-sm btn-line" onclick="${f}">${t}</button>`;
-    const ligar2 = tel ? `<a class="btn btn-sm btn-line" href="tel:+${tel.length <= 11 ? "55" + tel : tel}" onclick="fxEntPresenca('ligar')">Ligar</a>` : btn("Ligar", "fxEntPresenca('ligar')");
+    const ligar3 = tel ? `<a class="btn btn-sm btn-line" href="tel:+${tel.length <= 11 ? "55" + tel : tel}" onclick="fxEntPresenca('ligar')">Ligar</a>` : btn("Ligar", "fxEntPresenca('ligar')");
     const aviso2 = a.pausaMs ? `<div class="note mt16 fx-aus-aqui" role="status"><span>${FX.ic("user", 18)}</span><span><b>${primeiro} ${{ aqui: "avisou que est\xE1 a\xED", falou: "respondeu no chat", pagando: "est\xE1 pagando pelo app" }[a.sinal]}.</b> Espere mais <b class="mono">${fxMmSs(a.pausaMs)}</b>.</span></div>` : "";
     return `${aviso2}<div class="sec"><h2>Se o cliente n\xE3o aparecer</h2></div>
         <div class="list">${linha(a.avisoEm, "Aviso \u201CO entregador est\xE1 na porta\u201D", a.avisoEm ? `Enviado \xE0s ${fxHora(a.avisoEm)}` : "Ainda n\xE3o foi enviado", a.avisoEm ? "" : btn("Enviar", "fxEntPresenca('avisar')"))}
         ${linha(!a.faltaMs && a.avisoEm, "Esperar 10 minutos", a.faltaMs ? `Faltam <span class="mono">${fxMmSs(a.faltaMs)}</span>` : "Tempo completo")}
         ${linha(a.chatEm, "Chamar no chat", a.chatEm ? `Mensagem \xE0s ${fxHora(a.chatEm)}` : "Mande uma mensagem", a.chatEm ? "" : btn("Abrir chat", "fxCeDaParada()"))}
-        ${linha(a.ligouEm, "Ligar para o cliente", a.ligouEm ? `Liga\xE7\xE3o \xE0s ${fxHora(a.ligouEm)}` : "Tente uma liga\xE7\xE3o", a.ligouEm ? "" : ligar2)}</div>`;
+        ${linha(a.ligouEm, "Ligar para o cliente", a.ligouEm ? `Liga\xE7\xE3o \xE0s ${fxHora(a.ligouEm)}` : "Tente uma liga\xE7\xE3o", a.ligouEm ? "" : ligar3)}</div>`;
   }
   async function fxEntPresenca(acao) {
     const d = fxEntPainelInfo();
@@ -11534,8 +11534,8 @@ ${xref}
   var fxEntFotos = {};
   function fxEntFotoAtual(i) {
     const campo = "foto" + i.tipo[0].toUpperCase() + i.tipo.slice(1);
-    const alvo = i.tipo === "coleta" ? rotaEntSheetRotaAtual : rotaEntSheetPacotes[rotaEntSheetIndex];
-    return { campo, alvo, chave: `${i.chave}|${i.tipo}`, url: alvo?.[campo]?.url || "" };
+    const alvo2 = i.tipo === "coleta" ? rotaEntSheetRotaAtual : rotaEntSheetPacotes[rotaEntSheetIndex];
+    return { campo, alvo: alvo2, chave: `${i.chave}|${i.tipo}`, url: alvo2?.[campo]?.url || "" };
   }
   function fxEntFotoHtml(i) {
     const f = fxEntFotoAtual(i);
@@ -11630,10 +11630,10 @@ ${xref}
   function fxEntRenderPainel(refocar = false) {
     clearInterval(fxEntPainelTimer);
     document.getElementById("fx-ent-painel")?.remove();
-    const base = document.querySelector("#rotas-entregador-sheet-content :is(.fx-entrega-in, .fx-coleta-in)");
+    const base2 = document.querySelector("#rotas-entregador-sheet-content :is(.fx-entrega-in, .fx-coleta-in)");
     const ehEspera = fxEntPainel?.tipo === "espera";
-    const d = ehEspera && base ? fxEntPainelInfo() : null;
-    const i = fxEntPainel && !ehEspera && base ? fxCodInfo() : null;
+    const d = ehEspera && base2 ? fxEntPainelInfo() : null;
+    const i = fxEntPainel && !ehEspera && base2 ? fxCodInfo() : null;
     if (ehEspera ? !d || d.chave !== fxEntPainel.chave || !d.podeEspera : !i || i.chave !== fxEntPainel.chave || !i.pode) {
       fxEntPainel = null;
       return;
@@ -11653,7 +11653,7 @@ ${xref}
           ${fxEntFotoHtml(i)}
           <button type="button" class="btn btn-ok mt20" id="fx-ent-codigo-ok" onclick="${i.fn}">${i.acao}</button>
         </div>`;
-      base.appendChild(el);
+      base2.appendChild(el);
       fxEntCodigoPintar();
       if (refocar) {
         const c = document.getElementById("fx-ent-codigo");
@@ -11670,7 +11670,7 @@ ${xref}
         <div id="fx-aus-lista"></div>
       </div>
       <div class="foot">${d.espera.paradaEm ? `${d.podeCodigo ? `<button type="button" class="btn btn-ok" onclick="fxEntAbrirPainel('codigo')">Digitar c\xF3digo</button>` : ""}<button type="button" class="btn btn-md btn-ghost mt8" onclick="fxEntVoltarContar(this)">Voltar a contar</button>` : `<button type="button" class="btn btn-ok" onclick="fxEntClienteChegou(this)">Cliente chegou</button>${fxEspera(d.espera).livreMs ? "" : '<button type="button" id="fx-aus-btn" class="btn btn-md mt8" style="color:var(--danger);background:none" onclick="fxEntAusente()">Registrar aus\xEAncia</button>'}`}</div>`;
-    base.appendChild(el);
+    base2.appendChild(el);
     const pintarAusencia = (info) => {
       const html = info.espera.paradaEm || info.espera.avisoEm && fxEspera(info.espera).livreMs ? "" : fxAusenciaHtml(info);
       const lista = document.getElementById("fx-aus-lista");
@@ -12196,11 +12196,11 @@ ${xref}
         const nome = e.destinatario || e.cliente || e.nome || "Cliente";
         const cru = window.pacotesRaizCache?.[uid]?.[e.id] || {};
         const rotaDoPedido = (rotasHomeCache || []).find((r) => (Array.isArray(r?.pacoteIds) ? r.pacoteIds : Array.isArray(r?.pacotes) ? r.pacotes : []).map(String).includes(String(e.id)));
-        const base = { envioId: e.id, rotaId: e.rotaId || cru.rotaId || rotaDoPedido?.id || "" };
-        if (fxNaoReconhece(e)) itens.push({ ...base, tipo: "nao-reconhece", icone: "user", tom: "danger", titulo: "Cliente n\xE3o reconhece o pedido", sub: `${nome} \xB7 confira WhatsApp e endere\xE7o`, acao: "Ver" });
-        if (e.devolucaoStatus === "DEVOLUCAO_SOLICITADA") itens.push({ ...base, tipo: "dev-confirmar", icone: "box", tom: "amber", titulo: "Confirmar devolu\xE7\xE3o", sub: `${nome} \xB7 n\xE3o foi entregue`, acao: "Resolver" });
-        else if (e.devolucaoStatus === "DEVOLUCAO_CONFIRMADA") itens.push({ ...base, tipo: "dev-pagar", icone: "wallet", tom: "amber", titulo: "Pagar frete de volta", sub: `${nome} \xB7 libera o c\xF3digo de devolu\xE7\xE3o`, valor: Number(buscarValorFreteEnvioLojista(e.id) || 0) || null, acao: "Pagar" });
-        else if (e.devolucaoStatus === "DEVOLUCAO_PIX_PAGO") itens.push({ ...base, tipo: "dev-codigo", icone: "key", tom: "brand", titulo: `C\xF3digo de devolu\xE7\xE3o ${e.codigoConfirmacaoDevolucao || ""}`.trim(), sub: `${nome} \xB7 d\xEA ao entregador quando ele voltar`, acao: "Ver" });
+        const base2 = { envioId: e.id, rotaId: e.rotaId || cru.rotaId || rotaDoPedido?.id || "" };
+        if (fxNaoReconhece(e)) itens.push({ ...base2, tipo: "nao-reconhece", icone: "user", tom: "danger", titulo: "Cliente n\xE3o reconhece o pedido", sub: `${nome} \xB7 confira WhatsApp e endere\xE7o`, acao: "Ver" });
+        if (e.devolucaoStatus === "DEVOLUCAO_SOLICITADA") itens.push({ ...base2, tipo: "dev-confirmar", icone: "box", tom: "amber", titulo: "Confirmar devolu\xE7\xE3o", sub: `${nome} \xB7 n\xE3o foi entregue`, acao: "Resolver" });
+        else if (e.devolucaoStatus === "DEVOLUCAO_CONFIRMADA") itens.push({ ...base2, tipo: "dev-pagar", icone: "wallet", tom: "amber", titulo: "Pagar frete de volta", sub: `${nome} \xB7 libera o c\xF3digo de devolu\xE7\xE3o`, valor: Number(buscarValorFreteEnvioLojista(e.id) || 0) || null, acao: "Pagar" });
+        else if (e.devolucaoStatus === "DEVOLUCAO_PIX_PAGO") itens.push({ ...base2, tipo: "dev-codigo", icone: "key", tom: "brand", titulo: `C\xF3digo de devolu\xE7\xE3o ${e.codigoConfirmacaoDevolucao || ""}`.trim(), sub: `${nome} \xB7 d\xEA ao entregador quando ele voltar`, acao: "Ver" });
       });
     }
     return itens;
@@ -12889,8 +12889,8 @@ ${xref}
     const list = document.getElementById("buscar-entregador-list");
     if (!list) return;
     try {
-      const base = Array.isArray(rotasMarketplaceEntregadorCache) ? rotasMarketplaceEntregadorCache : [];
-      const enriquecidas = base.map((rota) => {
+      const base2 = Array.isArray(rotasMarketplaceEntregadorCache) ? rotasMarketplaceEntregadorCache : [];
+      const enriquecidas = base2.map((rota) => {
         const statusNorm = normalizarStatusRotaFiltro(rota?.statusNorm || rota?.status || rota?.pagamentoStatus || "CRIADA");
         return { ...rota, statusNorm, statusVisual: getStatusVisualRota(statusNorm) };
       });
@@ -13554,7 +13554,7 @@ ${xref}
   function fxMktQtdFiltros(f = fxMktF) {
     return [f.raio, f.moto, f.max, f.quando !== "todas", f.combina, f.area, f.tam.length !== FX_MKT_TAMANHOS.length].filter(Boolean).length;
   }
-  function fxMktPintar(base) {
+  function fxMktPintar(base2) {
     const f = fxMktF;
     const por2 = (id) => document.getElementById(id);
     const liga = { moto: f.moto, ate5: f.max === 5, combina: f.combina, area: f.area, agora: f.quando === "agora", agenda: f.quando === "agenda" };
@@ -13573,9 +13573,9 @@ ${xref}
     if (gps) {
       gps.hidden = !!fxMktGps || !["negado", "falhou", "sem"].includes(fxMktGpsEstado);
     }
-    txt("fx-mkt-n-combina", base.filter(fxMktCombina).length);
-    txt("fx-mkt-n-area", window.usuarioLogado?.areaAtuacao?.cidade ? base.filter(fxMktNaArea).length : "");
-    txt("fx-mkt-n-agenda", base.filter(fxColetaFutura).length);
+    txt("fx-mkt-n-combina", base2.filter(fxMktCombina).length);
+    txt("fx-mkt-n-area", window.usuarioLogado?.areaAtuacao?.cidade ? base2.filter(fxMktNaArea).length : "");
+    txt("fx-mkt-n-agenda", base2.filter(fxColetaFutura).length);
     const nf = fxMktQtdFiltros();
     const selo = por2("fx-mkt-n-filtros");
     if (selo) {
@@ -13583,13 +13583,13 @@ ${xref}
       selo.hidden = !nf;
     }
     por2("fx-mkt-filtros-chip")?.classList.toggle("on", nf > 0);
-    const lista = fxMktAplicar(base);
+    const lista = fxMktAplicar(base2);
     const agendadas = lista.filter(fxColetaFutura);
     const agora = lista.filter((r) => !fxColetaFutura(r));
     const combinam = agora.filter(fxMktCombina);
     const todas = agora.filter((r) => !combinam.includes(r));
     const tot = por2("fx-mkt-total");
-    if (tot) tot.innerHTML = !base.length ? "Nenhuma rota dispon\xEDvel agora." : nf || lista.length !== base.length ? `<b style="color:var(--ink)">${lista.length} ${lista.length === 1 ? "rota" : "rotas"}</b> ${f.raio && nf === 1 && fxMktGps ? `em at\xE9 ${f.raio} km` : "com seus filtros"} \xB7 ${base.length} ${base.length === 1 ? "dispon\xEDvel" : "dispon\xEDveis"} <button type="button" class="link" onclick="fxMktLimparTudo()">Limpar</button>` : `<b style="color:var(--ink)">${base.length} ${base.length === 1 ? "rota dispon\xEDvel" : "rotas dispon\xEDveis"}</b>`;
+    if (tot) tot.innerHTML = !base2.length ? "Nenhuma rota dispon\xEDvel agora." : nf || lista.length !== base2.length ? `<b style="color:var(--ink)">${lista.length} ${lista.length === 1 ? "rota" : "rotas"}</b> ${f.raio && nf === 1 && fxMktGps ? `em at\xE9 ${f.raio} km` : "com seus filtros"} \xB7 ${base2.length} ${base2.length === 1 ? "dispon\xEDvel" : "dispon\xEDveis"} <button type="button" class="link" onclick="fxMktLimparTudo()">Limpar</button>` : `<b style="color:var(--ink)">${base2.length} ${base2.length === 1 ? "rota dispon\xEDvel" : "rotas dispon\xEDveis"}</b>`;
     const vazio = (t) => `<div class="fx-mkt-vazio">${t}</div>`;
     const cards = (l) => l.map((r) => montarCardBuscaEntregadorFx(r)).join("");
     const mostra = (id, on) => {
@@ -13604,9 +13604,9 @@ ${xref}
     const lc = por2("fx-mkt-list-combina");
     if (lc) lc.innerHTML = combinam.length ? cards(combinam) : vazio(fxMktCapacidadeAtiva() ? "Nenhuma rota no caminho das suas agora." : "Quando voc\xEA tiver uma rota ativa, as rotas no seu caminho aparecem aqui.");
     const la = por2("fx-mkt-list-agenda");
-    if (la) la.innerHTML = agendadas.length ? cards(agendadas) : vazio(base.some(fxColetaFutura) ? "Nenhuma agendada com esse filtro." : base.some((r) => Number(r?.coletaEm) > 0) ? "As agendadas que chegaram no hor\xE1rio est\xE3o na lista de rotas dispon\xEDveis." : "Nenhuma rota agendada por enquanto.");
+    if (la) la.innerHTML = agendadas.length ? cards(agendadas) : vazio(base2.some(fxColetaFutura) ? "Nenhuma agendada com esse filtro." : base2.some((r) => Number(r?.coletaEm) > 0) ? "As agendadas que chegaram no hor\xE1rio est\xE3o na lista de rotas dispon\xEDveis." : "Nenhuma rota agendada por enquanto.");
     const lt = por2("buscar-entregador-list");
-    if (lt) lt.innerHTML = todas.length ? cards(todas) : vazio(!base.length ? "Nenhuma rota dispon\xEDvel no momento." : combinam.length || agendadas.length ? "Sem outras rotas agora." : "Nenhuma rota com esse filtro.");
+    if (lt) lt.innerHTML = todas.length ? cards(todas) : vazio(!base2.length ? "Nenhuma rota dispon\xEDvel no momento." : combinam.length || agendadas.length ? "Sem outras rotas agora." : "Nenhuma rota com esse filtro.");
   }
   function fxMktFiltrosCorpo() {
     const f = fxMktTmp;
@@ -14098,10 +14098,10 @@ ${xref}
   function moverStopEntregadorOrdem(pacoteId, direcao) {
     const lista = window.entregadorStopsOrdenadosCache || [];
     const idx = lista.findIndex((s) => s.pacoteId === pacoteId);
-    const alvo = idx + direcao;
-    if (idx < 0 || alvo < 0 || alvo >= lista.length) return;
+    const alvo2 = idx + direcao;
+    if (idx < 0 || alvo2 < 0 || alvo2 >= lista.length) return;
     const a = lista[idx];
-    const b = lista[alvo];
+    const b = lista[alvo2];
     if (a.isFlash || b.isFlash) return;
     const nova = lista.filter((s) => !s.isFlash).map((s) => s.pacoteId);
     const i = nova.indexOf(a.pacoteId);
@@ -14161,7 +14161,7 @@ ${xref}
     btn.setAttribute("aria-expanded", String(abrir2));
   };
   function fxArrastarMouse(el) {
-    let x0 = 0;
+    let x02 = 0;
     let s0 = 0;
     let puxando = false;
     let mexeu = false;
@@ -14169,7 +14169,7 @@ ${xref}
       if (e.pointerType !== "mouse" || e.button) return;
       puxando = true;
       mexeu = false;
-      x0 = e.clientX;
+      x02 = e.clientX;
       s0 = el.scrollLeft;
     });
     el.addEventListener("pointermove", (e) => {
@@ -14179,11 +14179,11 @@ ${xref}
         el.style.scrollSnapType = "";
         return;
       }
-      if (Math.abs(e.clientX - x0) > 5) {
+      if (Math.abs(e.clientX - x02) > 5) {
         mexeu = true;
         el.style.scrollSnapType = "none";
       }
-      if (mexeu) el.scrollLeft = s0 - (e.clientX - x0);
+      if (mexeu) el.scrollLeft = s0 - (e.clientX - x02);
     });
     ["pointerup", "pointerleave"].forEach((n) => el.addEventListener(n, () => {
       puxando = false;
@@ -14498,10 +14498,10 @@ ${xref}
     const filterRow = document.getElementById("rotas-filter-row");
     if (filterRow) {
       filterRow.querySelectorAll("[data-rota-filter]").forEach((btn) => {
-        const alvo = (btn.dataset.rotaFilter || "").toUpperCase();
-        btn.classList.toggle("active", !busca && alvo === filtroRotasAtivo);
+        const alvo2 = (btn.dataset.rotaFilter || "").toUpperCase();
+        btn.classList.toggle("active", !busca && alvo2 === filtroRotasAtivo);
         const em = btn.querySelector("em");
-        if (em) em.textContent = rotas.filter((r) => fxRotaPassaFiltroExtra(r) && rotaPassaNoFiltro(r, alvo)).length;
+        if (em) em.textContent = rotas.filter((r) => fxRotaPassaFiltroExtra(r) && rotaPassaNoFiltro(r, alvo2)).length;
       });
     }
     if (!rotas.length) {
@@ -14563,8 +14563,8 @@ ${xref}
     const row = document.getElementById("envio-filter-row");
     if (row) {
       row.querySelectorAll("[data-envio-filter]").forEach((chip) => {
-        const alvo = normalizarTexto((chip.dataset.envioFilter || "").toString()).toUpperCase().replace(/\s+/g, "_");
-        chip.classList.toggle("active", alvo === filtroEnviosChipAtivo);
+        const alvo2 = normalizarTexto((chip.dataset.envioFilter || "").toString()).toUpperCase().replace(/\s+/g, "_");
+        chip.classList.toggle("active", alvo2 === filtroEnviosChipAtivo);
       });
       row.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "center" });
     }
@@ -14577,8 +14577,8 @@ ${xref}
     const row = document.getElementById("rotas-filter-row");
     if (row) {
       row.querySelectorAll("[data-rota-filter]").forEach((chip) => {
-        const alvo = (chip.dataset.rotaFilter || "").toUpperCase();
-        chip.classList.toggle("active", alvo === filtroRotasAtivo);
+        const alvo2 = (chip.dataset.rotaFilter || "").toUpperCase();
+        chip.classList.toggle("active", alvo2 === filtroRotasAtivo);
       });
     }
     if (btn && btn.classList) btn.classList.add("active");
@@ -15703,17 +15703,17 @@ ${xref}
   }
   async function fxAdmPrecoLivre(uid) {
     const b = document.getElementById("fx-adm-pl-btn");
-    const ligar2 = !(b && b.dataset.on === "1");
+    const ligar3 = !(b && b.dataset.on === "1");
     const nome = fxAdmUsuLista().find((y) => y.uid === uid)?.nome || "esta loja";
-    const txt = ligar2 ? `Ligar pre\xE7o livre para ${nome}?
+    const txt = ligar3 ? `Ligar pre\xE7o livre para ${nome}?
 
 A loja poder\xE1 editar o valor do frete e o entregador recebe o valor inteiro, sem comiss\xE3o da Flech. Vale para os pedidos criados daqui em diante.` : `Desligar pre\xE7o livre para ${nome}?
 
 Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
-    if (!await fxConfirmar(txt, { titulo: "Pre\xE7o livre", botaoOk: ligar2 ? "Ligar" : "Desligar", tom: ligar2 ? "brand" : "amber" })) return;
+    if (!await fxConfirmar(txt, { titulo: "Pre\xE7o livre", botaoOk: ligar3 ? "Ligar" : "Desligar", tom: ligar3 ? "brand" : "amber" })) return;
     try {
-      await db.ref(`lojasPrecoLivre/${uid}`).set(ligar2 ? true : null);
-      notificarSucesso(ligar2 ? "Pre\xE7o livre ligado." : "Pre\xE7o livre desligado.");
+      await db.ref(`lojasPrecoLivre/${uid}`).set(ligar3 ? true : null);
+      notificarSucesso(ligar3 ? "Pre\xE7o livre ligado." : "Pre\xE7o livre desligado.");
     } catch (err) {
       alert("N\xE3o foi poss\xEDvel salvar. Confira se as regras do banco foram publicadas.");
     }
@@ -16608,10 +16608,10 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
       return !termo || i.alvo.includes(termo) || dig.length >= 4 && i.fones.includes(dig);
     });
   }
-  function fxLstFiltrados(k, base = fxLstBase(k)) {
+  function fxLstFiltrados(k, base2 = fxLstBase(k)) {
     const c = FX_LST[k];
     const s = c.s;
-    const lista = s.aba === "todas" ? base.slice() : base.filter((x) => c.naAba(x, s.aba));
+    const lista = s.aba === "todas" ? base2.slice() : base2.filter((x) => c.naAba(x, s.aba));
     const pad = c.ordem || ((a, b) => c.data(b) - c.data(a));
     if (!s.ord) return lista.sort(pad);
     const v = s.ord === "valor" ? c.valor : c.data;
@@ -16652,10 +16652,10 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
     if (!window.FX || !box) return;
     const tam = fxLstTam(s);
     fxLstOpcoes(k);
-    const base = fxLstBase(k);
-    const lista = fxLstFiltrados(k, base);
+    const base2 = fxLstBase(k);
+    const lista = fxLstFiltrados(k, base2);
     const abas = fxLstEl(k, "abas");
-    if (abas) abas.innerHTML = c.abas.map(([a, r]) => `<button type="button" class="${s.aba === a ? "on" : ""}" aria-pressed="${s.aba === a}" onclick="fxLstAba('${k}','${a}')">${r} <em>${fxLstNum(a === "todas" ? base.length : base.filter((x) => c.naAba(x, a)).length)}</em></button>`).join("");
+    if (abas) abas.innerHTML = c.abas.map(([a, r]) => `<button type="button" class="${s.aba === a ? "on" : ""}" aria-pressed="${s.aba === a}" onclick="fxLstAba('${k}','${a}')">${r} <em>${fxLstNum(a === "todas" ? base2.length : base2.filter((x) => c.naAba(x, a)).length)}</em></button>`).join("");
     const res = document.getElementById(c.resumo);
     if (res) res.textContent = c.textoResumo(s.lista || []);
     const paginas = Math.max(1, Math.ceil(lista.length / tam));
@@ -17739,8 +17739,8 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
         <div class="tiny muted">${c.falta || (c.t ? aviso2 : "N\xE3o foi poss\xEDvel calcular o trajeto agora.")}</div>`);
   }
   async function fxAdmMapaMostrar(r, lista = null) {
-    const alvo = document.getElementById("fx-adm-rotas-mapa");
-    if (!alvo) return;
+    const alvo2 = document.getElementById("fx-adm-rotas-mapa");
+    if (!alvo2) return;
     if (!r || !fxAdmMapa.rota || fxAdmRotaChave(fxAdmMapa.rota) !== fxAdmRotaChave(r)) fxAdmMapa.parada = "";
     fxAdmMapa.rota = r;
     fxAdmMapa.calc = null;
@@ -17756,7 +17756,7 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
     }
     if (vez !== fxAdmMapa.vez) return;
     if (!fxAdmMapa.mapa) {
-      fxAdmMapa.mapa = new gm.Map(alvo, {
+      fxAdmMapa.mapa = new gm.Map(alvo2, {
         center: { lat: -3.7319, lng: -38.5267 },
         zoom: 12,
         disableDefaultUI: true,
@@ -18002,8 +18002,8 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
     const ultimoEvento = Math.max(Number(rota?.coletaConfirmadaEm || 0), ...pacotes.map((p) => Number(p?.entregueEm || 0)));
     const etaParada = (k) => {
       if (!porParadaMin || !coletado || statusRotaNormalizado !== "EM_ROTA") return 0;
-      const base = Math.max(Date.now() + 6e4, (ultimoEvento || Date.now()) + porParadaMin * 6e4);
-      return base + k * porParadaMin * 6e4;
+      const base2 = Math.max(Date.now() + 6e4, (ultimoEvento || Date.now()) + porParadaMin * 6e4);
+      return base2 + k * porParadaMin * 6e4;
     };
     let pendentesAntes = 0;
     const itens = pacotes.map((p, i) => {
@@ -18421,15 +18421,15 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       renderListaPendentesRota();
       return;
     }
-    const base = rotaPendentesCache.find((p) => rotaSelecaoIds.has(p.id)) || rotaPendentesCache[0];
-    const coleta = base.tipoFluxo === "coleta_reversa";
+    const base2 = rotaPendentesCache.find((p) => rotaSelecaoIds.has(p.id)) || rotaPendentesCache[0];
+    const coleta = base2.tipoFluxo === "coleta_reversa";
     const cidades = new Set(rotaPendentesCache.filter((p) => rotaSelecaoIds.has(p.id)).map((p) => normalizarCidadeRota(p.cidade)).filter(Boolean));
     let ficouDeFora = 0;
     let acimaDoMax = 0;
     rotaPendentesCache.forEach((p) => {
       if (rotaSelecaoIds.has(p.id)) return;
       const cid = normalizarCidadeRota(p.cidade);
-      const cabe = p.flash === base.flash && p.tipoFluxo === "coleta_reversa" === coleta && (!cid || cidades.has(cid) || cidades.size < fxRotaCidadesMax());
+      const cabe = p.flash === base2.flash && p.tipoFluxo === "coleta_reversa" === coleta && (!cid || cidades.has(cid) || cidades.size < fxRotaCidadesMax());
       if (!cabe) {
         ficouDeFora++;
         return;
@@ -20141,7 +20141,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       const dy = e.clientY - ini.y;
       if (Math.abs(dy) > 8) tela.style.transform = `translateY(${dy * 0.35}px)`;
     });
-    const soltar = (e, valeu) => {
+    const soltar2 = (e, valeu) => {
       if (!ini || !e.isPrimary) return;
       const { x, y, t } = ini;
       ini = null;
@@ -20163,8 +20163,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && Date.now() - t < 300 && x >= r.left && x <= r.right) fxCliAnPasso(x < r.left + r.width * 0.3 ? -1 : 1);
     };
     el.addEventListener("dragstart", (e) => e.preventDefault());
-    el.addEventListener("pointerup", (e) => soltar(e, true));
-    el.addEventListener("pointercancel", (e) => soltar(e, false));
+    el.addEventListener("pointerup", (e) => soltar2(e, true));
+    el.addEventListener("pointercancel", (e) => soltar2(e, false));
     el.addEventListener("wheel", (e) => {
       if (e.target.closest(".fx-an-sheet") || Math.abs(e.deltaY) < 15 || Date.now() - roda < 700) return;
       roda = Date.now();
@@ -21860,8 +21860,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       const mudou = JSON.stringify(novo) !== JSON.stringify(fxPrivado[token] || {});
       fxPrivado[token] = novo;
       const [dadosTela, pid, rid, onde] = fxPrivadoEsc.tela || [];
-      const alvo = onde || document.getElementById("rastreio-pub-conteudo");
-      if (mudou && dadosTela && alvo?.isConnected) renderConteudoRastreioPublico(dadosTela, pid, rid, onde, token);
+      const alvo2 = onde || document.getElementById("rastreio-pub-conteudo");
+      if (mudou && dadosTela && alvo2?.isConnected) renderConteudoRastreioPublico(dadosTela, pid, rid, onde, token);
     }, () => {
     });
   }
@@ -25514,8 +25514,8 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
     const row = document.getElementById("envio-filter-row");
     if (row) {
       row.querySelectorAll("[data-envio-filter]").forEach((chip) => {
-        const alvo = normalizarTexto((chip.dataset.envioFilter || "").toString()).toUpperCase().replace(/\s+/g, "_");
-        chip.classList.toggle("active", alvo === filtroEnviosChipAtivo);
+        const alvo2 = normalizarTexto((chip.dataset.envioFilter || "").toString()).toUpperCase().replace(/\s+/g, "_");
+        chip.classList.toggle("active", alvo2 === filtroEnviosChipAtivo);
       });
     }
     const envios = coletarEnviosDaBase();
@@ -28341,8 +28341,8 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
   var fxRotasAceitas = /* @__PURE__ */ new Map();
   var fxAceitaAgora = (id) => Date.now() - (fxRotasAceitas.get(String(id)) || 0) < 2 * 6e4;
   async function fxCarregarRotasPertoEntregador() {
-    const alvo = document.getElementById("fx-ent-perto");
-    if (!alvo) return;
+    const alvo2 = document.getElementById("fx-ent-perto");
+    if (!alvo2) return;
     if (!fxMktGps && !fxMktGpsEstado) fxMktGpsSePermitido();
     try {
       if (Date.now() - fxRotasPertoTs > 6e4) {
@@ -28540,19 +28540,19 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
   var fxMeta = { ganho: 0, aReceber: 0, aceitas: [] };
   function fxMetaCalc() {
     const m = (entregadorHomeCache || window.usuarioLogado || {}).entregadorMetaDia || {};
-    const alvo = Number(m.alvoGanhos || 0);
+    const alvo2 = Number(m.alvoGanhos || 0);
     const hora = /^\d{2}:\d{2}$/.test(m.horaFim || "") ? m.horaFim : "";
     const fim = /* @__PURE__ */ new Date();
     if (hora) fim.setHours(Number(hora.slice(0, 2)), Number(hora.slice(3)), 0, 0);
     const minutos = hora ? Math.round((fim.getTime() - Date.now()) / 6e4) : null;
-    const falta = Math.max(0, alvo - fxMeta.ganho);
+    const falta = Math.max(0, alvo2 - fxMeta.ganho);
     const faltaRotas = Math.max(0, falta - fxMeta.aReceber);
     const carga = fxCargaAtual();
     let livre = Math.min(FX_CARGA.min, minutos === null ? FX_CARGA.min : Math.max(0, minutos)) - carga.minutos;
     let vagas = FX_CARGA.pedidos - carga.pedidos;
     let soma = 0;
     const rotas = [];
-    if (alvo && faltaRotas > 0) {
+    if (alvo2 && faltaRotas > 0) {
       (rotasMarketplaceEntregadorCache || []).filter((r) => (r?.statusNorm || "BUSCANDO") === "BUSCANDO" && !String(r?.entregadorId || "").trim() && !fxColetaFutura(r)).map((r) => ({ r, v: Number(Number(r.totalRepasseEntregador) > 0 ? r.totalRepasseEntregador : r.totalFrete) || 0, c: fxCargaRota(r) })).filter((x) => x.v > 0).sort((x, y) => y.v / Math.max(1, y.c.minutos) - x.v / Math.max(1, x.c.minutos)).forEach((x) => {
         if (soma >= faltaRotas || rotas.length >= 5 || x.r.temFlash && rotas.some((y) => y.r.temFlash) || x.c.minutos > livre || x.c.pedidos > vagas) return;
         rotas.push(x);
@@ -28562,7 +28562,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
       });
     }
     rotas.sort((x, y) => Number(Boolean(x.r.temFlash)) - Number(Boolean(y.r.temFlash)));
-    return { alvo, hora, minutos, falta, faltaRotas, rotas, soma, pct: alvo ? Math.min(100, Math.floor(fxMeta.ganho / alvo * 100)) : 0 };
+    return { alvo: alvo2, hora, minutos, falta, faltaRotas, rotas, soma, pct: alvo2 ? Math.min(100, Math.floor(fxMeta.ganho / alvo2 * 100)) : 0 };
   }
   function fxMetaDica(d) {
     const v = precoParaMoeda;
@@ -28864,8 +28864,8 @@ Acompanhe em tempo real: ${link}`;
         const fxAgora2 = Date.now();
         const fxEtaParada = (k) => {
           if (!fxPorParada || !fxColetado || fxStRota !== "EM_ROTA") return 0;
-          const base = Math.max(fxAgora2 + 6e4, (fxUltimo || fxAgora2) + fxPorParada * 6e4);
-          return base + k * fxPorParada * 6e4;
+          const base2 = Math.max(fxAgora2 + 6e4, (fxUltimo || fxAgora2) + fxPorParada * 6e4);
+          return base2 + k * fxPorParada * 6e4;
         };
         const fxProxEta = fxProx >= 0 ? fxEtaParada(0) : 0;
         const fxDireita = fxProxEta ? `Chega em <b style="color:var(--ink)">${Math.max(1, Math.round((fxProxEta - fxAgora2) / 6e4))} min</b>` : `Entregues <b style="color:var(--ink)">${fxEntregues} de ${fxTotal}</b>`;
@@ -29374,6 +29374,138 @@ Acompanhe em tempo real: ${link}`;
       setTimeout(ligar, 2500);
     });
   }
+
+  // src/core/mola.js
+  var MAX = 110;
+  var calmo = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  var iphone = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  var alvo = null;
+  var puxado = 0;
+  var base = null;
+  var x0 = 0;
+  var tocando = false;
+  var voltando = 0;
+  var ultY = window.scrollY;
+  var ultT = 0;
+  var veloc = 0;
+  var rodaFim = 0;
+  var sobra = () => document.documentElement.scrollHeight - window.innerHeight;
+  var noFim = () => sobra() > 8 && window.scrollY >= sobra() - 2;
+  var desligado = () => calmo?.matches || document.body.matches(".lojista-desktop-mode,.admin-mode");
+  function acharAlvo(de) {
+    const tela = document.getElementById("rastreio-pub-conteudo")?.getClientRects().length ? document.getElementById("rastreio-pub-conteudo") : document.querySelector(".view.active");
+    if (!tela || de && !tela.contains(de)) return null;
+    for (let e = de; e && e !== tela; e = e.parentElement) {
+      if (e.matches(".gm-style,input,textarea,select")) return null;
+      if (e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return null;
+    }
+    for (const e of tela.querySelectorAll("*")) if (e.getClientRects().length && getComputedStyle(e).position === "fixed") return null;
+    return tela;
+  }
+  function corDoFundo() {
+    for (let e = document.elementFromPoint(4, window.innerHeight - 3); e; e = e.parentElement) {
+      const c = getComputedStyle(e).backgroundColor;
+      if (c && c !== "transparent" && !/, 0\)$/.test(c)) return c;
+    }
+    return "transparent";
+  }
+  function pegar(de) {
+    if (alvo) {
+      clearTimeout(voltando);
+      alvo.style.transition = "none";
+      return true;
+    }
+    alvo = acharAlvo(de);
+    if (!alvo) return false;
+    alvo.style.boxShadow = `0 ${MAX}px 0 0 ${corDoFundo()}`;
+    alvo.style.transition = "none";
+    return true;
+  }
+  function esticar(d) {
+    puxado = d * 0.5 * MAX / (MAX + d * 0.5);
+    alvo.style.transform = `translateY(${-puxado}px)`;
+  }
+  function soltar() {
+    if (!alvo) return;
+    const el = alvo;
+    puxado = 0;
+    el.style.transition = "transform .46s cubic-bezier(.22,1.35,.4,1)";
+    el.style.transform = "translateY(0)";
+    clearTimeout(voltando);
+    voltando = setTimeout(() => {
+      el.style.transition = el.style.transform = el.style.boxShadow = "";
+      if (alvo === el) alvo = null;
+    }, 480);
+  }
+  function ligar2() {
+    addEventListener("touchstart", (e) => {
+      tocando = true;
+      base = null;
+      x0 = e.touches[0].clientX;
+      if (e.touches.length > 1) soltar();
+    }, { passive: true });
+    addEventListener("touchmove", (e) => {
+      if (e.touches.length > 1 || desligado()) return;
+      const t = e.touches[0];
+      if (!noFim()) {
+        if (puxado) soltar();
+        base = null;
+        return;
+      }
+      if (base === null || !puxado && t.clientY > base) {
+        base = t.clientY;
+        x0 = t.clientX;
+        return;
+      }
+      const d = base - t.clientY;
+      if (!puxado && (d < 6 || Math.abs(t.clientX - x0) > d)) return;
+      if (d <= 0) {
+        if (puxado) soltar();
+        base = null;
+        return;
+      }
+      if (pegar(e.target)) esticar(d);
+    }, { passive: true });
+    const fim = () => {
+      tocando = false;
+      base = null;
+      if (puxado) soltar();
+    };
+    addEventListener("touchend", fim, { passive: true });
+    addEventListener("touchcancel", fim, { passive: true });
+    addEventListener("scroll", () => {
+      const t = performance.now(), y = window.scrollY;
+      veloc = t - ultT < 80 ? (y - ultY) / Math.max(1, t - ultT) : 0;
+      ultY = y;
+      ultT = t;
+      const fimAgora = noFim();
+      document.documentElement.classList.toggle("fx-no-fim", fimAgora && y > 8);
+      if (fimAgora && !tocando && !alvo && veloc > 0.6 && !desligado() && pegar(null)) {
+        const el = alvo;
+        el.style.transition = "transform .13s ease-out";
+        el.style.transform = `translateY(${-Math.min(30, 8 + veloc * 7)}px)`;
+        voltando = setTimeout(soltar, 130);
+      }
+    }, { passive: true });
+    let roda = 0;
+    addEventListener("wheel", (e) => {
+      if (e.deltaY <= 0 || e.ctrlKey || !noFim() || desligado()) {
+        roda = 0;
+        return;
+      }
+      if (!roda && performance.now() - ultT < 60) return;
+      if (!pegar(e.target)) return;
+      roda = Math.min(roda + e.deltaY, 160);
+      alvo.style.transition = "transform .12s ease-out";
+      esticar(roda);
+      clearTimeout(rodaFim);
+      rodaFim = setTimeout(() => {
+        roda = 0;
+        soltar();
+      }, 110);
+    }, { passive: true });
+  }
+  if (!iphone) ligar2();
 
   // src/main.js
   Object.assign(window, legacy_monolith_exports);
