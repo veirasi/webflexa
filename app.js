@@ -2394,13 +2394,13 @@
     }
     return txt.replace(/^@+/, "").trim();
   }
-  function aplicarLinkInstagram(el, valor = "") {
-    if (!el) return;
+  function aplicarLinkInstagram(el2, valor = "") {
+    if (!el2) return;
     const handle = normalizarHandleInstagram(valor);
     const hasHandle = Boolean(handle);
-    el.textContent = hasHandle ? handle : "instagram";
-    el.href = hasHandle ? `https://www.instagram.com/${encodeURIComponent(handle)}/` : "#";
-    el.classList.toggle("is-empty", !hasHandle);
+    el2.textContent = hasHandle ? handle : "instagram";
+    el2.href = hasHandle ? `https://www.instagram.com/${encodeURIComponent(handle)}/` : "#";
+    el2.classList.toggle("is-empty", !hasHandle);
   }
   function obterLayerSnackbar() {
     let layer = document.getElementById("ui-snackbar-layer");
@@ -2423,16 +2423,16 @@
     toast.setAttribute("role", "status");
     toast.textContent = texto;
     layer.appendChild(toast);
-    const fechar = () => {
+    const fechar2 = () => {
       toast.classList.remove("show");
       setTimeout(() => {
         if (toast.parentNode) toast.parentNode.removeChild(toast);
       }, 220);
     };
     requestAnimationFrame(() => toast.classList.add("show"));
-    if (!opts.persistente) setTimeout(fechar, duracao);
-    toast.addEventListener("click", fechar);
-    return { close: fechar, element: toast };
+    if (!opts.persistente) setTimeout(fechar2, duracao);
+    toast.addEventListener("click", fechar2);
+    return { close: fechar2, element: toast };
   }
   function notificarErro(mensagem = "Falha inesperada. Tente novamente.") {
     return notificarApp(mensagem, { tipo: "error", duracao: 3600 });
@@ -2589,26 +2589,26 @@
     }, true);
   }
   function fxSwBotoes({ editar = "", excluir = "" }) {
-    const ic = window.FX.ic;
-    return `<div class="fx-sw-acts">${editar ? `<button type="button" class="fx-sw-ed" onclick="event.stopPropagation(); fxSwFechar(); ${editar}"><i>${ic("edit", 19)}</i>Editar</button>` : ""}${excluir ? `<button type="button" class="fx-sw-del" onclick="event.stopPropagation(); ${excluir}"><i>${ic("trash", 19)}</i>Excluir</button>` : ""}</div>`;
+    const ic2 = window.FX.ic;
+    return `<div class="fx-sw-acts">${editar ? `<button type="button" class="fx-sw-ed" onclick="event.stopPropagation(); fxSwFechar(); ${editar}"><i>${ic2("edit", 19)}</i>Editar</button>` : ""}${excluir ? `<button type="button" class="fx-sw-del" onclick="event.stopPropagation(); ${excluir}"><i>${ic2("trash", 19)}</i>Excluir</button>` : ""}</div>`;
   }
   var aviso = null;
   function fxDesfazer({ texto, segundos = 6, aoDesfazer, aoFim }) {
     aviso?.concluir();
     document.querySelectorAll(".fx-desf").forEach((x) => x.remove());
-    const el = document.createElement("div");
-    el.className = "fx-desf";
-    el.setAttribute("role", "status");
-    el.style.setProperty("--seg", `${segundos}s`);
-    el.innerHTML = '<span class="fx-desf-n"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5"/><circle class="v" cx="18" cy="18" r="15.5" pathLength="100"/></svg><b></b></span><span class="fx-desf-t"></span><button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Desfazer</button>';
-    el.querySelector(".fx-desf-t").textContent = texto;
-    const num = el.querySelector("b");
+    const el2 = document.createElement("div");
+    el2.className = "fx-desf";
+    el2.setAttribute("role", "status");
+    el2.style.setProperty("--seg", `${segundos}s`);
+    el2.innerHTML = '<span class="fx-desf-n"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5"/><circle class="v" cx="18" cy="18" r="15.5" pathLength="100"/></svg><b></b></span><span class="fx-desf-t"></span><button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Desfazer</button>';
+    el2.querySelector(".fx-desf-t").textContent = texto;
+    const num = el2.querySelector("b");
     num.textContent = segundos;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
     const fim = Date.now() + segundos * 1e3;
     const sumir = () => {
-      el.classList.add("sai");
-      setTimeout(() => el.remove(), 260);
+      el2.classList.add("sai");
+      setTimeout(() => el2.remove(), 260);
     };
     const eu = { concluir() {
       if (aviso !== eu) return;
@@ -2626,14 +2626,14 @@
       }
     }, 120);
     aviso = eu;
-    el.querySelector("button").onclick = () => {
+    el2.querySelector("button").onclick = () => {
       if (aviso !== eu) return;
       aviso = null;
       clearInterval(t);
-      el.classList.add("ok");
-      el.querySelector(".fx-desf-n").innerHTML = '<svg viewBox="0 0 24 24" class="c" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-      el.querySelector(".fx-desf-t").textContent = "Pronto, voltou!";
-      el.querySelector("button").remove();
+      el2.classList.add("ok");
+      el2.querySelector(".fx-desf-n").innerHTML = '<svg viewBox="0 0 24 24" class="c" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+      el2.querySelector(".fx-desf-t").textContent = "Pronto, voltou!";
+      el2.querySelector("button").remove();
       setTimeout(sumir, 1300);
       aoDesfazer?.();
     };
@@ -2802,32 +2802,32 @@
     const img = await imagem(src);
     if (!img || !pino.getMap()) return false;
     pino.fxSemVeiculo?.();
-    const folha = document.createElement("canvas");
-    folha.width = folha.height = tam * 3;
-    const c = folha.getContext("2d");
+    const folha2 = document.createElement("canvas");
+    folha2.width = folha2.height = tam * 3;
+    const c = folha2.getContext("2d");
     const veic = new gm.Marker({ map: pino.getMap(), position: pino.getPosition(), clickable: false, zIndex: (pino.getZIndex() || 0) + 1, optimized: false });
-    let atual = null, relogio = 0;
+    let atual = null, relogio2 = 0;
     const desenhar = (g3) => {
       atual = g3;
       c.setTransform(1, 0, 0, 1, 0, 0);
-      c.clearRect(0, 0, folha.width, folha.height);
-      c.translate(folha.width / 2, folha.height / 2);
+      c.clearRect(0, 0, folha2.width, folha2.height);
+      c.translate(folha2.width / 2, folha2.height / 2);
       c.rotate(g3 * Math.PI / 180);
-      c.drawImage(img, -folha.width / 2, -folha.height / 2, folha.width, folha.height);
-      veic.setIcon({ url: folha.toDataURL("image/png"), scaledSize: new gm.Size(tam, tam), anchor: new gm.Point(tam / 2, tam / 2) });
+      c.drawImage(img, -folha2.width / 2, -folha2.height / 2, folha2.width, folha2.height);
+      veic.setIcon({ url: folha2.toDataURL("image/png"), scaledSize: new gm.Size(tam, tam), anchor: new gm.Point(tam / 2, tam / 2) });
     };
     desenhar(rumo);
     const ouvintes = [pino.addListener("position_changed", () => veic.setPosition(pino.getPosition())), pino.addListener("map_changed", () => {
       if (!pino.getMap()) pino.fxSemVeiculo();
     })];
     pino.fxSemVeiculo = () => {
-      clearInterval(relogio);
+      clearInterval(relogio2);
       ouvintes.forEach((o) => o.remove());
       veic.setMap(null);
       pino.fxSemVeiculo = null;
     };
     pino.fxVirar = (g3) => {
-      clearInterval(relogio);
+      clearInterval(relogio2);
       const de = atual, falta = (g3 - de + 540) % 360 - 180;
       if (Math.abs(falta) < 4) return;
       if (parado() || document.hidden) {
@@ -2835,10 +2835,10 @@
         return;
       }
       let n = 0;
-      relogio = setInterval(() => {
+      relogio2 = setInterval(() => {
         n += 1;
         desenhar(de + falta * (1 - (1 - n / 10) ** 2));
-        if (n >= 10) clearInterval(relogio);
+        if (n >= 10) clearInterval(relogio2);
       }, 45);
     };
     return true;
@@ -2856,36 +2856,36 @@
     navigator.vibrate?.([18, 50, 28]);
     await espera(1250);
   }
-  async function fxCodigoCerto(folha, ganho = "") {
-    if (!folha?.isConnected) return;
-    folha.querySelector(".fx-ent-otp")?.classList.add("certo");
-    const el = document.createElement("div");
-    el.className = "fx-certo";
-    el.setAttribute("role", "status");
-    el.innerHTML = `<div class="fx-certo-c">${CHECK}</div>${ganho ? `<b class="fx-certo-g">+ ${ganho}</b>` : '<b class="fx-certo-g so">C\xF3digo certo</b>'}`;
+  async function fxCodigoCerto(folha2, ganho = "") {
+    if (!folha2?.isConnected) return;
+    folha2.querySelector(".fx-ent-otp")?.classList.add("certo");
+    const el2 = document.createElement("div");
+    el2.className = "fx-certo";
+    el2.setAttribute("role", "status");
+    el2.innerHTML = `<div class="fx-certo-c">${CHECK}</div>${ganho ? `<b class="fx-certo-g">+ ${ganho}</b>` : '<b class="fx-certo-g so">C\xF3digo certo</b>'}`;
     await espera(parado2() ? 0 : 380);
-    if (!folha.isConnected) return;
-    folha.appendChild(el);
+    if (!folha2.isConnected) return;
+    folha2.appendChild(el2);
     navigator.vibrate?.([18, 50, 28]);
     await espera(1250);
   }
   function fxRadarViraFoto(svg, [x, y], { foto = "", iniciais = "", cor = 265 }) {
     if (!svg) return;
     svg.classList.add("fx-achou");
-    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    const miolo = foto ? `<clipPath id="fxAchouC"><circle r="42"/></clipPath><image href="${esc(foto)}" x="-42" y="-42" width="84" height="84" preserveAspectRatio="xMidYMid slice" clip-path="url(#fxAchouC)"/>` : `<circle r="42" fill="hsl(${Number(cor) || 265} 62% 52%)"/><text y="11" text-anchor="middle" font-size="32" font-weight="750" fill="#fff">${esc(iniciais)}</text>`;
+    const esc2 = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const miolo = foto ? `<clipPath id="fxAchouC"><circle r="42"/></clipPath><image href="${esc2(foto)}" x="-42" y="-42" width="84" height="84" preserveAspectRatio="xMidYMid slice" clip-path="url(#fxAchouC)"/>` : `<circle r="42" fill="hsl(${Number(cor) || 265} 62% 52%)"/><text y="11" text-anchor="middle" font-size="32" font-weight="750" fill="#fff">${esc2(iniciais)}</text>`;
     svg.insertAdjacentHTML("beforeend", `<g transform="translate(${x} ${y})"><g class="fx-achou-f"><circle r="49" fill="#fff"/>${miolo}<circle r="49" class="fx-achou-a" pathLength="1" transform="rotate(-90)"/><g transform="translate(35 35)"><g class="fx-achou-k"><circle r="14" fill="#12b981" stroke="#fff" stroke-width="3.5"/><path d="m-5.5 0 4 4 7.5-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></g>`);
     navigator.vibrate?.([18, 50, 28]);
   }
   var saldos = /* @__PURE__ */ new Map();
-  var vendo = (el) => {
-    if (!el?.offsetParent || document.hidden) return false;
-    const r = el.getBoundingClientRect();
+  var vendo = (el2) => {
+    if (!el2?.offsetParent || document.hidden) return false;
+    const r = el2.getBoundingClientRect();
     const p = document.elementFromPoint(r.left + Math.min(r.width, 60) / 2, r.top + r.height / 2);
-    return !!p && (el === p || el.contains(p) || p.contains(el));
+    return !!p && (el2 === p || el2.contains(p) || p.contains(el2));
   };
-  function brilhar(el) {
-    const card = el.closest(".hero, .fx-ent-chip");
+  function brilhar(el2) {
+    const card = el2.closest(".hero, .fx-ent-chip");
     if (!card) return;
     card.querySelector(":scope > .fx-brilho")?.remove();
     const b = document.createElement("i");
@@ -2896,7 +2896,7 @@
   function fxSaldoPartida(chave, valor) {
     if (!saldos.has(chave)) saldos.set(chave, { v: Number(valor) || 0, alvo: Number(valor) || 0 });
   }
-  function fxSaldoNum(chave, valor, achar2, pintar) {
+  function fxSaldoNum(chave, valor, achar2, pintar2) {
     valor = Number(valor) || 0;
     fxSaldoPartida(chave, valor);
     const s = saldos.get(chave);
@@ -2916,41 +2916,41 @@
         s.on = false;
         return;
       }
-      const el = achar2();
-      if (!vendo(el)) {
+      const el2 = achar2();
+      if (!vendo(el2)) {
         setTimeout(passo, 400);
         return;
       }
       if (!s.t0) {
         s.t0 = Date.now();
         s.de = s.v;
-        brilhar(el);
+        brilhar(el2);
       }
       const p = Math.min(1, (Date.now() - s.t0) / 1100);
       s.v = p >= 1 ? s.alvo : s.de + (s.alvo - s.de) * (1 - (1 - p) ** 3);
-      pintar(el, s.v);
+      pintar2(el2, s.v);
       if (p >= 1) s.on = false;
       else requestAnimationFrame(passo);
     };
     setTimeout(passo, 250);
     return s.v;
   }
-  function fxContar(el, valor, formato, atraso = 500) {
-    if (!el) return;
+  function fxContar(el2, valor, formato, atraso = 500) {
+    if (!el2) return;
     if (parado2() || document.hidden) {
-      el.textContent = formato(valor);
+      el2.textContent = formato(valor);
       return;
     }
-    el.textContent = formato(0);
+    el2.textContent = formato(0);
     setTimeout(() => {
-      el.textContent = formato(valor);
+      el2.textContent = formato(valor);
     }, atraso + 1e3);
     setTimeout(() => {
       const t0 = Date.now();
       const passo = () => {
         const p = (Date.now() - t0) / 950;
-        if (p >= 1 || !el.isConnected) return;
-        el.textContent = formato(valor * (1 - (1 - p) ** 3));
+        if (p >= 1 || !el2.isConnected) return;
+        el2.textContent = formato(valor * (1 - (1 - p) ** 3));
         requestAnimationFrame(passo);
       };
       passo();
@@ -3106,30 +3106,30 @@
     [/^whatsapp-login$/, textoUsuario],
     [/^pag-pix-chave$/, (v) => mascaraPix(document.getElementById("pag-pix-tipo")?.value, v)]
   ];
-  var regra = (lista, el) => el?.id && "value" in el && !el.readOnly ? lista.find(([r]) => r.test(el.id))?.[1] : null;
-  function trocar(el, novo) {
-    if (novo === el.value) return;
-    const pos = document.activeElement === el && el.type !== "email" ? el.selectionStart : null;
-    const antes = pos === null || pos === el.value.length ? null : el.value.slice(0, pos).replace(/[^\p{L}\d]/gu, "").length;
-    el.value = novo;
+  var regra = (lista, el2) => el2?.id && "value" in el2 && !el2.readOnly ? lista.find(([r]) => r.test(el2.id))?.[1] : null;
+  function trocar(el2, novo) {
+    if (novo === el2.value) return;
+    const pos = document.activeElement === el2 && el2.type !== "email" ? el2.selectionStart : null;
+    const antes = pos === null || pos === el2.value.length ? null : el2.value.slice(0, pos).replace(/[^\p{L}\d]/gu, "").length;
+    el2.value = novo;
     if (antes === null) return;
     let i = 0;
     for (let n = 0; i < novo.length && n < antes; i++) if (/[\p{L}\d]/u.test(novo[i])) n++;
-    el.setSelectionRange(i, i);
+    el2.setSelectionRange(i, i);
   }
   function iniciarPadronizacao() {
     const editados = /* @__PURE__ */ new Set();
-    const arrumar = (menos) => editados.forEach((el) => {
-      if (el === menos) return;
-      editados.delete(el);
-      const f = regra(AO_SAIR, el);
-      if (f && el.isConnected) trocar(el, f(el.value));
+    const arrumar = (menos) => editados.forEach((el2) => {
+      if (el2 === menos) return;
+      editados.delete(el2);
+      const f = regra(AO_SAIR, el2);
+      if (f && el2.isConnected) trocar(el2, f(el2.value));
     });
     document.addEventListener("input", (ev) => {
-      const el = ev.target;
-      const f = regra(AO_DIGITAR, el);
-      if (f && !ev.isComposing) trocar(el, f(el.value, ev.inputType !== "insertText"));
-      if (regra(AO_SAIR, el)) editados.add(el);
+      const el2 = ev.target;
+      const f = regra(AO_DIGITAR, el2);
+      if (f && !ev.isComposing) trocar(el2, f(el2.value, ev.inputType !== "insertText"));
+      if (regra(AO_SAIR, el2)) editados.add(el2);
     }, true);
     document.addEventListener("focusout", () => arrumar(), true);
     document.addEventListener("click", (ev) => arrumar(ev.target), true);
@@ -3171,52 +3171,213 @@
     return `<div class="fx-local" data-local="${prefixo}" data-tipo="${tipo}"${tipo !== sugerirLocal(e.comp) ? ' data-mao="1"' : ""}><div class="fx-local-ops" role="group" aria-label="Tipo de endere\xE7o">${Object.entries(LOCAIS).map(([k, n]) => `<button type="button" class="chip${k === tipo ? " on" : ""}" data-local-op="${k}" aria-pressed="${k === tipo}">${n}</button>`).join("")}</div><div class="fx-local-p"><b>Tem portaria</b><button type="button" class="fx-local-tg" data-local-porta role="switch" aria-checked="${on}" aria-label="Tem portaria"><span class="tg${on ? " on" : ""}"><i></i></span></button></div></div>`;
   }
   var achar = (prefixo) => document.querySelector(`[data-local="${prefixo}"]`);
-  function marcar(el, tipo) {
-    el.dataset.tipo = tipo;
-    el.querySelectorAll("[data-local-op]").forEach((b) => {
+  function marcar(el2, tipo) {
+    el2.dataset.tipo = tipo;
+    el2.querySelectorAll("[data-local-op]").forEach((b) => {
       const on = b.dataset.localOp === tipo;
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", on);
     });
   }
-  function ligar(el, on) {
-    const b = el.querySelector("[data-local-porta]");
+  function ligar(el2, on) {
+    const b = el2.querySelector("[data-local-porta]");
     b.setAttribute("aria-checked", on);
     b.firstElementChild.classList.toggle("on", on);
   }
   function localPor(prefixo, e = {}) {
-    const el = achar(prefixo);
-    if (!el) return;
+    const el2 = achar(prefixo);
+    if (!el2) return;
     const salvo = LOCAIS[e.tipoLocal] ? e.tipoLocal : "";
-    if (salvo && salvo !== sugerirLocal(e.comp)) el.dataset.mao = "1";
-    else delete el.dataset.mao;
-    marcar(el, salvo || sugerirLocal(e.comp));
-    ligar(el, e.portaria === true);
+    if (salvo && salvo !== sugerirLocal(e.comp)) el2.dataset.mao = "1";
+    else delete el2.dataset.mao;
+    marcar(el2, salvo || sugerirLocal(e.comp));
+    ligar(el2, e.portaria === true);
   }
   function localLer(prefixo) {
-    const el = achar(prefixo);
-    if (!el) return {};
-    return { tipoLocal: el.dataset.tipo || "casa", portaria: el.querySelector("[data-local-porta]").getAttribute("aria-checked") === "true" };
+    const el2 = achar(prefixo);
+    if (!el2) return {};
+    return { tipoLocal: el2.dataset.tipo || "casa", portaria: el2.querySelector("[data-local-porta]").getAttribute("aria-checked") === "true" };
   }
   function iniciarLocal() {
     document.addEventListener("input", (ev) => {
       const id = String(ev.target?.id || "");
-      const el = id.endsWith("-comp") ? achar(id.slice(0, -5)) : null;
-      if (el && !el.dataset.mao) marcar(el, sugerirLocal(ev.target.value));
+      const el2 = id.endsWith("-comp") ? achar(id.slice(0, -5)) : null;
+      if (el2 && !el2.dataset.mao) marcar(el2, sugerirLocal(ev.target.value));
     });
     document.addEventListener("click", (ev) => {
-      const el = ev.target.closest?.("[data-local]");
-      if (!el) return;
+      const el2 = ev.target.closest?.("[data-local]");
+      if (!el2) return;
       const op = ev.target.closest("[data-local-op]");
       if (op) {
-        el.dataset.mao = "1";
-        marcar(el, op.dataset.localOp);
+        el2.dataset.mao = "1";
+        marcar(el2, op.dataset.localOp);
       }
       const tg = ev.target.closest("[data-local-porta]");
-      if (tg) ligar(el, tg.getAttribute("aria-checked") !== "true");
+      if (tg) ligar(el2, tg.getAttribute("aria-checked") !== "true");
     });
   }
   if (typeof document !== "undefined") iniciarLocal();
+
+  // src/core/config.js
+  var GOOGLE_MAPS_KEY = (window.FLEXA_GOOGLE_MAPS_KEY || "").trim();
+  var FLEXA_PAYMENTS_PROXY_URL = (window.FLEXA_PAYMENTS_PROXY_URL || "").trim();
+  var FLEXA_MP_TEST_TOKEN = (window.FLEXA_MP_TEST_TOKEN || "").trim();
+  if (FLEXA_MP_TEST_TOKEN && !FLEXA_MP_TEST_TOKEN.startsWith("TEST-")) {
+    throw new Error('FLEXA_MP_TEST_TOKEN precisa come\xE7ar com "TEST-". Nunca coloque uma credencial de produ\xE7\xE3o do Mercado Pago no navegador \u2014 use a Cloud Function "payments" (FLEXA_PAYMENTS_PROXY_URL) para produ\xE7\xE3o.');
+  }
+
+  // src/core/rotas-publicas.js
+  var CHAVE = "fxRotaPub";
+  var esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  var brl = (v) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  var plural = (n, um, mais) => `${n} ${n === 1 ? um : mais}`;
+  var TRACOS = {
+    pin: '<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    doc: '<path d="M14 2H6v20h12V6z"/><path d="M14 2v4h4M9 13h6M9 17h4"/>',
+    moto: '<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M8.500 17h6l3-7h-4M6 12h5l3 5M15 6h2.500l1 4"/>'
+  };
+  var ic = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRACOS[n]}</svg>`;
+  var MARCA = '<svg width="38" height="38" viewBox="205 205 610 610" aria-hidden="true"><g transform="translate(136.5 144) scale(7.51)"><ellipse cx="70" cy="80" rx="20" ry="6.5" fill="none" stroke="#FFB020" stroke-width="4"/><path d="M22 20 71 81.200" stroke="#fff" stroke-width="7"/><ellipse cx="70" cy="80" rx="8.500" ry="3.600" fill="#fff"/><path d="M39.730 36.560 42.070 21.880 33.320 10.940 28.480 22.500ZM34.270 40.940 19.430 40 10.680 29.060 23.020 26.880Z" fill="#FFB020"/></g></svg>';
+  var SETA = '<svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true"><path d="M2 1 19 9 2 17 6 9Z" fill="currentColor"/></svg>';
+  var dados = null;
+  var relogio = 0;
+  var naPagina = () => /^#\/rotas\/?(\?.*)?$/i.test(location.hash);
+  var el = () => document.getElementById("fx-rotas-pub");
+  function coleta(ms) {
+    const d = new Date(ms), hoje = /* @__PURE__ */ new Date();
+    const dia = d.toDateString() === hoje.toDateString() ? "" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " ";
+    return `Coleta ${dia || "\xE0s "}${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+  }
+  function rotaHtml(r, i, maior) {
+    const n = Math.min(12, r.paradas);
+    const selo = r.coletaEm > Date.now() ? coleta(r.coletaEm) : r.rapida ? "Entrega r\xE1pida" : "";
+    const nome = r.de && r.para && r.de !== r.para ? `${r.de} at\xE9 ${r.para}` : r.para || r.de || "Rota";
+    return `<button type="button" class="rt" data-rota="${i}"><span class="n">${esc(nome)}</span><span class="v">${brl(r.valor)}</span>
+      <span class="tr"><span style="width:${Math.max(24, Math.min(100, r.km / maior * 100)).toFixed(1)}%">${Array.from({ length: n }, (_, k) => `<i style="left:${k / n * 100}%"></i>`).join("")}${SETA}</span></span>
+      <span class="k"><span>${esc(r.km.toLocaleString("pt-BR"))} km</span><span>${plural(r.paradas, "parada", "paradas")}</span>${r.min ? `<span>${r.min >= 60 ? `${Math.floor(r.min / 60)} h ${r.min % 60 ? `${r.min % 60} min` : ""}` : `${r.min} min`}</span>` : ""}${selo ? `<em>${esc(selo)}</em>` : ""}</span></button>`;
+  }
+  function listaHtml() {
+    if (dados === null) return '<div class="vz" role="status"><h2>Buscando rotas\u2026</h2></div>';
+    if (dados === false) return '<div class="vz"><h2>N\xE3o foi poss\xEDvel carregar</h2><button type="button" class="bt p" data-ir="de-novo">Tentar de novo</button></div>';
+    if (!dados.total) return '<div class="vz"><h2>Nenhuma rota agora</h2><button type="button" class="bt p" data-ir="criar">Criar conta</button></div>';
+    const maior = Math.max(1, ...dados.rotas.map((r) => r.km));
+    return `<div class="lst">${dados.rotas.map((r, i) => rotaHtml(r, i, maior)).join("")}</div>
+      <div class="mais"><button type="button" class="bt p" data-ir="todas">${dados.total > dados.rotas.length ? "Ver todas as rotas" : "Ver detalhes"}</button><p>J\xE1 tem conta? <button type="button" class="lk" data-ir="entrar">Entrar</button></p></div>`;
+  }
+  function lugar() {
+    const c = dados?.cidades || [];
+    if (!dados?.total || !c.length) return "";
+    return c.length === 1 ? c[0] : `${c[0]} e mais ${plural(c.length - 1, "cidade", "cidades")}`;
+  }
+  function pintar() {
+    const e = el();
+    if (!e) return;
+    e.querySelector("h1").textContent = dados?.total ? `${plural(dados.total, "rota", "rotas")} para entregar agora` : "Rotas para entregadores";
+    const cid = e.querySelector(".cid");
+    cid.hidden = !lugar();
+    cid.lastElementChild.textContent = lugar();
+    e.querySelector("#fx-rp-lista").innerHTML = listaHtml();
+  }
+  async function buscar() {
+    try {
+      const r = await fetch(`${FLEXA_PAYMENTS_PROXY_URL}/rotas-publicas`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const j = await r.json();
+      if (!r.ok || !Array.isArray(j.rotas)) throw new Error(String(r.status));
+      dados = j;
+    } catch (err) {
+      console.warn("Rotas p\xFAblicas:", err);
+      if (!dados) dados = false;
+    }
+    if (!document.querySelector("#fx-rotas-pub .fun")) pintar();
+  }
+  function abrir2() {
+    if (el()) return;
+    const e = document.createElement("div");
+    e.id = "fx-rotas-pub";
+    e.className = "fx-rp";
+    e.innerHTML = `<div class="pg"><header class="cab"><div class="m"><span class="mar">${MARCA}flech</span><button type="button" class="ent" data-ir="entrar">Entrar</button></div><h1></h1><span class="cid" hidden>${ic("pin", 18)}<span></span></span></header>
+      <main><div id="fx-rp-lista"></div>
+      <section class="cmo"><h2>Comece a entregar</h2><ol><li>${ic("user", 25)}Crie sua conta</li><li>${ic("doc", 25)}Envie seus documentos</li><li>${ic("moto", 25)}Aprovado, aceite rotas</li></ol><button type="button" class="bt e" data-ir="criar">Quero entregar</button></section>
+      <footer class="pe"><button type="button" data-ir="termos">Termos de uso</button><button type="button" data-ir="privacidade">Privacidade</button></footer></main></div>`;
+    e.addEventListener("click", tocar);
+    document.body.appendChild(e);
+    document.documentElement.classList.add("fx-rp-on");
+    dados = null;
+    pintar();
+    buscar();
+    clearInterval(relogio);
+    relogio = setInterval(() => {
+      if (!document.hidden) buscar();
+    }, 6e4);
+  }
+  function fechar() {
+    clearInterval(relogio);
+    el()?.remove();
+    document.documentElement.classList.remove("fx-rp-on");
+  }
+  function folha(r) {
+    const e = el();
+    e.querySelector(".fun")?.remove();
+    e.insertAdjacentHTML("beforeend", `<div class="fun" data-fecha><div class="fol" role="dialog" aria-modal="true" aria-label="Entrar"><h2>${r ? "Entre para ver a rota" : "Entre para ver todas"}</h2>${r ? `<div class="r"><span>${esc([r.de, r.para].filter(Boolean).join(" at\xE9 "))}</span><span>${brl(r.valor)}</span></div>` : ""}<button type="button" class="bt p" data-ir="entrar">Entrar</button><button type="button" class="bt c" data-ir="criar">Criar conta</button></div></div>`);
+    e.querySelector(".fun .bt").focus();
+  }
+  function sair(modo) {
+    location.hash = "";
+    fechar();
+    if (window.usuarioLogado) return;
+    if (modo === "criar") window.fxTipoCadastro = "entrega";
+    window.navegar?.("view-auth");
+    window.alternarAuth?.(modo === "criar" ? "cadastrar" : "entrar");
+  }
+  function tocar(ev) {
+    if (ev.target.matches("[data-fecha]")) {
+      ev.target.remove();
+      return;
+    }
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.rota !== void 0) {
+      const r = dados.rotas[Number(b.dataset.rota)];
+      guardar(r.id);
+      folha(r);
+      return;
+    }
+    const ir = b.dataset.ir;
+    if (ir === "todas") {
+      guardar("");
+      folha();
+    } else if (ir === "entrar" || ir === "criar") sair(ir);
+    else if (ir === "de-novo") {
+      dados = null;
+      pintar();
+      buscar();
+    } else window.fxLegalAbrir?.(ir);
+  }
+  function guardar(id) {
+    try {
+      sessionStorage.setItem(CHAVE, JSON.stringify({ id, em: Date.now() }));
+    } catch (_) {
+    }
+  }
+  function fxRotaPubPegar() {
+    try {
+      const g3 = JSON.parse(sessionStorage.getItem(CHAVE) || "null");
+      sessionStorage.removeItem(CHAVE);
+      return g3 && Date.now() - g3.em < 60 * 60 * 1e3 ? g3 : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function conferir() {
+    if (naPagina()) abrir2();
+    else fechar();
+  }
+  window.addEventListener("hashchange", conferir);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") document.querySelector("#fx-rotas-pub .fun")?.remove();
+  });
+  conferir();
 
   // src/legacy-monolith.js
   var import_qrcode_generator = __toESM(require_qrcode_generator());
@@ -3460,23 +3621,23 @@ ${xref}
   window.addEventListener("hashchange", ativarModoAdminSeNecessario);
   ativarModoAdminSeNecessario();
   function fxLimparCampos(raiz, tudo) {
-    (raiz || document).querySelectorAll("input, textarea, select").forEach((el) => {
-      if (el.type === "hidden") return;
+    (raiz || document).querySelectorAll("input, textarea, select").forEach((el2) => {
+      if (el2.type === "hidden") return;
       try {
-        if (!tudo && el.matches(":autofill")) return;
+        if (!tudo && el2.matches(":autofill")) return;
       } catch (_) {
       }
-      if (el.type === "checkbox" || el.type === "radio") el.checked = el.defaultChecked;
-      else if (el.type === "file") el.value = "";
-      else if (el.tagName === "SELECT") {
-        const i = [...el.options].findIndex((o) => o.defaultSelected);
-        el.selectedIndex = i >= 0 ? i : el.options.length ? 0 : -1;
-      } else if (el.value !== el.defaultValue) el.value = el.defaultValue;
+      if (el2.type === "checkbox" || el2.type === "radio") el2.checked = el2.defaultChecked;
+      else if (el2.type === "file") el2.value = "";
+      else if (el2.tagName === "SELECT") {
+        const i = [...el2.options].findIndex((o) => o.defaultSelected);
+        el2.selectedIndex = i >= 0 ? i : el2.options.length ? 0 : -1;
+      } else if (el2.value !== el2.defaultValue) el2.value = el2.defaultValue;
     });
   }
   fxLimparCampos();
-  document.querySelectorAll("input:not([autocomplete]), textarea:not([autocomplete]), select:not([autocomplete])").forEach((el) => {
-    if (!el.closest("#view-auth, #view-recuperar, #view-admin-login")) el.autocomplete = "off";
+  document.querySelectorAll("input:not([autocomplete]), textarea:not([autocomplete]), select:not([autocomplete])").forEach((el2) => {
+    if (!el2.closest("#view-auth, #view-recuperar, #view-admin-login")) el2.autocomplete = "off";
   });
   document.addEventListener("DOMContentLoaded", () => {
     if (!fxRetomarPronto) fxLimparCampos();
@@ -3590,7 +3751,7 @@ ${xref}
     else if (telas.includes(g3.tela)) navegar(g3.tela);
     const tela = document.querySelector(".view.active")?.id;
     const [tipo, id, texto] = g3.det || [];
-    const abrir2 = {
+    const abrir3 = {
       ent: () => !!window.usuarioLogado?.rotas?.[id] && (abrirSheetRotaEntregador(id), true),
       chat: () => chatConversasCache.some((c) => c.chatId === id) && (abrirThreadChat(id), fxFormPor("chat-input-text", texto), true),
       track: () => rotasHomeCache.some((r) => String(r.id) === String(id)) && (abrirModalTrackingLoja(id), true),
@@ -3601,13 +3762,13 @@ ${xref}
     fxRetomarAbrindo = true;
     const fim = () => {
       fxRetomarAbrindo = false;
-      clearInterval(relogio);
+      clearInterval(relogio2);
       ["pointerdown", "keydown"].forEach((t) => window.removeEventListener(t, fim, true));
     };
-    const relogio = setInterval(() => {
+    const relogio2 = setInterval(() => {
       if (document.querySelector(".view.active")?.id !== tela) return fim();
-      if (abrir2) {
-        if (!abrir2() && ++tentativas < 27) return;
+      if (abrir3) {
+        if (!abrir3() && ++tentativas < 27) return;
         fim();
         return;
       }
@@ -3621,24 +3782,24 @@ ${xref}
   var fxDormir = (ms) => new Promise((r) => setTimeout(r, ms));
   function fxFormLer(raiz) {
     if (!raiz) return [];
-    return [...raiz.querySelectorAll("input, textarea, select")].map((el, i) => {
-      if (["password", "file", "hidden"].includes(el.type) || /senha|pass-|codigo|code/i.test(el.id)) return null;
-      return [el.id || i, el.type === "checkbox" || el.type === "radio" ? el.checked : el.value];
+    return [...raiz.querySelectorAll("input, textarea, select")].map((el2, i) => {
+      if (["password", "file", "hidden"].includes(el2.type) || /senha|pass-|codigo|code/i.test(el2.id)) return null;
+      return [el2.id || i, el2.type === "checkbox" || el2.type === "radio" ? el2.checked : el2.value];
     }).filter(Boolean);
   }
   function fxFormEscrever(raiz, campos) {
     if (!raiz || !Array.isArray(campos)) return;
     const todos = [...raiz.querySelectorAll("input, textarea, select")];
     campos.forEach(([ref, v]) => {
-      const el = typeof ref === "number" ? todos[ref] : todos.find((x) => x.id === ref);
-      if (!el || ["password", "file", "hidden"].includes(el.type)) return;
-      if (typeof v === "boolean") el.checked = v;
-      else el.value = v;
+      const el2 = typeof ref === "number" ? todos[ref] : todos.find((x) => x.id === ref);
+      if (!el2 || ["password", "file", "hidden"].includes(el2.type)) return;
+      if (typeof v === "boolean") el2.checked = v;
+      else el2.value = v;
     });
   }
   function fxFormPor(id, v) {
-    const el = document.getElementById(id);
-    if (el && v !== void 0 && v !== null) el.value = v;
+    const el2 = document.getElementById(id);
+    if (el2 && v !== void 0 && v !== null) el2.value = v;
   }
   var fxCadGuardado = null;
   function fxRetomarAuth(g3) {
@@ -3834,13 +3995,13 @@ ${xref}
     rota: {
       ler: () => {
         if (overlayRota?.style.display !== "flex" || !sheetRota?.classList.contains("show") || rotaModalStep > 2) return null;
-        const folha = document.getElementById("fx-coleta-sheet");
+        const folha2 = document.getElementById("fx-coleta-sheet");
         return {
           ids: [...rotaSelecaoIds],
           passo: rotaModalStep === 1 ? "pacotes" : document.getElementById("fx-rota-step-coleta")?.classList.contains("hidden") ? "pagamento" : "coleta",
           local: fxColetaLocal,
           quando: window.fxColetaEstado?.(),
-          folha: folha ? fxFormLer(folha) : null,
+          folha: folha2 ? fxFormLer(folha2) : null,
           draft: rotaModalStep === 2 ? rotaDraftAtual : null,
           pixAte: window.fxRotaPixFim?.() || 0
         };
@@ -3901,11 +4062,11 @@ ${xref}
     financeiro: {
       ler: () => {
         if (!fxFormAberto("modal-pagamento")) return null;
-        const folha = FX_FORM_FIN.find((k) => {
+        const folha2 = FX_FORM_FIN.find((k) => {
           const e = document.getElementById("fx-fin-folha-" + k);
           return e && !e.classList.contains("hidden");
         }) || "";
-        return { folha, doPerfil: folha === "pix" && fxPixDoPerfil, campos: folha ? fxFormLer(document.getElementById("fx-fin-folha-" + folha)) : [] };
+        return { folha: folha2, doPerfil: folha2 === "pix" && fxPixDoPerfil, campos: folha2 ? fxFormLer(document.getElementById("fx-fin-folha-" + folha2)) : [] };
       },
       abrir: async (f) => {
         window.abrirPagamento();
@@ -4001,8 +4162,8 @@ ${xref}
     rotaPixCodigoRawAtual = pg.pixCode;
     window.fxRotaPixFim?.(ate);
     const por2 = (id, t) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = t;
+      const el2 = document.getElementById(id);
+      if (el2) el2.textContent = t;
     };
     por2("rota-pix-code", pg.pixCode);
     por2("rota-pix-qtd", d.qtd);
@@ -4118,7 +4279,7 @@ ${xref}
   async function tentarAutoLoginClienteViaLink(loginToken) {
     try {
       await new Promise((resolve) => setTimeout(resolve, 0));
-      const resp = await fetch(`${FLEXA_PAYMENTS_PROXY_URL}/consumir-login-cliente`, {
+      const resp = await fetch(`${FLEXA_PAYMENTS_PROXY_URL2}/consumir-login-cliente`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ loginToken })
@@ -4170,10 +4331,10 @@ ${xref}
   }
   function fxAdmMontarCabecalho() {
     if (window.FX) {
-      document.querySelectorAll("#view-admin-dashboard [data-fx-ic]").forEach((el) => {
-        if (el.dataset.fxIcOk) return;
-        el.insertAdjacentHTML("afterbegin", FX.ic(el.dataset.fxIc, 16));
-        el.dataset.fxIcOk = "1";
+      document.querySelectorAll("#view-admin-dashboard [data-fx-ic]").forEach((el2) => {
+        if (el2.dataset.fxIcOk) return;
+        el2.insertAdjacentHTML("afterbegin", FX.ic(el2.dataset.fxIc, 16));
+        el2.dataset.fxIcOk = "1";
       });
     }
     const acts = document.getElementById("fx-adm-top-acts");
@@ -4188,10 +4349,10 @@ ${xref}
       flutua.classList.remove("vazio");
     }
   }
-  function fxAdmMaisMenu(abrir2) {
+  function fxAdmMaisMenu(abrir3) {
     const m = document.getElementById("fx-adm-mais-menu");
     if (!m) return;
-    m.classList.toggle("show", typeof abrir2 === "boolean" ? abrir2 : !m.classList.contains("show"));
+    m.classList.toggle("show", typeof abrir3 === "boolean" ? abrir3 : !m.classList.contains("show"));
   }
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".adm-mais-wrap")) document.getElementById("fx-adm-mais-menu")?.classList.remove("show");
@@ -4235,7 +4396,7 @@ ${xref}
     document.getElementById("admin-nav-submenu-users")?.classList.toggle("open", tab === "users");
     document.getElementById("admin-nav-submenu-banners")?.classList.toggle("open", ["banners", "metricas", "moedas"].includes(tab));
     document.getElementById("admin-nav-submenu-settings")?.classList.toggle("open", tab === "settings");
-    document.querySelectorAll(".admin-nav-subitem[data-sub-tab]").forEach((el) => el.classList.toggle("active", el.dataset.subTab === tab));
+    document.querySelectorAll(".admin-nav-subitem[data-sub-tab]").forEach((el2) => el2.classList.toggle("active", el2.dataset.subTab === tab));
     const main = document.querySelector(".admin-main");
     if (main) main.scrollTop = 0;
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -4268,79 +4429,79 @@ ${xref}
     }
   }
   function preencherPerfilLojista() {
-    const dados = window.usuarioLogado || {};
+    const dados2 = window.usuarioLogado || {};
     const nomeEl = document.getElementById("perfil-nome-display");
     const instaEl = document.getElementById("perfil-insta-display");
     const fotoEl = document.getElementById("perfil-foto-display");
     const whatsEl = document.getElementById("perfil-whatsapp-display");
     const emailEl = document.getElementById("perfil-email-display");
-    if (nomeEl) nomeEl.innerText = dados.nome || "Usu\xE1rio";
-    aplicarLinkInstagram(instaEl, dados.instagram || "");
-    aplicarFotoComPlaceholder(fotoEl, dados.foto || "");
-    if (whatsEl) whatsEl.innerText = dados.whatsapp || "--";
-    if (emailEl) emailEl.innerText = dados.email || firebase.auth().currentUser?.email || "--";
+    if (nomeEl) nomeEl.innerText = dados2.nome || "Usu\xE1rio";
+    aplicarLinkInstagram(instaEl, dados2.instagram || "");
+    aplicarFotoComPlaceholder(fotoEl, dados2.foto || "");
+    if (whatsEl) whatsEl.innerText = dados2.whatsapp || "--";
+    if (emailEl) emailEl.innerText = dados2.email || firebase.auth().currentUser?.email || "--";
     const desdeEl = document.getElementById("fx-perfil-desde");
-    const criada = Number(dados.criadoEm || dados.dataCadastro || 0) || Date.parse(firebase.auth().currentUser?.metadata?.creationTime || "") || 0;
+    const criada = Number(dados2.criadoEm || dados2.dataCadastro || 0) || Date.parse(firebase.auth().currentUser?.metadata?.creationTime || "") || 0;
     if (desdeEl) {
       const mes = criada ? new Date(criada).toLocaleDateString("pt-BR", { month: "short", year: "numeric" }).replace(".", "").replace(" de ", "/") : "";
-      const temInsta = Boolean(String(dados.instagram || "").trim());
+      const temInsta = Boolean(String(dados2.instagram || "").trim());
       if (instaEl) instaEl.style.display = temInsta ? "" : "none";
       desdeEl.textContent = mes ? `${temInsta ? " \xB7 " : ""}lojista desde ${mes}` : "";
     }
     const seloEl = document.getElementById("fx-perfil-selo");
     if (seloEl) {
-      const suspensa = String(dados.status || "").toLowerCase() === "suspenso";
+      const suspensa = String(dados2.status || "").toLowerCase() === "suspenso";
       seloEl.textContent = suspensa ? "Conta suspensa" : "Conta ativa";
       seloEl.className = `bd ${suspensa ? "bd-danger" : "bd-ok"}`;
     }
     const cliEl = document.getElementById("fx-perfil-clientes");
     if (cliEl) {
-      const n = Array.isArray(clientes) ? clientes.length : Object.keys(dados.clientes || {}).length;
+      const n = Array.isArray(clientes) ? clientes.length : Object.keys(dados2.clientes || {}).length;
       cliEl.textContent = n ? `${n} ${n === 1 ? "cadastrado" : "cadastrados"}` : "Nenhum cadastrado ainda";
     }
   }
   window.fxAlternarAjudaLoja = function() {
     const g3 = document.getElementById("fx-ajuda-grupo");
     if (!g3) return;
-    const abrir2 = g3.classList.contains("hidden");
-    g3.classList.toggle("hidden", !abrir2);
+    const abrir3 = g3.classList.contains("hidden");
+    g3.classList.toggle("hidden", !abrir3);
     const seta = document.getElementById("fx-ajuda-seta");
-    if (seta) seta.style.transform = abrir2 ? "rotate(90deg)" : "";
+    if (seta) seta.style.transform = abrir3 ? "rotate(90deg)" : "";
   };
   function preencherPerfilEntregador() {
-    const dados = window.usuarioLogado || {};
+    const dados2 = window.usuarioLogado || {};
     const nomeEl = document.getElementById("perfil-entregador-nome-display");
     const instaEl = document.getElementById("perfil-entregador-insta-display");
     const fotoEl = document.getElementById("perfil-entregador-foto-display");
     const cnhEl = document.getElementById("perfil-entregador-cnh-display");
-    if (nomeEl) nomeEl.innerText = dados.nome || "Entregador";
-    aplicarLinkInstagram(instaEl, dados.instagram || "");
-    aplicarFotoComPlaceholder(fotoEl, dados.foto || "");
-    if (cnhEl) cnhEl.innerText = (dados.cnh || "--").toString();
-    atualizarBadgeDocumentosEntregador(dados.documentos);
+    if (nomeEl) nomeEl.innerText = dados2.nome || "Entregador";
+    aplicarLinkInstagram(instaEl, dados2.instagram || "");
+    aplicarFotoComPlaceholder(fotoEl, dados2.foto || "");
+    if (cnhEl) cnhEl.innerText = (dados2.cnh || "--").toString();
+    atualizarBadgeDocumentosEntregador(dados2.documentos);
     const veicEl = document.getElementById("fx-pe-veiculo");
     const veicSub = document.getElementById("fx-pe-veiculo-sub");
-    const marcaModelo = [dados.veiculoMarca, dados.veiculoModelo].filter(Boolean).join(" ");
-    if (veicEl) veicEl.textContent = marcaModelo || dados.veiculoTipo || "Cadastre seu ve\xEDculo";
-    window.fxVeicPinta?.("fx-pe-veic-ic", dados.veiculoTipo, 64);
-    if (veicSub) veicSub.innerHTML = marcaModelo || dados.veiculoTipo ? [dados.veiculoCor, dados.veiculoPlaca ? `<span class="mono">${escaparHtmlMarketplace(dados.veiculoPlaca)}</span>` : ""].filter(Boolean).join(" \xB7 ") || escaparHtmlMarketplace(dados.veiculoTipo || "") : "Marca, modelo, cor e placa";
+    const marcaModelo = [dados2.veiculoMarca, dados2.veiculoModelo].filter(Boolean).join(" ");
+    if (veicEl) veicEl.textContent = marcaModelo || dados2.veiculoTipo || "Cadastre seu ve\xEDculo";
+    window.fxVeicPinta?.("fx-pe-veic-ic", dados2.veiculoTipo, 64);
+    if (veicSub) veicSub.innerHTML = marcaModelo || dados2.veiculoTipo ? [dados2.veiculoCor, dados2.veiculoPlaca ? `<span class="mono">${escaparHtmlMarketplace(dados2.veiculoPlaca)}</span>` : ""].filter(Boolean).join(" \xB7 ") || escaparHtmlMarketplace(dados2.veiculoTipo || "") : "Marca, modelo, cor e placa";
     const sub = (id, t) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = t;
+      const el2 = document.getElementById(id);
+      if (el2) el2.textContent = t;
     };
     fxNotaDe(getUsuarioIdAtual()).then((n) => {
-      const el = document.getElementById("fx-pe-avaliacao");
-      if (el) {
-        el.style.display = n ? "" : "none";
-        el.textContent = n ? `\u2605 ${fxNotaTxt(n.media)} (${n.qtd})` : "";
+      const el2 = document.getElementById("fx-pe-avaliacao");
+      if (el2) {
+        el2.style.display = n ? "" : "none";
+        el2.textContent = n ? `\u2605 ${fxNotaTxt(n.media)} (${n.qtd})` : "";
       }
     });
-    sub("fx-pe-conclusao", `Conclus\xE3o ${fxTaxaConclusao(dados)}`);
-    sub("fx-pe-pix-sub", fxPixResumo(dados.financeiro?.pix));
-    sub("fx-pe-area-sub", fxAreaResumo(dados.areaAtuacao));
+    sub("fx-pe-conclusao", `Conclus\xE3o ${fxTaxaConclusao(dados2)}`);
+    sub("fx-pe-pix-sub", fxPixResumo(dados2.financeiro?.pix));
+    sub("fx-pe-area-sub", fxAreaResumo(dados2.areaAtuacao));
     const entEl = document.getElementById("fx-pe-entregas");
     if (entEl) {
-      const rotas = Object.values(dados.rotas || {});
+      const rotas = Object.values(dados2.rotas || {});
       const entregas = rotas.filter((r) => normalizarStatusRotaFiltro(r?.status || "") === "CONCLUIDO").reduce((acc, r) => acc + (Number(r?.quantidade) || Object.keys(r?.pacotes || {}).length || 0), 0);
       entEl.textContent = `${entregas.toLocaleString("pt-BR")} ${entregas === 1 ? "entrega" : "entregas"}`;
     }
@@ -4394,7 +4555,7 @@ ${xref}
   var fxPrazo = (promessa, ms = 12e3) => Promise.race([promessa, new Promise((_, falhar) => setTimeout(() => falhar(new Error("Google Maps sem resposta")), ms))]);
   async function geocodificarPorCampos(campos = {}, opts = {}) {
     const exigirPreciso = opts.preciso !== false;
-    if (!GOOGLE_MAPS_KEY) return null;
+    if (!GOOGLE_MAPS_KEY2) return null;
     const rua = (campos.rua || "").toString().trim();
     const num = (campos.num || "").toString().trim();
     const bairro = (campos.bairro || "").toString().trim();
@@ -4499,7 +4660,7 @@ ${xref}
     if (!centro) centro = normalizarGeo(await geocodificarEndereco([campos.cidade, campos.estado || campos.uf, "Brasil"].filter(Boolean).join(", ")).catch(() => null));
     if (!centro) centro = normalizarGeo(window.usuarioLogado?.endereco?.geo) || { lat: -3.7319, lon: -38.5267 };
     const endTxt = [campos.rua && `${campos.rua}${campos.num ? ", " + campos.num : ""}`, campos.bairro, campos.cidade && `${campos.cidade}${campos.estado || campos.uf ? "/" + (campos.estado || campos.uf) : ""}`].filter(Boolean).join(" \xB7 ");
-    const esc = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const esc2 = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     return new Promise((resolve) => {
       document.getElementById("fx-pino")?.remove();
       const wrap = document.createElement("div");
@@ -4507,8 +4668,8 @@ ${xref}
       wrap.className = "fxs";
       const pinSvg = '<svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
       wrap.innerHTML = `<div class="fx-pino-mapa"><div id="fx-pino-gm"></div><span class="fx-pino-sombra"></span><span class="fx-pino-alvo">${pinSvg}</span>
-            <div class="fx-pino-topo"><div style="flex:1;min-width:0"><b>${esc(titulo2 || "Local da entrega")}</b><span>Arraste o mapa at\xE9 a porta do cliente</span></div></div></div>
-            <div class="fx-pino-pe"><div class="fx-pino-end">${esc(endTxt || "Endere\xE7o do cliente")}</div><div class="fx-pino-dica">O entregador vai at\xE9 o ponto do pino, e o frete \xE9 calculado por ele.</div>
+            <div class="fx-pino-topo"><div style="flex:1;min-width:0"><b>${esc2(titulo2 || "Local da entrega")}</b><span>Arraste o mapa at\xE9 a porta do cliente</span></div></div></div>
+            <div class="fx-pino-pe"><div class="fx-pino-end">${esc2(endTxt || "Endere\xE7o do cliente")}</div><div class="fx-pino-dica">O entregador vai at\xE9 o ponto do pino, e o frete \xE9 calculado por ele.</div>
             <div class="fx-pino-bts"><button type="button" class="btn btn-ghost" data-a="cancelar">Cancelar</button><button type="button" class="btn btn-primary" data-a="ok">Confirmar local</button></div></div>`;
       (document.getElementById("container") || document.body).appendChild(wrap);
       const mapa = new gm.Map(wrap.querySelector("#fx-pino-gm"), {
@@ -4602,9 +4763,9 @@ ${xref}
         if (origem) req.origin = { lat: origem.lat, lng: origem.lon };
         const { suggestions } = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions(req);
         const itens = (suggestions || []).map((s) => s.placePrediction).filter(Boolean).slice(0, 5);
-        const esc = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+        const esc2 = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
         window.fxSugAtuais = itens;
-        box.innerHTML = itens.map((p, i) => `<button type="button" onclick="fxEscolherSugestao(${i})"><span style="color:var(--muted);margin-top:2px">\u{1F4CD}</span><span><b style="font-weight:600">${esc(p.mainText?.text || p.text?.text)}</b><small>${esc(p.secondaryText?.text || "")}</small></span></button>`).join("");
+        box.innerHTML = itens.map((p, i) => `<button type="button" onclick="fxEscolherSugestao(${i})"><span style="color:var(--muted);margin-top:2px">\u{1F4CD}</span><span><b style="font-weight:600">${esc2(p.mainText?.text || p.text?.text)}</b><small>${esc2(p.secondaryText?.text || "")}</small></span></button>`).join("");
         box.classList.toggle("hidden", !itens.length);
       } catch (err) {
         console.warn("Sugest\xF5es de endere\xE7o indispon\xEDveis:", err?.message || err);
@@ -4626,8 +4787,8 @@ ${xref}
         return c ? curto ? c.shortText : c.longText : "";
       };
       const set = (id, val) => {
-        const el = document.getElementById(id);
-        if (el) el.value = val || "";
+        const el2 = document.getElementById(id);
+        if (el2) el2.value = val || "";
       };
       const cep = comp("postal_code");
       set("new-cli-cep", cep ? formatarCep(cep) : "");
@@ -4834,12 +4995,12 @@ ${xref}
       document.getElementById("modal-envio-step-4")
     ];
     const footerStep1 = document.getElementById("modal-envio-footer-step-1");
-    steps.forEach((el, idx) => {
-      if (!el) return;
+    steps.forEach((el2, idx) => {
+      if (!el2) return;
       if (idx === step - 1) {
-        el.classList.remove("hidden");
+        el2.classList.remove("hidden");
       } else {
-        el.classList.add("hidden");
+        el2.classList.add("hidden");
       }
     });
     if (footerStep1) footerStep1.style.display = step === 1 ? "block" : "none";
@@ -4906,8 +5067,8 @@ ${xref}
     selecionarServico("Standard");
     document.getElementById("v-moto")?.classList.remove("disabled");
     selecionarVeiculo("Moto");
-    document.querySelectorAll("#edicao-destino-envio input").forEach((el) => {
-      el.value = "";
+    document.querySelectorAll("#edicao-destino-envio input").forEach((el2) => {
+      el2.value = "";
     });
     if (cliente && !resumoRevisaoAtual.destinoGeo) {
       garantirGeoClienteSelecionado().catch(() => {
@@ -4927,8 +5088,8 @@ ${xref}
   }
   function selecionarTamanho(tam) {
     ["pp", "m", "g", "gg"].forEach((k) => {
-      const el = document.getElementById("sz-" + k);
-      if (el) el.classList.remove("active");
+      const el2 = document.getElementById("sz-" + k);
+      if (el2) el2.classList.remove("active");
     });
     const alvo2 = document.getElementById("sz-" + String(tam || "").toLowerCase());
     if (alvo2) alvo2.classList.add("active");
@@ -4942,9 +5103,9 @@ ${xref}
   }
   var fxVolumes = (v) => Math.min(99, Math.max(1, parseInt(v, 10) || 1));
   var fxVolTxt = (p) => fxVolumes(p?.volumes) > 1 ? `${fxVolumes(p.volumes)} volumes` : "";
-  function selecionarEmbalagem(tipo, el) {
+  function selecionarEmbalagem(tipo, el2) {
     document.querySelectorAll("#grupo-tipo-embalagem .radio-pill").forEach((item) => item.classList.remove("active"));
-    if (el) el.classList.add("active");
+    if (el2) el2.classList.add("active");
   }
   function togglePass(id) {
     const input = document.getElementById(id);
@@ -5097,10 +5258,10 @@ ${xref}
   function liberarCidadeEstadoManual(liberar) {
     const cidadeInput = document.getElementById("new-cli-cidade");
     const estadoInput = document.getElementById("new-cli-estado");
-    [cidadeInput, estadoInput].forEach((el) => {
-      if (!el) return;
-      el.readOnly = !liberar;
-      el.style.background = liberar ? "#fff" : "#f8fafc";
+    [cidadeInput, estadoInput].forEach((el2) => {
+      if (!el2) return;
+      el2.readOnly = !liberar;
+      el2.style.background = liberar ? "#fff" : "#f8fafc";
     });
     if (liberar) {
       if (cidadeInput) cidadeInput.placeholder = "Digite a cidade";
@@ -5121,11 +5282,11 @@ ${xref}
     ruaInput.placeholder = "Buscando endere\xE7o...";
     try {
       const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-      const dados = await res.json();
-      if (dados?.erro) {
+      const dados2 = await res.json();
+      if (dados2?.erro) {
         ["new-cli-rua", "new-cli-bairro", "new-cli-cidade", "new-cli-estado"].forEach((id) => {
-          const el = document.getElementById(id);
-          if (el) el.value = "";
+          const el2 = document.getElementById(id);
+          if (el2) el2.value = "";
         });
         liberarCidadeEstadoManual(true);
         window.fxBadgeCepCliente?.("erro");
@@ -5134,12 +5295,12 @@ ${xref}
       }
       liberarCidadeEstadoManual(false);
       window.fxBadgeCepCliente?.("ok");
-      document.getElementById("new-cli-rua").value = dados.logradouro || "";
-      document.getElementById("new-cli-bairro").value = dados.bairro || "";
-      document.getElementById("new-cli-cidade").value = dados.localidade || "";
-      document.getElementById("new-cli-estado").value = dados.uf || "";
+      document.getElementById("new-cli-rua").value = dados2.logradouro || "";
+      document.getElementById("new-cli-bairro").value = dados2.bairro || "";
+      document.getElementById("new-cli-cidade").value = dados2.localidade || "";
+      document.getElementById("new-cli-estado").value = dados2.uf || "";
       document.getElementById("new-cli-num")?.focus();
-      return dados;
+      return dados2;
     } catch (err) {
       liberarCidadeEstadoManual(true);
       window.fxBadgeCepCliente?.("erro");
@@ -5423,9 +5584,9 @@ ${xref}
   });
   function fecharTodosOverlaysLojaDesktop() {
     if (!document.body.classList.contains("lojista-desktop-mode")) return;
-    document.querySelectorAll(".modal-overlay, .modal-perfil-overlay, .sheet-overlay").forEach((el) => {
-      el.style.display = "none";
-      el.classList.remove("show", "is-open");
+    document.querySelectorAll(".modal-overlay, .modal-perfil-overlay, .sheet-overlay").forEach((el2) => {
+      el2.style.display = "none";
+      el2.classList.remove("show", "is-open");
     });
   }
   function navegar(idTela) {
@@ -5467,8 +5628,8 @@ ${xref}
     if (telaAlvo !== "view-novo-envio") {
       const passos = ["envio-p1", "envio-p2", "envio-p3", "envio-p4", "envio-p5", "envio-v-veiculo"];
       passos.forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.classList.add("hidden");
+        const el2 = document.getElementById(id);
+        if (el2) el2.classList.add("hidden");
       });
       const p1 = document.getElementById("envio-p1");
       if (p1) p1.classList.remove("hidden");
@@ -5659,13 +5820,13 @@ ${xref}
     resumoRevisaoAtual.freteTesteOverride = override;
     return override;
   }
-  var GOOGLE_MAPS_KEY = (window.FLEXA_GOOGLE_MAPS_KEY || "").trim();
-  var FLEXA_PAYMENTS_PROXY_URL = (window.FLEXA_PAYMENTS_PROXY_URL || "").trim();
-  var FLEXA_MP_TEST_TOKEN = (window.FLEXA_MP_TEST_TOKEN || "").trim();
-  if (FLEXA_MP_TEST_TOKEN && !FLEXA_MP_TEST_TOKEN.startsWith("TEST-")) {
+  var GOOGLE_MAPS_KEY2 = (window.FLEXA_GOOGLE_MAPS_KEY || "").trim();
+  var FLEXA_PAYMENTS_PROXY_URL2 = (window.FLEXA_PAYMENTS_PROXY_URL || "").trim();
+  var FLEXA_MP_TEST_TOKEN2 = (window.FLEXA_MP_TEST_TOKEN || "").trim();
+  if (FLEXA_MP_TEST_TOKEN2 && !FLEXA_MP_TEST_TOKEN2.startsWith("TEST-")) {
     throw new Error('FLEXA_MP_TEST_TOKEN precisa come\xE7ar com "TEST-". Nunca coloque uma credencial de produ\xE7\xE3o do Mercado Pago no navegador \u2014 use a Cloud Function "payments" (FLEXA_PAYMENTS_PROXY_URL) para produ\xE7\xE3o.');
   }
-  var mercadoPagoAmbienteAtual = FLEXA_MP_TEST_TOKEN ? "teste" : "desconhecido";
+  var mercadoPagoAmbienteAtual = FLEXA_MP_TEST_TOKEN2 ? "teste" : "desconhecido";
   var rotaPixCodigoRawAtual = "";
   function normalizarCodigoPix(codigo = "") {
     return (codigo || "").toString().trim();
@@ -5707,12 +5868,12 @@ ${xref}
   function atualizarAvisoAmbientePix() {
     const aviso2 = document.getElementById("rota-pix-ambiente");
     if (!aviso2) return;
-    if (!FLEXA_PAYMENTS_PROXY_URL && FLEXA_MP_TEST_TOKEN) {
+    if (!FLEXA_PAYMENTS_PROXY_URL2 && FLEXA_MP_TEST_TOKEN2) {
       aviso2.className = "rota-pix-env rota-pix-env-warning";
       aviso2.innerText = "Modo TESTE LOCAL (tempor\xE1rio, sem Cloud Function \u2014 n\xE3o usar em produ\xE7\xE3o).";
       return;
     }
-    if (!FLEXA_PAYMENTS_PROXY_URL) {
+    if (!FLEXA_PAYMENTS_PROXY_URL2) {
       aviso2.className = "rota-pix-env rota-pix-env-warning";
       aviso2.innerText = "Pagamento n\xE3o configurado (defina FLEXA_PAYMENTS_PROXY_URL ou FLEXA_MP_TEST_TOKEN).";
       return;
@@ -5749,14 +5910,14 @@ ${xref}
     return "";
   }
   async function atualizarLocalColetaDinamico() {
-    const el = document.getElementById("local-coleta-cidade-uf");
-    if (!el) return;
+    const el2 = document.getElementById("local-coleta-cidade-uf");
+    if (!el2) return;
     let cidadeUf = obterCidadeUfUsuarioLogado();
     if (!cidadeUf) {
       await obterEnderecoLojaAtual();
       cidadeUf = obterCidadeUfUsuarioLogado();
     }
-    el.textContent = cidadeUf || "Defina endereco";
+    el2.textContent = cidadeUf || "Defina endereco";
   }
   async function obterEnderecoLojaAtual() {
     const uid = getUsuarioIdAtual();
@@ -5874,7 +6035,7 @@ ${xref}
   }
   async function geocodificarEndereco(endereco2, cidadeEsperada = "", ufEsperada = "") {
     if (!endereco2) return null;
-    if (!GOOGLE_MAPS_KEY) return null;
+    if (!GOOGLE_MAPS_KEY2) return null;
     const textoBase = endereco2.toString().trim();
     try {
       const maps = await fxPrazo(carregarGoogleMapsJs());
@@ -5963,12 +6124,12 @@ ${xref}
     }
   }
   function carregarGoogleMapsJs() {
-    if (!GOOGLE_MAPS_KEY) return Promise.reject(new Error("GOOGLE_MAPS_KEY ausente"));
+    if (!GOOGLE_MAPS_KEY2) return Promise.reject(new Error("GOOGLE_MAPS_KEY ausente"));
     if (window.google?.maps?.Geocoder) return Promise.resolve(window.google.maps);
     if (googleMapsLoaderPromise) return googleMapsLoaderPromise;
     googleMapsLoaderPromise = new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_KEY}&libraries=places`;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_KEY2}&libraries=places`;
       script.async = true;
       script.defer = true;
       script.onload = () => resolve(window.google.maps);
@@ -6016,11 +6177,11 @@ ${xref}
       }
     }, 450);
   };
-  function fxMapaEnquadre(el, a, b) {
+  function fxMapaEnquadre(el2, a, b) {
     const px = (p2) => ({ x: (p2.lng + 180) / 360, y: 0.5 - Math.log(Math.tan(Math.PI / 4 + p2.lat * Math.PI / 360)) / (2 * Math.PI) });
     const p = px(a), q = px(b);
     const cabe = (tam, dist) => dist ? Math.log2(Math.max(tam, 40) / 256 / dist) : 16;
-    const zoom = Math.max(2, Math.min(16, Math.floor(Math.min(cabe(el.clientWidth - 92, Math.abs(p.x - q.x)), cabe(el.clientHeight - 120, Math.abs(p.y - q.y))))));
+    const zoom = Math.max(2, Math.min(16, Math.floor(Math.min(cabe(el2.clientWidth - 92, Math.abs(p.x - q.x)), cabe(el2.clientHeight - 120, Math.abs(p.y - q.y))))));
     const y = (p.y + q.y) / 2 + 14 / (256 * 2 ** zoom);
     return { zoom, center: { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI, lng: (a.lng + b.lng) / 2 } };
   }
@@ -6146,11 +6307,11 @@ ${xref}
   };
   var FX_GPS_NOVO_MS = 6e4;
   var fxFrescor = /* @__PURE__ */ new Map();
-  function fxMapaFrescor(el, geo, info) {
-    let a = fxFrescor.get(el);
+  function fxMapaFrescor(el2, geo, info) {
+    let a = fxFrescor.get(el2);
     if (!a || a.chave !== info.chave) {
       a = {};
-      fxFrescor.set(el, a);
+      fxFrescor.set(el2, a);
     }
     const marca = Number(geo?.atualizadoEm) || 0;
     if (a.marca !== marca) {
@@ -6158,21 +6319,21 @@ ${xref}
       a.marca = marca;
     }
     Object.assign(a, info);
-    fxFrescorVer(el, a);
+    fxFrescorVer(el2, a);
   }
-  function fxFrescorVer(el, a) {
+  function fxFrescorVer(el2, a) {
     const velho = Date.now() - a.em > FX_GPS_NOVO_MS;
-    el.fxEspera = velho ? { destino: fxLL(a.destino()) } : null;
+    el2.fxEspera = velho ? { destino: fxLL(a.destino()) } : null;
     a.pintar(velho, velho ? a.texto() : "");
-    el.querySelector(":scope > .fx-gmap")?.fxEsperar?.();
+    el2.querySelector(":scope > .fx-gmap")?.fxEsperar?.();
   }
   function fxLL(g3) {
     const lat = Number(g3?.lat), lng = Number(g3?.lng ?? g3?.lon);
     return g3 && Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng) ? { lat, lng } : null;
   }
-  setInterval(() => fxFrescor.forEach((a, el) => {
-    if (el.isConnected) fxFrescorVer(el, a);
-    else fxFrescor.delete(el);
+  setInterval(() => fxFrescor.forEach((a, el2) => {
+    if (el2.isConnected) fxFrescorVer(el2, a);
+    else fxFrescor.delete(el2);
   }), 5e3);
   window.fxMapaRealEsconder = function(container) {
     const c = container?.querySelector(":scope > .fx-gmap");
@@ -6207,7 +6368,7 @@ ${xref}
     return { address: (endereco2 || "").toString().trim() };
   }
   async function estimarRotaRoutesApi(origemEndereco, destinoEndereco, origemGeo = null, destinoGeo = null) {
-    if (!GOOGLE_MAPS_KEY) return null;
+    if (!GOOGLE_MAPS_KEY2) return null;
     const body = {
       origin: montarWaypointRota(origemEndereco, origemGeo),
       destination: montarWaypointRota(destinoEndereco, destinoGeo),
@@ -6221,7 +6382,7 @@ ${xref}
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Goog-Api-Key": GOOGLE_MAPS_KEY,
+          "X-Goog-Api-Key": GOOGLE_MAPS_KEY2,
           "X-Goog-FieldMask": "routes.distanceMeters,routes.duration"
         },
         body: JSON.stringify(body)
@@ -6359,8 +6520,8 @@ ${xref}
     const cliente = getClienteById(clienteSelecionadoId);
     const campos = extrairCamposEnderecoCliente(cliente || {});
     const setVal = (id, val) => {
-      const el = document.getElementById(id);
-      if (el) el.value = val || "";
+      const el2 = document.getElementById(id);
+      if (el2) el2.value = val || "";
     };
     setVal("dest-edit-rua", campos.rua);
     setVal("dest-edit-num", campos.num);
@@ -6419,7 +6580,7 @@ ${xref}
   }
   async function estimarRotaEntrega(origemEndereco, destinoEndereco, origemGeo = null, destinoGeo = null) {
     limparUltimoErroRota();
-    if (!GOOGLE_MAPS_KEY) {
+    if (!GOOGLE_MAPS_KEY2) {
       setUltimoErroRota("Google Maps API key ausente.");
       return null;
     }
@@ -6471,8 +6632,8 @@ ${xref}
   }
   var FX_VEICULOS_BLOQUEADOS_POR_TAMANHO = { pp: [], m: ["Patinete", "Bicicleta"], g: ["Patinete", "Bicicleta"], gg: ["Patinete", "Bicicleta", "Moto"] };
   function fxTamanhoPacoteAtual() {
-    const el = document.querySelector('#grupo-tamanho-volume .active[id^="sz-"]');
-    return el ? el.id.replace("sz-", "") : "pp";
+    const el2 = document.querySelector('#grupo-tamanho-volume .active[id^="sz-"]');
+    return el2 ? el2.id.replace("sz-", "") : "pp";
   }
   function atualizarDisponibilidadeVeiculos(distanciaKm) {
     const distancia = Number.isFinite(distanciaKm) ? distanciaKm : 0;
@@ -6481,10 +6642,10 @@ ${xref}
     const porTamanho = FX_VEICULOS_BLOQUEADOS_POR_TAMANHO[fxTamanhoPacoteAtual()] || [];
     const bloqueado = (v) => precisaBloquearCurtos && VEICULOS_CURTOS.includes(v) || porTamanho.includes(v);
     Object.entries(mapa).forEach(([veiculo, id]) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.toggle("disabled", bloqueado(veiculo));
-      el.title = porTamanho.includes(veiculo) ? "N\xE3o leva esse tamanho de pacote" : "";
+      const el2 = document.getElementById(id);
+      if (!el2) return;
+      el2.classList.toggle("disabled", bloqueado(veiculo));
+      el2.title = porTamanho.includes(veiculo) ? "N\xE3o leva esse tamanho de pacote" : "";
     });
     if (bloqueado(veiculoSelecionado)) {
       selecionarVeiculo(["Moto", "Carro", "Van"].find((v) => !bloqueado(v)) || "Carro", null);
@@ -6511,18 +6672,18 @@ ${xref}
     if (boxSim) boxSim.classList.toggle("active", ativa);
     if (grupoFormas) grupoFormas.style.display = ativa ? "flex" : "none";
   }
-  function alternarFormaCobrancaEntrega(forma, el) {
-    if (!el) return;
+  function alternarFormaCobrancaEntrega(forma, el2) {
+    if (!el2) return;
     const outroId = forma === "dinheiro" ? "cobranca-forma-pix" : "cobranca-forma-dinheiro";
     const outro = document.getElementById(outroId);
-    const estaAtivo = el.classList.contains("active");
+    const estaAtivo = el2.classList.contains("active");
     const outroAtivo = Boolean(outro && outro.classList.contains("active"));
     if (estaAtivo && outroAtivo) {
       outro.classList.remove("active");
       return;
     }
     if (estaAtivo) return;
-    el.classList.add("active");
+    el2.classList.add("active");
   }
   function resetarCobrancaEntregaFormulario() {
     definirCobrancaEntregaAtiva(false);
@@ -6809,6 +6970,7 @@ ${xref}
       const tipo = obterTipoUsuarioAtual();
       aplicarPermissoesPorTipoUsuario();
       navegar(telaInicialPorTipoUsuario(tipo));
+      fxDepoisDeEntrar();
       iniciarListenerNotificacoes();
       if (tipo !== "entregador") {
         pararListenerHomeEntregador();
@@ -6887,7 +7049,7 @@ ${xref}
   function fxSegRender() {
     const box = document.getElementById("fx-seg");
     if (!box || !window.FX) return;
-    const { ic, tile, badge } = FX;
+    const { ic: ic2, tile, badge } = FX;
     const aparelho = (a) => /android/i.test(a) ? "Android" : /iphone|ipad/i.test(a) ? "iPhone" : /windows/i.test(a) ? "Windows" : /mac os/i.test(a) ? "Mac" : "Outro aparelho";
     const lista = fxSeg.acessos?.length ? fxSeg.acessos.map((a) => `<div class="kv"><span>${new Date(Number(a.em)).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} \xB7 ${aparelho(String(a.aparelho || ""))}</span><b>${fxEsc(a.ip || "\u2014")}</b></div>`).join("") : `<p class="tiny muted" style="margin:0">${fxSeg.acessos ? "Nenhum acesso registrado ainda." : "Carregando..."}</p>`;
     box.innerHTML = `<div class="card-h"><h3>Seguran\xE7a do acesso</h3>${tile("shield", "ok")}</div>
@@ -6928,8 +7090,8 @@ ${xref}
   async function fxSegConfirmar(acao) {
     const codigo = document.getElementById("fx-seg-codigo")?.value || "";
     const aviso2 = (t) => {
-      const el = document.getElementById("fx-seg-status");
-      if (el) el.textContent = t;
+      const el2 = document.getElementById("fx-seg-status");
+      if (el2) el2.textContent = t;
     };
     const btn = document.getElementById("fx-seg-ok");
     if (codigo.length !== 6) {
@@ -7009,8 +7171,8 @@ ${xref}
       usuarioLogado = { id: uid, ...dadosUser };
       window.usuarioLogado = usuarioLogado;
       ["admin-pass", "admin-codigo"].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.value = "";
+        const el2 = document.getElementById(id);
+        if (el2) el2.value = "";
       });
       if (campoCodigo) fxOtpPintar(campoCodigo);
       atualizarTopoAdmin(dadosUser.nome, dadosUser.email || email);
@@ -7051,6 +7213,27 @@ ${xref}
         alert("Erro ao sair: " + error.message);
       });
     }
+  }
+  var fxDepoisDeEntrarTimer = 0;
+  function fxDepoisDeEntrar() {
+    if (!usuarioEhEntregador()) return;
+    clearTimeout(fxDepoisDeEntrarTimer);
+    fxDepoisDeEntrarTimer = setTimeout(async () => {
+      if (!usuarioEhEntregador()) return;
+      const novo = sessionStorage.getItem("fxNovoEnt");
+      sessionStorage.removeItem("fxNovoEnt");
+      const alvo2 = fxRotaPubPegar();
+      if (novo) {
+        abrirModalDocumentosEntregador();
+        return;
+      }
+      if (!alvo2) return;
+      navegar("view-buscar");
+      const achar2 = () => (rotasMarketplaceEntregadorCache || []).find((r2) => String(r2.id) === String(alvo2.id));
+      for (let i = 0; alvo2.id && !achar2() && i < 16; i++) await fxDormir(500);
+      const r = alvo2.id && achar2();
+      if (r && document.getElementById("view-buscar")?.classList.contains("active")) abrirSheetBuscaRota(r.id, r.lojistaUid);
+    }, 900);
   }
   firebase.auth().onAuthStateChanged((user) => {
     if (fxAdmEntrando) return;
@@ -7144,6 +7327,7 @@ ${xref}
           atualizarLocalColetaDinamico();
           navegar(telaInicial);
           fxRetomarTela(user.uid);
+          fxDepoisDeEntrar();
           if (tabbar) tabbar.style.display = "flex";
           initClientes();
         } else if (!document.querySelector(".view.active")) {
@@ -7279,20 +7463,20 @@ ${xref}
             <div class="btns mt16"><button type="button" class="btn btn-md btn-ghost" data-x>${fxEsc(botaoCancelar)}</button><button type="button" class="btn btn-md" data-ok style="background:var(--${tom === "danger" ? "danger" : "brand"});color:#fff">${fxEsc(botaoOk)}</button></div>
         </div>`;
       let escolhida = opcoes.length ? 0 : -1;
-      const fechar = (ok, botao = true) => {
+      const fechar2 = (ok, botao = true) => {
         document.removeEventListener("keydown", onKey);
         const texto2 = wrap.querySelector("[data-campo]")?.value.trim() || "";
         wrap.remove();
         resolve({ ok, botao, opcao: ok && escolhida >= 0 ? opcoes[escolhida] : null, texto: texto2 });
       };
-      wrap.fxCancelar = () => fechar(false, false);
+      wrap.fxCancelar = () => fechar2(false, false);
       const onKey = (e) => {
-        if (e.key === "Escape") fechar(false, false);
+        if (e.key === "Escape") fechar2(false, false);
       };
       wrap.addEventListener("click", (e) => {
-        if (e.target.classList.contains("scrim")) return fechar(false, false);
-        if (e.target.closest("[data-x]")) return fechar(false);
-        if (e.target.closest("[data-ok]")) return fechar(true);
+        if (e.target.classList.contains("scrim")) return fechar2(false, false);
+        if (e.target.closest("[data-x]")) return fechar2(false);
+        if (e.target.closest("[data-ok]")) return fechar2(true);
         const op = e.target.closest("[data-op]");
         if (op) {
           escolhida = Number(op.dataset.op);
@@ -7402,9 +7586,9 @@ ${xref}
           <button type="button" class="row" data-copiar style="width:100%;background:none;border:0;text-align:left;color:inherit;cursor:pointer">${FX.tile("copy", "blue")}<div class="row-m"><b>Copiar endere\xE7o</b><small>${fxEsc(env.destinoCompleto || env.endereco || "--")}</small></div></button>
           <button type="button" class="row" data-cancelar style="width:100%;background:none;border:0;text-align:left;color:var(--danger);cursor:pointer">${FX.tile("trash", "danger")}<div class="row-m"><b>${["ENTREGUE", "CANCELADO"].includes(env.categoria) ? "Excluir pedido" : "Cancelar pedido"}</b></div></button>
         </div></div>`;
-    const fechar = () => wrap.remove();
+    const fechar2 = () => wrap.remove();
     wrap.addEventListener("click", async (e) => {
-      if (e.target.classList.contains("scrim") || e.target.closest("[data-x]")) return fechar();
+      if (e.target.classList.contains("scrim") || e.target.closest("[data-x]")) return fechar2();
       if (e.target.closest("[data-copiar]")) {
         try {
           await navigator.clipboard.writeText(env.destinoCompleto || env.endereco || "");
@@ -7414,10 +7598,10 @@ ${xref}
         return;
       }
       if (e.target.closest("[data-cancelar]")) {
-        fechar();
+        fechar2();
         excluirEnvioAtualNoModal();
       }
-      if (e.target.closest("a.row")) fechar();
+      if (e.target.closest("a.row")) fechar2();
     });
     document.body.appendChild(wrap);
   };
@@ -7468,7 +7652,7 @@ ${xref}
     return fxFid.dados;
   }
   function fxFidHtml(barra) {
-    const ic = FX.ic;
+    const ic2 = FX.ic;
     const d = fxFid.dados;
     if (!d) return `<div class="scr">${barra}<div class="body no-tab"><div class="card center muted" style="padding:28px 16px">${fxFid.erro ? 'N\xE3o foi poss\xEDvel carregar agora.<button type="button" class="btn btn-md btn-line mt12" onclick="fxFidAbrir()">Tentar de novo</button>' : "Carregando..."}</div></div></div>`;
     const linhas = !d.ativo ? "" : d.clientes.map((c) => {
@@ -7514,15 +7698,15 @@ ${xref}
     return true;
   }
   async function fxFidAvisoPedido(cliente) {
-    const el = document.getElementById("fx-fid-pedido");
-    if (!el) return;
-    el.innerHTML = "";
+    const el2 = document.getElementById("fx-fid-pedido");
+    if (!el2) return;
+    el2.innerHTML = "";
     const fone = normalizarWhatsapp(cliente?.whatsapp || "");
     if (!fone) return;
     const d = await fxFidCarregar();
     const c = d?.ativo && d.clientes.find((x) => x.whatsapp === fone);
     if (!c?.premios || clienteSelecionadoId !== cliente.id) return;
-    el.innerHTML = `<div class="note ok mt12" style="align-items:center"><span>${FX.ic("truck", 18)}</span><span class="grow">Completou ${d.compras} compras: <b>frete gr\xE1tis</b> neste pedido.</span><button type="button" class="btn btn-sm btn-primary" style="width:auto;flex:none" onclick="fxFidUsar('${fxEsc(fxAspas(fone))}').then((ok)=>{if(ok)this.closest('.note').remove()})">Usar</button></div>`;
+    el2.innerHTML = `<div class="note ok mt12" style="align-items:center"><span>${FX.ic("truck", 18)}</span><span class="grow">Completou ${d.compras} compras: <b>frete gr\xE1tis</b> neste pedido.</span><button type="button" class="btn btn-sm btn-primary" style="width:auto;flex:none" onclick="fxFidUsar('${fxEsc(fxAspas(fone))}').then((ok)=>{if(ok)this.closest('.note').remove()})">Usar</button></div>`;
   }
   Object.assign(window, { fxFidAbrir, fxFidLigar, fxFidSalvar, fxFidUsar });
   var fxBrd = { aberto: false, tela: "lista", id: "", dados: null, erro: false, ocupado: false };
@@ -7595,10 +7779,10 @@ ${xref}
   function fxBrdRender() {
     const w = document.getElementById("fx-brd-loja");
     if (!w) return;
-    const ic = FX.ic;
+    const ic2 = FX.ic;
     const n = (v) => Number(v || 0).toLocaleString("pt-BR");
-    const plural = (v, um, varios) => `${n(v)} ${Number(v) === 1 ? um : varios}`;
-    const barra = (titulo2, sub, voltar2, dir = "") => `<div class="ab"><button type="button" class="ab-btn" onclick="${voltar2}" aria-label="Voltar">${ic("chevL", 22)}</button><div class="ab-t"><h1>${titulo2}</h1>${sub ? `<small>${sub}</small>` : ""}</div><div class="ab-r">${dir}</div></div>`;
+    const plural2 = (v, um, varios) => `${n(v)} ${Number(v) === 1 ? um : varios}`;
+    const barra = (titulo2, sub, voltar2, dir = "") => `<div class="ab"><button type="button" class="ab-btn" onclick="${voltar2}" aria-label="Voltar">${ic2("chevL", 22)}</button><div class="ab-t"><h1>${titulo2}</h1>${sub ? `<small>${sub}</small>` : ""}</div><div class="ab-r">${dir}</div></div>`;
     const d = fxBrd.dados;
     if (fxBrd.tela === "fidelidade") {
       w.innerHTML = fxFidHtml(barra("Fidelidade", "Compras que viram frete gr\xE1tis", "fxBrdIr('lista');fxFidCarregar().then(fxBrdListaRe)"));
@@ -7613,7 +7797,7 @@ ${xref}
             ${campo("fx-brd-detalhe", "Como o cliente recebe", 'maxlength="140" placeholder="Retire na loja, de segunda a s\xE1bado"')}</div>
           <div class="fx-grupo mt12"><div class="fx-grupo-t">Moedas e quantidade</div>
             <div class="fld-2">${campo("fx-brd-custo", "Custo em moedas", 'type="number" min="1" step="1" inputmode="numeric" placeholder="500"')}${campo("fx-brd-estoque", "Quantidade", 'type="number" min="1" step="1" inputmode="numeric" placeholder="10"')}</div></div>
-          <div class="note mt12"><span>${ic("info", 18)}</span><span id="fx-brd-custo-aviso">O custo do brinde \xE9 da loja. A Flech analisa antes de mostrar aos clientes.</span></div>
+          <div class="note mt12"><span>${ic2("info", 18)}</span><span id="fx-brd-custo-aviso">O custo do brinde \xE9 da loja. A Flech analisa antes de mostrar aos clientes.</span></div>
           <p class="tiny" id="fx-brd-aviso" role="alert" style="color:var(--danger);margin:12px 2px 0;min-height:18px"></p>
           <button type="button" class="btn btn-primary mt8" onclick="fxBrdCriar(this)">Enviar para an\xE1lise</button></div></div>`;
       return;
@@ -7624,40 +7808,40 @@ ${xref}
       const kv = (a, v) => `<div class="kv"><span>${a}</span><b>${v}</b></div>`;
       w.innerHTML = `<div class="scr">${barra("Recompensa", "", "fxBrdIr('lista')")}<div class="body no-tab">
           <div class="fx-perfil-topo">${fxBrdTile(x.tipo, 60)}<div style="min-width:0;flex:1"><b>${fxEsc(x.nome)}</b><small>${x.tipo === "Frete" ? "Frete gr\xE1tis" : fxEsc(x.tipo)}</small></div>${fxBrdSelo(x)}</div>
-          ${x.situacao === "recusada" && x.motivo ? `<div class="note red mt12"><span>${ic("info", 18)}</span><span>${fxEsc(x.motivo)}</span></div>` : ""}
+          ${x.situacao === "recusada" && x.motivo ? `<div class="note red mt12"><span>${ic2("info", 18)}</span><span>${fxEsc(x.motivo)}</span></div>` : ""}
           <div class="card mt12">${kv("Custo", `<span class="flex" style="gap:5px">${FX.coin(16)}${n(x.custo)}</span>`)}${kv("Trocas", n(x.trocas))}${x.detalhe ? kv("Como recebe", fxEsc(x.detalhe)) : ""}</div>
           ${x.situacao === "recusada" ? "" : `<div class="fx-grupo mt12"><div class="fx-grupo-t">Quantidade dispon\xEDvel</div><div class="flex" style="gap:10px;align-items:center"><span class="inp" style="flex:1"><input id="fx-brd-est" type="number" min="0" step="1" inputmode="numeric" aria-label="Quantidade dispon\xEDvel" value="${Number(x.estoque)}"></span><button type="button" class="btn btn-md btn-primary" style="width:auto;flex:none;padding:0 20px" onclick="fxBrdMudar('${id}',{estoque:Number(document.getElementById('fx-brd-est').value)},this)">Salvar</button></div></div>`}
           ${x.situacao === "aprovada" && !x.bloqueada ? `<button type="button" class="btn btn-line mt16" onclick="fxBrdMudar('${id}',{ativo:${!x.ativo}},this)">${x.ativo ? "Pausar recompensa" : "Colocar no ar"}</button>` : ""}
-          <button type="button" class="btn btn-danger mt12" onclick="fxBrdExcluir('${id}')">${ic("trash", 17)} Excluir</button></div></div>`;
+          <button type="button" class="btn btn-danger mt12" onclick="fxBrdExcluir('${id}')">${ic2("trash", 17)} Excluir</button></div></div>`;
       return;
     }
     fxBrd.tela = "lista";
     const pend = (d?.pendentes || []).map((t) => {
       const id = fxEsc(fxAspas(t.id));
-      return `<div class="card mt8"><div class="flex" style="gap:12px;align-items:center">${FX.av(fxIniciais(t.clienteNome), fxHue(t.clienteNome), 42)}<div class="grow" style="min-width:0"><b>${fxEsc(t.nome)}</b><small class="tiny muted" style="display:block">${fxEsc(t.clienteNome)} \xB7 ${fxDataHoraBr(t.em)}</small></div>${t.whatsapp ? `<button type="button" class="ab-btn" onclick="fxMenuContato('${fxEsc(fxAspas(t.whatsapp))}','${fxEsc(fxAspas(t.clienteNome))}')" aria-label="Falar com ${fxEsc(t.clienteNome)}">${ic("phone", 18)}</button>` : ""}</div>
+      return `<div class="card mt8"><div class="flex" style="gap:12px;align-items:center">${FX.av(fxIniciais(t.clienteNome), fxHue(t.clienteNome), 42)}<div class="grow" style="min-width:0"><b>${fxEsc(t.nome)}</b><small class="tiny muted" style="display:block">${fxEsc(t.clienteNome)} \xB7 ${fxDataHoraBr(t.em)}</small></div>${t.whatsapp ? `<button type="button" class="ab-btn" onclick="fxMenuContato('${fxEsc(fxAspas(t.whatsapp))}','${fxEsc(fxAspas(t.clienteNome))}')" aria-label="Falar com ${fxEsc(t.clienteNome)}">${ic2("phone", 18)}</button>` : ""}</div>
           <div class="flex mt12" style="gap:8px"><button type="button" class="btn btn-md btn-line" onclick="fxBrdRecusar('${id}')">Recusar</button><button type="button" class="btn btn-md btn-primary" onclick="fxBrdEntregar('${id}')">Entregar</button></div></div>`;
     }).join("");
-    const itens = (d?.itens || []).map((i) => `<button type="button" class="row fx-mc-row" onclick="fxBrdIr('item','${fxEsc(fxAspas(i.id))}')">${fxBrdTile(i.tipo)}<div class="row-m"><b>${fxEsc(i.nome)}</b><small>${plural(i.custo, "moeda", "moedas")} \xB7 ${plural(i.estoque, "dispon\xEDvel", "dispon\xEDveis")}</small></div>${fxBrdSelo(i)}</button>`).join("");
+    const itens = (d?.itens || []).map((i) => `<button type="button" class="row fx-mc-row" onclick="fxBrdIr('item','${fxEsc(fxAspas(i.id))}')">${fxBrdTile(i.tipo)}<div class="row-m"><b>${fxEsc(i.nome)}</b><small>${plural2(i.custo, "moeda", "moedas")} \xB7 ${plural2(i.estoque, "dispon\xEDvel", "dispon\xEDveis")}</small></div>${fxBrdSelo(i)}</button>`).join("");
     const hist = (d?.resolvidas || []).map((t) => FX.row(FX.tile("gift", t.status === "aprovada" ? "ok" : "danger"), fxEsc(t.nome), `${fxEsc(t.clienteNome)} \xB7 ${fxDataHoraBr(t.resolvidoEm || t.em)}`, FX.badge(t.status === "aprovada" ? "Entregue" : "Recusada", t.status === "aprovada" ? "ok" : "danger"))).join("");
     const corpo = !d ? `<div class="card center muted" style="padding:28px 16px">${fxBrd.erro ? `N\xE3o foi poss\xEDvel carregar agora.<button type="button" class="btn btn-md btn-line mt12" onclick="fxBrdCarregar()">Tentar de novo</button>` : "Carregando recompensas..."}</div>` : `${pend ? `<div class="sec" style="margin-top:4px"><h2>Para entregar</h2><span class="tiny muted">${d.pendentes.length}</span></div>${pend}` : ""}
           ${itens ? `<div class="sec"><h2>Suas recompensas</h2></div><div class="list">${itens}</div>` : `<div class="card center" style="padding:28px 18px"><div class="flex" style="justify-content:center">${FX.tile("gift", "amber")}</div><b style="display:block;margin-top:12px">Ofere\xE7a um brinde aos clientes</b><small class="muted">Eles trocam as moedas que ganham no app e retiram com voc\xEA.</small></div>`}
-          <button type="button" class="fx-mc-add mt12" onclick="fxBrdIr('nova')">${ic("plus", 18)} Nova recompensa</button>
-          <div class="sec"><h2>Fidelidade</h2></div><div class="list"><button type="button" class="row fx-mc-row" onclick="fxFidAbrir()">${FX.tile("truck", "brand")}<div class="row-m"><b>Frete gr\xE1tis</b><small>${fxFid.dados?.ativo ? `A cada ${fxFid.dados.compras} compras` : "Por compras"}</small></div>${fxFid.dados ? FX.badge(fxFid.dados.ativo ? "Ligada" : "Desligada", fxFid.dados.ativo ? "ok" : "mute") : ic("chevR", 18)}</button></div>
+          <button type="button" class="fx-mc-add mt12" onclick="fxBrdIr('nova')">${ic2("plus", 18)} Nova recompensa</button>
+          <div class="sec"><h2>Fidelidade</h2></div><div class="list"><button type="button" class="row fx-mc-row" onclick="fxFidAbrir()">${FX.tile("truck", "brand")}<div class="row-m"><b>Frete gr\xE1tis</b><small>${fxFid.dados?.ativo ? `A cada ${fxFid.dados.compras} compras` : "Por compras"}</small></div>${fxFid.dados ? FX.badge(fxFid.dados.ativo ? "Ligada" : "Desligada", fxFid.dados.ativo ? "ok" : "mute") : ic2("chevR", 18)}</button></div>
           ${hist ? `<div class="sec"><h2>Hist\xF3rico</h2></div><div class="list">${hist}</div>` : ""}`;
     w.innerHTML = `<div class="scr">${barra("Recompensas", "Brindes para trocar por moedas", "fxBrdFechar()")}<div class="body no-tab">${corpo}</div></div>`;
   }
-  async function fxBrdEnviar(caminho, dados, erros, btn) {
+  async function fxBrdEnviar(caminho, dados2, erros, btn) {
     if (fxBrd.ocupado) return false;
     fxBrd.ocupado = true;
     if (btn) btn.disabled = true;
     try {
-      await chamarPaymentsProxy(caminho, dados);
+      await chamarPaymentsProxy(caminho, dados2);
       return true;
     } catch (err) {
       console.warn("Falha em recompensas:", err);
       const m = erros[err?.motivo] || "N\xE3o foi poss\xEDvel salvar agora. Tente de novo.";
-      const el = document.getElementById("fx-brd-aviso");
-      if (el) el.textContent = m;
+      const el2 = document.getElementById("fx-brd-aviso");
+      if (el2) el2.textContent = m;
       else alert(m);
       return false;
     } finally {
@@ -7758,13 +7942,13 @@ ${xref}
     return `${meio}<span class="fld-h" id="fx-pub-arte-dica">${dica}</span><p class="tiny" id="fx-mid-erro" role="alert"></p>`;
   }
   function fxMidPintar() {
-    const el = document.getElementById("fx-mid-corpo");
-    if (el) el.innerHTML = fxMidCorpo();
+    const el2 = document.getElementById("fx-mid-corpo");
+    if (el2) el2.innerHTML = fxMidCorpo();
     fxMid.aoMudar?.();
   }
   function fxMidErro(t) {
-    const el = document.getElementById("fx-mid-erro");
-    if (el) el.textContent = t || "";
+    const el2 = document.getElementById("fx-mid-erro");
+    if (el2) el2.textContent = t || "";
   }
   function fxMidTipo(t) {
     if (t === fxMid.tipo) return;
@@ -7842,9 +8026,9 @@ ${xref}
           no(new Error("leitura"));
         }, { once: true });
       });
-      const dados = espera2("loadeddata");
+      const dados2 = espera2("loadeddata");
       v.src = url;
-      await dados;
+      await dados2;
       let dur = v.duration;
       if (!Number.isFinite(dur)) {
         const m = espera2("durationchange");
@@ -7975,21 +8159,21 @@ ${xref}
   function fxAdsRender() {
     const w = document.getElementById("fx-ads-loja");
     if (!w) return;
-    const ic = FX.ic;
-    const barra = (titulo2, sub, voltar2) => `<div class="ab"><button type="button" class="ab-btn" onclick="${voltar2}" aria-label="Voltar">${ic("chevL", 22)}</button><div class="ab-t"><h1>${titulo2}</h1>${sub ? `<small>${sub}</small>` : ""}</div><div class="ab-r"></div></div>`;
-    const num = (icone, n, nome) => `<span class="flex" style="gap:5px" aria-label="${n} ${nome}">${ic(icone, 14)}${fxNumCurto(n)}</span>`;
+    const ic2 = FX.ic;
+    const barra = (titulo2, sub, voltar2) => `<div class="ab"><button type="button" class="ab-btn" onclick="${voltar2}" aria-label="Voltar">${ic2("chevL", 22)}</button><div class="ab-t"><h1>${titulo2}</h1>${sub ? `<small>${sub}</small>` : ""}</div><div class="ab-r"></div></div>`;
+    const num = (icone, n, nome) => `<span class="flex" style="gap:5px" aria-label="${n} ${nome}">${ic2(icone, 14)}${fxNumCurto(n)}</span>`;
     if (fxAds.form) {
       w.innerHTML = fxAdsFormHtml(barra);
       return;
     }
     const x = fxAds.id ? (fxAds.lista || []).find((a) => a.id === fxAds.id) : null;
     if (x) {
-      const kpi = (icone, cor, n, nome) => `<div class="card center" style="padding:14px 8px"><span style="color:var(--${cor})">${ic(icone, 20)}</span><b style="display:block;font-size:20px;margin-top:4px">${fxNumCurto(n)}</b><small class="tiny muted">${nome}</small></div>`;
+      const kpi = (icone, cor, n, nome) => `<div class="card center" style="padding:14px 8px"><span style="color:var(--${cor})">${ic2(icone, 20)}</span><b style="display:block;font-size:20px;margin-top:4px">${fxNumCurto(n)}</b><small class="tiny muted">${nome}</small></div>`;
       const quiz = x.aguardandoQuiz ? `<div class="sec"><h2>Quiz do an\xFAncio</h2></div>
-            <div class="note"><span>${ic("info", 18)}</span><span>O cliente ganha ${x.moedas} moedas se acertar tudo. Pergunte algo que est\xE1 no an\xFAncio.</span></div>
+            <div class="note"><span>${ic2("info", 18)}</span><span>O cliente ganha ${x.moedas} moedas se acertar tudo. Pergunte algo que est\xE1 no an\xFAncio.</span></div>
             <div class="card mt12 fx-ads-quiz">${fxQuizPergsHtml(false)}</div>
             <p class="tiny" id="fx-ads-aviso" role="alert" style="color:var(--danger);margin:12px 2px 0;min-height:18px"></p>
-            <button type="button" class="btn btn-primary mt8" onclick="fxAdsEnviarQuiz(this)">Enviar quiz e publicar</button>` : x.perguntas.length ? `<div class="sec"><h2>Quiz do an\xFAncio</h2></div>${x.perguntas.map((p, i) => `<div class="card mt8"><b>${i + 1}. ${fxEsc(p.p)}</b>${p.o.map((o, k) => `<div class="flex mt8" style="gap:8px;font-size:14px;${k === x.gabarito[i] ? "color:var(--ok-txt);font-weight:600" : "color:var(--muted)"}">${ic(k === x.gabarito[i] ? "check" : "x", 15)}<span>${fxEsc(o)}</span></div>`).join("")}</div>`).join("")}` : "";
+            <button type="button" class="btn btn-primary mt8" onclick="fxAdsEnviarQuiz(this)">Enviar quiz e publicar</button>` : x.perguntas.length ? `<div class="sec"><h2>Quiz do an\xFAncio</h2></div>${x.perguntas.map((p, i) => `<div class="card mt8"><b>${i + 1}. ${fxEsc(p.p)}</b>${p.o.map((o, k) => `<div class="flex mt8" style="gap:8px;font-size:14px;${k === x.gabarito[i] ? "color:var(--ok-txt);font-weight:600" : "color:var(--muted)"}">${ic2(k === x.gabarito[i] ? "check" : "x", 15)}<span>${fxEsc(o)}</span></div>`).join("")}</div>`).join("")}` : "";
       w.innerHTML = `<div class="scr">${barra("An\xFAncio", "", "fxAdsIr()")}<div class="body no-tab">
           <div class="flex" style="gap:14px;align-items:center"><img src="${fxEsc(x.imagemUrl)}" alt="" class="fx-ads-img g"><div class="grow" style="min-width:0"><b style="font-size:17px;display:block;margin-bottom:8px">${fxEsc(x.titulo || "An\xFAncio")}</b>${fxAdsSelo(x)}</div></div>
           <div class="fx-ads-kpis mt16">${kpi("heart", "danger", x.curtidas, x.curtidas === 1 ? "curtida" : "curtidas")}${kpi("bookmark", "brand", x.salvos, x.salvos === 1 ? "salvo" : "salvos")}${kpi("help", "amber", x.ganharam, x.ganharam === 1 ? "acertou o quiz" : "acertaram o quiz")}</div>
@@ -8002,7 +8186,7 @@ ${xref}
     const linhas = (l || []).map((a) => `<button type="button" class="row fx-mc-row" onclick="fxAdsIr('${fxEsc(fxAspas(a.id))}')"><img src="${fxEsc(a.imagemUrl)}" alt="" class="fx-ads-img"><div class="row-m"><b>${fxEsc(a.titulo || "An\xFAncio")}</b><small class="flex" style="gap:12px">${num("heart", a.curtidas, "curtidas")}${num("bookmark", a.salvos, "salvos")}${num("help", a.ganharam, "acertos no quiz")}</small></div>${fxAdsSelo(a)}</button>`).join("");
     const pedidos = (fxAds.pedidos || []).map((a) => `<div class="row fx-mc-row"><img src="${fxEsc(a.imagemUrl)}" alt="" class="fx-ads-img"><div class="row-m"><b>${fxEsc(a.titulo)}</b><small style="white-space:normal">${a.status === "negado" ? fxEsc(a.motivo || "N\xE3o aprovado") : `${fxMidRotulo(a)} \xB7 a Flech est\xE1 conferindo`}</small>${a.status === "analise" ? `<a class="link tiny" role="button" tabindex="0" onclick="fxAdsCancelarPedido('${fxEsc(fxAspas(a.id))}')">Cancelar envio</a>` : ""}</div>${a.status === "negado" ? FX.badge("Negado", "danger") : FX.badge("Em an\xE1lise", "amber")}</div>`).join("");
     const falta = (l || []).filter((a) => a.aguardandoQuiz).length;
-    w.innerHTML = `<div class="scr">${barra("Publicidade", "Seus an\xFAncios na Flech", "fxAdsFechar()")}<div class="body no-tab">${!l ? `<div class="card center muted" style="padding:28px 16px">${fxAds.erro ? 'N\xE3o foi poss\xEDvel carregar agora.<button type="button" class="btn btn-md btn-line mt12" onclick="fxAdsCarregar()">Tentar de novo</button>' : "Carregando an\xFAncios..."}</div>` : linhas || pedidos ? `<button type="button" class="btn btn-primary" style="margin-bottom:14px" onclick="fxAdsCriar()">${ic("plus", 18)} Criar an\xFAncio</button>${falta ? `<div class="note amber" style="margin-bottom:12px"><span>${ic("help", 18)}</span><span>${falta === 1 ? "1 an\xFAncio espera" : `${falta} an\xFAncios esperam`} o seu quiz para entrar no ar.</span></div>` : ""}${pedidos ? `<div class="list">${pedidos}</div>` : ""}${linhas ? `${pedidos ? '<div class="sec"><h2>Publicados</h2></div>' : ""}<div class="list">${linhas}</div>` : ""}` : `<div class="card center" style="padding:28px 18px"><div class="flex" style="justify-content:center">${FX.tile("megaphone", "brand")}</div><b style="display:block;margin-top:12px">Nenhum an\xFAncio ainda</b><small class="muted">Crie com imagem, carrossel ou v\xEDdeo. A Flech confere e publica.</small><button type="button" class="btn btn-primary mt16" onclick="fxAdsCriar()">${ic("plus", 18)} Criar an\xFAncio</button></div>`}</div></div>`;
+    w.innerHTML = `<div class="scr">${barra("Publicidade", "Seus an\xFAncios na Flech", "fxAdsFechar()")}<div class="body no-tab">${!l ? `<div class="card center muted" style="padding:28px 16px">${fxAds.erro ? 'N\xE3o foi poss\xEDvel carregar agora.<button type="button" class="btn btn-md btn-line mt12" onclick="fxAdsCarregar()">Tentar de novo</button>' : "Carregando an\xFAncios..."}</div>` : linhas || pedidos ? `<button type="button" class="btn btn-primary" style="margin-bottom:14px" onclick="fxAdsCriar()">${ic2("plus", 18)} Criar an\xFAncio</button>${falta ? `<div class="note amber" style="margin-bottom:12px"><span>${ic2("help", 18)}</span><span>${falta === 1 ? "1 an\xFAncio espera" : `${falta} an\xFAncios esperam`} o seu quiz para entrar no ar.</span></div>` : ""}${pedidos ? `<div class="list">${pedidos}</div>` : ""}${linhas ? `${pedidos ? '<div class="sec"><h2>Publicados</h2></div>' : ""}<div class="list">${linhas}</div>` : ""}` : `<div class="card center" style="padding:28px 18px"><div class="flex" style="justify-content:center">${FX.tile("megaphone", "brand")}</div><b style="display:block;margin-top:12px">Nenhum an\xFAncio ainda</b><small class="muted">Crie com imagem, carrossel ou v\xEDdeo. A Flech confere e publica.</small><button type="button" class="btn btn-primary mt16" onclick="fxAdsCriar()">${ic2("plus", 18)} Criar an\xFAncio</button></div>`}</div></div>`;
   }
   function fxAdsFormHtml(barra) {
     const campo = (id, rotulo, extra) => `<label class="fld mt12"><span class="fld-l">${rotulo}</span><span class="inp"><input id="${id}" ${extra}></span></label>`;
@@ -8041,10 +8225,10 @@ ${xref}
     if (fxAds.enviando) return;
     const v = (id) => (document.getElementById(id)?.value || "").trim();
     const aviso2 = (t) => {
-      const el = document.getElementById("fx-ads-aviso");
-      if (el) el.textContent = t;
+      const el2 = document.getElementById("fx-ads-aviso");
+      if (el2) el2.textContent = t;
     };
-    const escolha = (g3) => document.querySelector(`#fx-ads-loja [data-grupo="${g3}"] .chip.on`)?.dataset.v || "";
+    const escolha2 = (g3) => document.querySelector(`#fx-ads-loja [data-grupo="${g3}"] .chip.on`)?.dataset.v || "";
     let link = v("fx-ads-link");
     if (link && !/^[a-z][a-z0-9+.-]*:/i.test(link)) link = "https://" + link;
     const q = fxQuizLerPerguntas();
@@ -8056,7 +8240,7 @@ ${xref}
     btn.disabled = true;
     try {
       const midia = await fxMidEnviar(getUsuarioIdAtual(), Date.now().toString(36), aviso2);
-      await chamarPaymentsProxy("/anuncios-loja", { acao: "enviar", ...midia, titulo: v("fx-ads-titulo"), linkUrl: link, formato: escolha("formato"), categoria: escolha("categoria"), cupom: { codigo: v("fx-ads-cupom"), texto: v("fx-ads-cupom-txt") }, perguntas: q.perguntas.map((p, i) => ({ ...p, certa: q.gabarito[i] })) });
+      await chamarPaymentsProxy("/anuncios-loja", { acao: "enviar", ...midia, titulo: v("fx-ads-titulo"), linkUrl: link, formato: escolha2("formato"), categoria: escolha2("categoria"), cupom: { codigo: v("fx-ads-cupom"), texto: v("fx-ads-cupom-txt") }, perguntas: q.perguntas.map((p, i) => ({ ...p, certa: q.gabarito[i] })) });
       fxMidSoltar();
       fxAds.form = false;
       notificarSucesso("An\xFAncio enviado. A Flech avisa quando aprovar.");
@@ -8083,8 +8267,8 @@ ${xref}
   async function fxAdsEnviarQuiz(btn) {
     if (fxAds.enviando) return;
     const aviso2 = (t) => {
-      const el = document.getElementById("fx-ads-aviso");
-      if (el) el.textContent = t;
+      const el2 = document.getElementById("fx-ads-aviso");
+      if (el2) el2.textContent = t;
     };
     const q = fxQuizLerPerguntas();
     aviso2(q.erro || "");
@@ -8134,7 +8318,7 @@ ${xref}
   window.fxMeusClientesRender = function() {
     const wrap = document.getElementById("fx-meus-clientes");
     if (!wrap || !fxMcEstado.aberto) return;
-    const ic = FX.ic;
+    const ic2 = FX.ic;
     const c = fxMcEstado.clienteId ? clientes.find((x) => x.id === fxMcEstado.clienteId) : null;
     if (!c) {
       fxMcEstado.clienteId = "";
@@ -8143,12 +8327,12 @@ ${xref}
       const linhas = lista.map((x) => {
         const p2 = fxMcPrincipal(x);
         const extras2 = fxMcExtras(x).length;
-        return `<div class="fx-swipe" id="mc-row-${fxEsc(x.id)}">${fxSwBotoes({ editar: `abrirEditarCliente('${fxAspas(x.id)}')`, excluir: `excluirClienteComDesfazer('${fxAspas(x.id)}')` })}<button type="button" class="fx-swipe-c" onclick="fxMcAbrir('${fxAspas(x.id)}')"><div class="row">${FX.av(fxIniciais(x.nome || "C"), fxHue(x.nome || "C"), 42)}<div class="row-m"><b>${fxEsc(x.nome || "Cliente")}</b><small>${fxEsc([x.whatsapp, p2.bairro].filter(Boolean).join(" \xB7 ") || "Sem dados")}</small></div>${extras2 ? `<span class="bd bd-blue">+${extras2} ${extras2 === 1 ? "endere\xE7o" : "endere\xE7os"}</span>` : ""}${ic("chevR", 18)}</div></button></div>`;
+        return `<div class="fx-swipe" id="mc-row-${fxEsc(x.id)}">${fxSwBotoes({ editar: `abrirEditarCliente('${fxAspas(x.id)}')`, excluir: `excluirClienteComDesfazer('${fxAspas(x.id)}')` })}<button type="button" class="fx-swipe-c" onclick="fxMcAbrir('${fxAspas(x.id)}')"><div class="row">${FX.av(fxIniciais(x.nome || "C"), fxHue(x.nome || "C"), 42)}<div class="row-m"><b>${fxEsc(x.nome || "Cliente")}</b><small>${fxEsc([x.whatsapp, p2.bairro].filter(Boolean).join(" \xB7 ") || "Sem dados")}</small></div>${extras2 ? `<span class="bd bd-blue">+${extras2} ${extras2 === 1 ? "endere\xE7o" : "endere\xE7os"}</span>` : ""}${ic2("chevR", 18)}</div></button></div>`;
       }).join("");
       wrap.innerHTML = `<div class="scr">
-          <div class="ab"><button type="button" class="ab-btn" onclick="fxFecharMeusClientes()" aria-label="Voltar">${ic("chevL", 22)}</button><div class="ab-t"><h1>Meus clientes</h1><small>${clientes.length} ${clientes.length === 1 ? "cadastrado" : "cadastrados"}</small></div><div class="ab-r"><button type="button" class="ab-btn" onclick="fxMcNovo()" aria-label="Novo cliente">${ic("plus", 20)}</button></div></div>
+          <div class="ab"><button type="button" class="ab-btn" onclick="fxFecharMeusClientes()" aria-label="Voltar">${ic2("chevL", 22)}</button><div class="ab-t"><h1>Meus clientes</h1><small>${clientes.length} ${clientes.length === 1 ? "cadastrado" : "cadastrados"}</small></div><div class="ab-r"><button type="button" class="ab-btn" onclick="fxMcNovo()" aria-label="Novo cliente">${ic2("plus", 20)}</button></div></div>
           <div class="body no-tab">
-            <label class="inp" style="margin-bottom:14px">${ic("search", 18)}<input type="search" id="fx-mc-busca" placeholder="Buscar por nome, WhatsApp ou bairro" value="${fxEsc(fxMcEstado.busca)}" oninput="fxMcBuscar(this.value)"></label>
+            <label class="inp" style="margin-bottom:14px">${ic2("search", 18)}<input type="search" id="fx-mc-busca" placeholder="Buscar por nome, WhatsApp ou bairro" value="${fxEsc(fxMcEstado.busca)}" oninput="fxMcBuscar(this.value)"></label>
             ${linhas ? `<div class="list">${linhas}</div>` : `<div class="card center muted" style="padding:26px 14px">${clientes.length ? "Nenhum cliente com essa busca." : "Voc\xEA ainda n\xE3o tem clientes. Toque em + para cadastrar o primeiro."}</div>`}
           </div></div>`;
       return;
@@ -8159,7 +8343,7 @@ ${xref}
     const emRota = clienteTemEnvioEmRota(c.id);
     const cardEnd = (e, principal, id = "") => {
       const t = fxMcEnd(e);
-      return `<div class="fx-mc-end${principal ? " principal" : ""}"><span class="fx-mc-end-ic">${ic(principal ? "home" : "pin", 18)}</span><div style="min-width:0;flex:1"><div class="flex" style="gap:8px;align-items:center"><b>${fxEsc(e.apelido || (principal ? "Endere\xE7o principal" : "Endere\xE7o"))}</b>${principal ? '<span class="bd bd-ok">Principal</span>' : ""}</div><div class="fx-mc-end-l">${fxEsc(t.linha1 || "\u2014")}</div><small>${fxEsc(t.linha2)}</small>
+      return `<div class="fx-mc-end${principal ? " principal" : ""}"><span class="fx-mc-end-ic">${ic2(principal ? "home" : "pin", 18)}</span><div style="min-width:0;flex:1"><div class="flex" style="gap:8px;align-items:center"><b>${fxEsc(e.apelido || (principal ? "Endere\xE7o principal" : "Endere\xE7o"))}</b>${principal ? '<span class="bd bd-ok">Principal</span>' : ""}</div><div class="fx-mc-end-l">${fxEsc(t.linha1 || "\u2014")}</div><small>${fxEsc(t.linha2)}</small>
           ${principal ? "" : `<div class="flex mt8" style="gap:8px"><button type="button" class="btn btn-sm btn-line" onclick="fxMcUsarPrincipal('${fxAspas(id)}')">Usar como principal</button><button type="button" class="btn btn-sm btn-line" style="color:var(--danger)" onclick="fxMcRemoverEndereco('${fxAspas(id)}')">Remover</button></div>`}</div></div>`;
     };
     const f = fxMcEstado.form;
@@ -8175,22 +8359,22 @@ ${xref}
         ${localHtml("fx-mc-f", f)}
         <div class="fx-erro-msg hidden" id="fx-mc-f-erro" style="margin:0 2px 10px"></div>
         <div class="flex" style="gap:8px;margin-bottom:10px"><button type="button" class="btn btn-line" onclick="fxMcCancelarForm()">Cancelar</button><button type="button" class="btn btn-primary" onclick="fxMcSalvarEndereco(this)">Salvar endere\xE7o</button></div>
-      </div>` : `<button type="button" class="fx-mc-add mt12" onclick="fxMcNovoEndereco()">${ic("plus", 18)} Adicionar endere\xE7o</button>`;
+      </div>` : `<button type="button" class="fx-mc-add mt12" onclick="fxMcNovoEndereco()">${ic2("plus", 18)} Adicionar endere\xE7o</button>`;
     wrap.innerHTML = `<div class="scr">
-      <div class="ab"><button type="button" class="ab-btn" onclick="fxMcVoltarLista()" aria-label="Voltar">${ic("chevL", 22)}</button><div class="ab-t"><h1>Cliente</h1></div><div class="ab-r"><button type="button" class="ab-btn" onclick="abrirEditarCliente('${fxAspas(c.id)}')" aria-label="Editar cliente">${ic("edit", 18)}</button></div></div>
+      <div class="ab"><button type="button" class="ab-btn" onclick="fxMcVoltarLista()" aria-label="Voltar">${ic2("chevL", 22)}</button><div class="ab-t"><h1>Cliente</h1></div><div class="ab-r"><button type="button" class="ab-btn" onclick="abrirEditarCliente('${fxAspas(c.id)}')" aria-label="Editar cliente">${ic2("edit", 18)}</button></div></div>
       <div class="body no-tab">
         <div class="fx-perfil-topo">${FX.av(fxIniciais(c.nome || "C"), fxHue(c.nome || "C"), 60)}<div style="min-width:0;flex:1"><b>${fxEsc(c.nome || "Cliente")}</b><small>${fxEsc(c.whatsapp || "Sem WhatsApp")}</small></div>
-          ${c.whatsapp ? `<button type="button" class="ab-btn" onclick="fxMenuContato('${fxAspas(String(c.whatsapp))}', '${fxAspas(String(c.nome || ""))}')" aria-label="Ligar ou WhatsApp">${ic("phone", 18)}</button>` : ""}</div>
-        ${c.obs ? `<div class="fx-rd-obs" style="margin:0 0 12px">${ic("chat", 14)}<span>${fxEsc(c.obs)}</span></div>` : ""}
+          ${c.whatsapp ? `<button type="button" class="ab-btn" onclick="fxMenuContato('${fxAspas(String(c.whatsapp))}', '${fxAspas(String(c.nome || ""))}')" aria-label="Ligar ou WhatsApp">${ic2("phone", 18)}</button>` : ""}</div>
+        ${c.obs ? `<div class="fx-rd-obs" style="margin:0 0 12px">${ic2("chat", 14)}<span>${fxEsc(c.obs)}</span></div>` : ""}
         <div class="sec" style="margin-top:4px"><h2>Endere\xE7os</h2><span class="tiny muted">${1 + extras.length}</span></div>
-        ${emRota ? `<div class="note amber" style="margin-bottom:10px"><span>${ic("info", 18)}</span><span>Este cliente tem uma entrega em rota. Troque o endere\xE7o quando ela terminar.</span></div>` : ""}
+        ${emRota ? `<div class="note amber" style="margin-bottom:10px"><span>${ic2("info", 18)}</span><span>Este cliente tem uma entrega em rota. Troque o endere\xE7o quando ela terminar.</span></div>` : ""}
         ${cardEnd(p, true)}
         ${extras.map((e) => cardEnd(e, false, e.id)).join("")}
         ${formHtml}
-        <button type="button" class="btn btn-line mt16" onclick="abrirEditarCliente('${fxAspas(c.id)}')">${ic("edit", 17)} Editar dados e endere\xE7o principal</button>
+        <button type="button" class="btn btn-line mt16" onclick="abrirEditarCliente('${fxAspas(c.id)}')">${ic2("edit", 17)} Editar dados e endere\xE7o principal</button>
         <div class="list mt16">
-          <button type="button" class="row fx-mc-row" onclick="verHistoricoCliente('${fxAspas(c.id)}')">${FX.tile("clock", "brand")}<div class="row-m"><b>Pedidos do cliente</b></div>${ic("chevR", 18)}</button>
-          <button type="button" class="row fx-mc-row" onclick="convidarClienteParaApp('${fxAspas(c.id)}')">${FX.tile("whats", "ok")}<div class="row-m"><b>${c.contaClienteUid ? "Reenviar convite" : "Convidar para o app"}</b></div>${ic("chevR", 18)}</button>
+          <button type="button" class="row fx-mc-row" onclick="verHistoricoCliente('${fxAspas(c.id)}')">${FX.tile("clock", "brand")}<div class="row-m"><b>Pedidos do cliente</b></div>${ic2("chevR", 18)}</button>
+          <button type="button" class="row fx-mc-row" onclick="convidarClienteParaApp('${fxAspas(c.id)}')">${FX.tile("whats", "ok")}<div class="row-m"><b>${c.contaClienteUid ? "Reenviar convite" : "Convidar para o app"}</b></div>${ic2("chevR", 18)}</button>
         </div>
       </div></div>`;
     if (ep && !ep.linha1) {
@@ -8219,8 +8403,8 @@ ${xref}
   window.fxMcNovo = function() {
     clienteEmEdicaoId = null;
     ["new-cli-nome", "new-cli-tel", "new-cli-cep", "new-cli-rua", "new-cli-num", "new-cli-bairro", "new-cli-cidade", "new-cli-estado", "new-cli-comp", "new-cli-obs"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.value = "";
+      const el2 = document.getElementById(id);
+      if (el2) el2.value = "";
     });
     localPor("new-cli");
     abrirModalNovoCliente();
@@ -8244,8 +8428,8 @@ ${xref}
     try {
       const d = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
       const set = (k, val) => {
-        const el = document.getElementById("fx-mc-f-" + k);
-        if (el) el.value = val || "";
+        const el2 = document.getElementById("fx-mc-f-" + k);
+        if (el2) el2.value = val || "";
       };
       if (d.erro) {
         ["rua", "bairro", "cidade", "uf"].forEach((k) => set(k, ""));
@@ -8760,22 +8944,22 @@ ${xref}
   }
   function buscarDadosDoBanco(uid) {
     db.ref("usuarios/" + uid).on("value", (snapshot) => {
-      const dados = snapshot.val();
-      if (dados) {
-        window.usuarioLogado = { id: uid, ...dados };
+      const dados2 = snapshot.val();
+      if (dados2) {
+        window.usuarioLogado = { id: uid, ...dados2 };
         const nomeDisplay = document.getElementById("perfil-nome-display");
         const instaDisplay = document.getElementById("perfil-insta-display");
         const nomeEntDisplay = document.getElementById("perfil-entregador-nome-display");
         const instaEntDisplay = document.getElementById("perfil-entregador-insta-display");
         const fotoDisplay = document.getElementById("perfil-foto-display");
         const fotoEntDisplay = document.getElementById("perfil-entregador-foto-display");
-        if (nomeDisplay) nomeDisplay.innerText = dados.nome || "Usu\xE1rio";
-        aplicarLinkInstagram(instaDisplay, dados.instagram || "");
-        if (nomeEntDisplay) nomeEntDisplay.innerText = dados.nome || "Entregador";
-        aplicarLinkInstagram(instaEntDisplay, dados.instagram || "");
-        aplicarFotoComPlaceholder(fotoDisplay, dados.foto || "");
-        aplicarFotoComPlaceholder(fotoEntDisplay, dados.foto || "");
-        renderizarDashboard(dados);
+        if (nomeDisplay) nomeDisplay.innerText = dados2.nome || "Usu\xE1rio";
+        aplicarLinkInstagram(instaDisplay, dados2.instagram || "");
+        if (nomeEntDisplay) nomeEntDisplay.innerText = dados2.nome || "Entregador";
+        aplicarLinkInstagram(instaEntDisplay, dados2.instagram || "");
+        aplicarFotoComPlaceholder(fotoDisplay, dados2.foto || "");
+        aplicarFotoComPlaceholder(fotoEntDisplay, dados2.foto || "");
+        renderizarDashboard(dados2);
         atualizarLocalColetaDinamico();
         if (document.getElementById("view-auth").classList.contains("active")) {
           navegar("view-dash-loja");
@@ -9588,16 +9772,16 @@ ${xref}
   }
   function fxAvisosPintar() {
     ["app", "cliente"].forEach((area) => {
-      const el = document.getElementById(`fx-avisos-${area}`);
-      if (!el) return;
+      const el2 = document.getElementById(`fx-avisos-${area}`);
+      if (!el2) return;
       const conta = fxAvisosConta[area];
       if (!conta || !fxAvisosDa() && !fxAvisosIphoneSemApp()) {
-        el.innerHTML = "";
+        el2.innerHTML = "";
         return;
       }
       const on = fxAvisosLigado(conta.uid);
       const bloqueado = fxAvisosDa() && Notification.permission === "denied";
-      el.innerHTML = `<button type="button" class="card fx-avisos" role="switch" aria-checked="${on}" onclick="fxAvisosAlternar('${area}')">${FX.tile("bell", on ? "ok" : "brand")}<span class="row-m"><b>Avisos no celular</b><small>${on ? "Ativados neste aparelho" : bloqueado ? "Bloqueados no navegador" : "Mesmo com o app fechado"}</small></span><span class="tg ${on ? "on" : ""}"><i></i></span></button>`;
+      el2.innerHTML = `<button type="button" class="card fx-avisos" role="switch" aria-checked="${on}" onclick="fxAvisosAlternar('${area}')">${FX.tile("bell", on ? "ok" : "brand")}<span class="row-m"><b>Avisos no celular</b><small>${on ? "Ativados neste aparelho" : bloqueado ? "Bloqueados no navegador" : "Mesmo com o app fechado"}</small></span><span class="tg ${on ? "on" : ""}"><i></i></span></button>`;
     });
   }
   function fxAvisosIniciar(area, conta) {
@@ -9739,8 +9923,8 @@ ${xref}
     fxTxNotifRef = ref;
     fxTxNotifCb = cb;
   }
-  var fxSaldoInicioLoja = (v) => fxSaldoNum("loja:" + getUsuarioIdAtual(), v, () => document.getElementById("fx-loja-saldo"), (el, x) => {
-    el.innerHTML = fxMoedaPartida(x);
+  var fxSaldoInicioLoja = (v) => fxSaldoNum("loja:" + getUsuarioIdAtual(), v, () => document.getElementById("fx-loja-saldo"), (el2, x) => {
+    el2.innerHTML = fxMoedaPartida(x);
   });
   var fxSaldoRef = null;
   var fxSaldoCb = null;
@@ -9751,8 +9935,8 @@ ${xref}
       [window.usuarioLogado, usuarioLogado].forEach((u) => {
         if (u) u.financeiro = { ...u.financeiro || {}, saldo: valor };
       });
-      const el = document.getElementById("fx-loja-saldo");
-      if (el) el.innerHTML = fxMoedaPartida(fxSaldoInicioLoja(valor));
+      const el2 = document.getElementById("fx-loja-saldo");
+      if (el2) el2.innerHTML = fxMoedaPartida(fxSaldoInicioLoja(valor));
     };
     fxSaldoRef = db.ref(`usuarios/${uid}/financeiro/saldo`);
     fxSaldoRef.on("value", fxSaldoCb);
@@ -9840,13 +10024,13 @@ ${xref}
     const t = fxContadorTexto(total);
     window.__fxChatNaoLidasTxt = t;
     const alvos = document.querySelectorAll('.fx-chat-atalho, #nav-chat, .loja-sidebar-link[data-nav-target="view-chat"]');
-    alvos.forEach((el) => {
-      el.classList.toggle("has-unread", false);
-      el.classList.add("fx-chat-cont");
-      let b = el.querySelector(":scope > .fx-sino-n");
+    alvos.forEach((el2) => {
+      el2.classList.toggle("has-unread", false);
+      el2.classList.add("fx-chat-cont");
+      let b = el2.querySelector(":scope > .fx-sino-n");
       if (!b) {
-        el.insertAdjacentHTML("beforeend", '<i class="fx-sino-n hidden"></i>');
-        b = el.querySelector(":scope > .fx-sino-n");
+        el2.insertAdjacentHTML("beforeend", '<i class="fx-sino-n hidden"></i>');
+        b = el2.querySelector(":scope > .fx-sino-n");
       }
       b.textContent = t;
       b.classList.toggle("hidden", !t);
@@ -9861,14 +10045,14 @@ ${xref}
       }
       row.classList.toggle("nao-lida", n2 > 0);
     });
-    document.querySelectorAll("#chat-list [data-cliente], .fx-ce-ent").forEach((el) => {
-      const n2 = fxCeNaoLidasEnt(el.dataset.cliente || el.dataset.pac);
-      const slot = el.querySelector(".fx-chat-n, .fx-sino-n");
+    document.querySelectorAll("#chat-list [data-cliente], .fx-ce-ent").forEach((el2) => {
+      const n2 = fxCeNaoLidasEnt(el2.dataset.cliente || el2.dataset.pac);
+      const slot = el2.querySelector(".fx-chat-n, .fx-sino-n");
       if (slot) {
         slot.textContent = fxContadorTexto(n2);
         slot.classList.toggle("hidden", !n2);
       }
-      if (el.dataset.cliente) el.classList.toggle("nao-lida", n2 > 0);
+      if (el2.dataset.cliente) el2.classList.toggle("nao-lida", n2 > 0);
     });
     const ids = notificacoesCache.filter((n2) => ehChat(n2)).map((n2) => n2.id);
     if (fxChatMsgVistas === null) {
@@ -9914,6 +10098,29 @@ ${xref}
     const mesmoDia = d.toDateString() === hoje.toDateString();
     return mesmoDia ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
   }
+  var fxNotifCategoria = (n) => {
+    const t = `${n.tipo || ""} ${n.titulo || ""} ${n.mensagem || ""}`.toLowerCase();
+    if (n.tipo === "chat_cliente") return ["outro", "chat", "brand"];
+    if (n.tipo === "avaliacao") return ["outro", "star", "amber"];
+    if (n.tipo === "mensagem_flech") return ["outro", "chat", "brand"];
+    if (n.tipo === "recompensa") return ["outro", "gift", "amber"];
+    if (n.tipo === "anuncio") return ["outro", "megaphone", "brand"];
+    if (n.tipo === "financeiro") return ["pag", /^saiu/i.test(n.titulo || "") ? "wallet" : "zap", /^saiu/i.test(n.titulo || "") ? "amber" : "ok"];
+    if (/pix|pag|saldo|saque|cobran|reembolso|dívida|divida|carteira/.test(t)) return ["pag", "zap", "ok"];
+    if (/avalia/.test(t)) return ["outro", "star", "amber"];
+    if (/espera|atras/.test(t)) return ["rota", "clock", "danger"];
+    if (n.rotaId || /rota|entreg|colet|pacote|motoboy|entregador/.test(t)) return ["rota", "moto", "brand"];
+    return ["outro", "bell", "blue"];
+  };
+  function fxNotifGrupos(itens) {
+    const grupos = [];
+    [...itens].sort((x, y) => Number(y.criadoEm || 0) - Number(x.criadoEm || 0)).forEach((n) => {
+      const r = fxDiaRotulo(n.criadoEm);
+      const g3 = grupos.find((x) => x.r === r);
+      g3 ? g3.itens.push(n) : grupos.push({ r, itens: [n] });
+    });
+    return grupos;
+  }
   function renderListaNotificacoes() {
     const lista = document.getElementById("notificacoes-lista");
     if (!lista) return;
@@ -9921,30 +10128,11 @@ ${xref}
       lista.innerHTML = `<div class="center" style="padding:40px 12px">${FX.tile("bell", "brand")}<b style="display:block;font-size:15px;margin-top:12px">Nenhuma notifica\xE7\xE3o por enquanto</b><small class="muted">Avisos de rotas, entregas e pagamentos aparecem aqui.</small></div>`;
       return;
     }
-    const categoria = (n) => {
-      const t = `${n.tipo || ""} ${n.titulo || ""} ${n.mensagem || ""}`.toLowerCase();
-      if (n.tipo === "chat_cliente") return ["outro", "chat", "brand"];
-      if (n.tipo === "avaliacao") return ["outro", "star", "amber"];
-      if (n.tipo === "mensagem_flech") return ["outro", "chat", "brand"];
-      if (n.tipo === "recompensa") return ["outro", "gift", "amber"];
-      if (n.tipo === "anuncio") return ["outro", "megaphone", "brand"];
-      if (n.tipo === "financeiro") return ["pag", /^saiu/i.test(n.titulo || "") ? "wallet" : "zap", /^saiu/i.test(n.titulo || "") ? "amber" : "ok"];
-      if (/pix|pag|saldo|saque|cobran|reembolso|dívida|divida|carteira/.test(t)) return ["pag", "zap", "ok"];
-      if (/avalia/.test(t)) return ["outro", "star", "amber"];
-      if (/espera|atras/.test(t)) return ["rota", "clock", "danger"];
-      if (n.rotaId || /rota|entreg|colet|pacote|motoboy|entregador/.test(t)) return ["rota", "moto", "brand"];
-      return ["outro", "bell", "blue"];
-    };
-    const grupos = [];
-    [...notificacoesCache].sort((x, y) => Number(y.criadoEm || 0) - Number(x.criadoEm || 0)).forEach((n) => {
-      const r = fxDiaRotulo(n.criadoEm);
-      const g3 = grupos.find((x) => x.r === r);
-      g3 ? g3.itens.push(n) : grupos.push({ r, itens: [n] });
-    });
+    const grupos = fxNotifGrupos(notificacoesCache);
     lista.innerHTML = grupos.map((g3) => `
         <div class="sec fx-notif-sec"><h2>${g3.r}</h2></div>
         <div class="list">${g3.itens.map((n) => {
-      const [cat, icone, tom] = categoria(n);
+      const [cat, icone, tom] = fxNotifCategoria(n);
       return `<button type="button" class="row fx-notif${n.lida ? "" : " nao-lida"}" data-cat="${cat}" onclick="abrirNotificacao('${String(n.id).replace(/'/g, "\\'")}')">
                 ${FX.tile(icone, tom)}
                 <div class="row-m"><b>${escapeHtmlChat(n.titulo || "Notifica\xE7\xE3o")}</b><small>${escapeHtmlChat(n.mensagem || "")}${n.mensagem ? " \xB7 " : ""}${formatarHoraNotificacao(n.criadoEm)}</small></div>
@@ -9959,7 +10147,7 @@ ${xref}
     const lista = document.getElementById("notificacoes-lista");
     if (!lista || typeof fxColetarPendencias !== "function") return;
     const itens = await fxColetarPendencias().catch(() => []);
-    lista.querySelectorAll(".fx-notif-pend").forEach((el) => el.remove());
+    lista.querySelectorAll(".fx-notif-pend").forEach((el2) => el2.remove());
     if (!itens.length) return;
     const n = itens.length;
     const sub = n === 1 ? itens[0].titulo : itens.slice(0, 2).map((i) => i.titulo).join(" \xB7 ") + (n > 2 ? ` e mais ${n - 2}` : "");
@@ -10053,7 +10241,7 @@ ${xref}
   function limparHeaderGlobalEmView(viewId) {
     const view = document.getElementById(viewId);
     if (!view) return;
-    view.querySelectorAll(".global-header.global-header-live").forEach((el) => el.remove());
+    view.querySelectorAll(".global-header.global-header-live").forEach((el2) => el2.remove());
   }
   function aplicarHeaderGlobalEmViewEstatica(viewId, tipoUsuario = "") {
     if (viewId === "view-perfil" || viewId === "view-perfil-entregador") {
@@ -10110,7 +10298,7 @@ ${xref}
       kmDepois = fxMktTrajetoKm(caminho);
     } else {
       const n = (x) => normalizarTexto(x || "");
-      const { coleta, entregas } = fxMktItensNovos(r);
+      const { coleta: coleta2, entregas } = fxMktItensNovos(r);
       caminho = (window.entregadorStopsOrdenadosCache || []).map((s) => ({ tipo: "entrega", rotaId: String(s.rotaId), pacoteId: s.pacoteId, bairro: s.bairro, nome: s.destinatario, sub: s.enderecoCompleto || s.logradouro, flash: s.isFlash }));
       entregas.forEach((p) => {
         let i = -1;
@@ -10126,7 +10314,7 @@ ${xref}
         caminho.splice(i + 1, 0, p);
       });
       const primeira = caminho.findIndex((c) => c.nova);
-      caminho.splice(primeira < 0 ? caminho.length : primeira, 0, coleta);
+      caminho.splice(primeira < 0 ? caminho.length : primeira, 0, coleta2);
       kmAntes = ativas.reduce((s, a) => s + kmRota(a) * resta(a), 0);
       kmDepois = kmAntes + kmRota(r);
     }
@@ -10163,10 +10351,10 @@ ${xref}
     const depois = atual.pedidos + nova.pedidos;
     const aviso2 = temFlash ? "Voc\xEA tem uma <b>entrega Flash</b> pendente. Finalize ela antes de aceitar outra rota." : excede ? fxCargaMsg(excede, atual.pedidos, depois, atual.minutos + nova.minutos) : `Voc\xEA vai ficar com <b>${depois} de ${FX_CARGA.pedidos} pedidos</b> pendentes. ${depois < FX_CARGA.pedidos ? `${FX_CARGA.pedidos - depois === 1 ? "Falta 1" : `Faltam ${FX_CARGA.pedidos - depois}`} para completar seu dia.` : "\xC9 o m\xE1ximo."}`;
     const nota = `<div class="note ${trava ? "red" : "amber"} mt12"><span>${FX.ic(trava ? "alert" : "info", 18)}</span><span>${aviso2}</span></div>`;
-    const el = document.createElement("div");
-    el.id = "fx-mais";
-    el.className = "fxs fx-sheet-wrap fx-oferta-wrap";
-    el.innerHTML = `<div class="scrim" onclick="fxFecharMais()"></div>
+    const el2 = document.createElement("div");
+    el2.id = "fx-mais";
+    el2.className = "fxs fx-sheet-wrap fx-oferta-wrap";
+    el2.innerHTML = `<div class="scrim" onclick="fxFecharMais()"></div>
       <div class="sheet fx-mais">
         <div class="grab"></div>
         <div class="sheet-h"><div>${combina ? `<span class="bd bd-ok">${FX.ic("zap", 12)} Combina com sua rota</span>` : ""}<h2 class="h-md mt8">Adicionar a ${fxEsc(rota.id)}?</h2></div><button type="button" class="ab-btn" onclick="fxFecharMais()" aria-label="Fechar">${FX.ic("x", 18)}</button></div>
@@ -10185,7 +10373,7 @@ ${xref}
         ${trava ? "" : nota}
         <div class="btns mt16"><button type="button" class="btn btn-ghost" onclick="fxFecharMais()">Agora n\xE3o</button><button type="button" class="btn btn-primary" style="flex:2" ${trava ? "disabled" : ""} onclick="fxAceitarMais(this)">${trava ? "N\xE3o d\xE1 para aceitar" : `Aceitar ${fxEsc(rota.id)}`}</button></div>
       </div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
     if (p.comGeo) fxMaisMapa(p, cores);
   }
   async function fxMaisMapa(p, cores) {
@@ -10295,10 +10483,10 @@ ${xref}
     const pts = [{ x: 40, y: 120, t: "store" }].concat(Array.from({ length: qtdPts }, (_, i) => ({ x: 120 + i * (230 / Math.max(1, qtdPts - 1 || 1)), y: 92 - i * 14, n: i + 1 })));
     const tamanhoTxt = rota.tamanhoTxt || "PP/P";
     const faixa = FAIXA_PESO_TAMANHO_MKT[tamanhoTxt] || "";
-    const el = document.createElement("div");
-    el.id = "fx-oferta";
-    el.className = "fxs fx-sheet-wrap fx-oferta-wrap";
-    el.innerHTML = `<div class="scrim" onclick="fxFecharOferta()"></div>
+    const el2 = document.createElement("div");
+    el2.id = "fx-oferta";
+    el2.className = "fxs fx-sheet-wrap fx-oferta-wrap";
+    el2.innerHTML = `<div class="scrim" onclick="fxFecharOferta()"></div>
       <div class="sheet sheet-dark fx-oferta">
         <div class="grab"></div>
         <div class="flex between" style="margin-top:18px"><span class="flex" style="gap:6px;flex-wrap:wrap"><span class="bd fx-bd-glass">${FX.ic("zap", 12)} Nova rota</span>${tags}</span>
@@ -10317,7 +10505,7 @@ ${xref}
         <div class="fx-oferta-chips mt8"><span>${FX.ic("box", 13)} Pacote ${fxEsc(tamanhoTxt)}${faixa ? " (" + fxEsc(faixa) + ")" : ""}</span>${rota.volumes > (Number(rota.quantidade) || (rota.paradas || []).length || 1) ? `<span>${rota.volumes} volumes</span>` : ""}<span>${FX.ic(String(rota.veiculoTxt || "Moto") === "Carro" ? "car" : "moto", 13)} ${fxEsc(rota.veiculoTxt || "Moto")}</span><span>Volume: ${fxEsc(rota.embalagemTxt || "N\xE3o informado")}</span>${rota.cobrancaNaEntrega > 0 ? `<span>${FX.ic("dollar", 13)} Cobrar o produto: ${precoParaMoeda(rota.cobrancaNaEntrega)}</span>` : ""}</div>
         <div class="btns mt20"><button type="button" class="btn btn-glass" onclick="fxRecusarOferta()">Recusar</button><button type="button" class="btn btn-amber fx-ac" style="flex:2;--seg:${FX_OFERTA_SEGUNDOS}s" onclick="${fxMktAtivas().length ? `fxAbrirAceitarMais('${uid}', '${id}')` : `fxAceitarOferta(this, '${uid}', '${id}')`}">${fxMktAtivas().length ? "Ver com minhas rotas" : "Aceitar rota"}</button></div>
       </div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
     let resta = FX_OFERTA_SEGUNDOS;
     fxOfertaTimer = setInterval(() => {
       resta -= 1;
@@ -10581,8 +10769,8 @@ ${xref}
     }
   }
   var fxAcaoFila = Promise.resolve();
-  function fxAcaoRota(acao, dados = {}, rota = rotaEntSheetRotaAtual) {
-    const corpo = { lojistaUid: String(obterLojistaUidDaRota(rota, {}) || ""), rotaId: String(rota?.id || ""), acao, ...dados };
+  function fxAcaoRota(acao, dados2 = {}, rota = rotaEntSheetRotaAtual) {
+    const corpo = { lojistaUid: String(obterLojistaUidDaRota(rota, {}) || ""), rotaId: String(rota?.id || ""), acao, ...dados2 };
     const p = fxAcaoFila.then(() => chamarPaymentsProxy("/acao-rota", corpo));
     fxAcaoFila = p.catch(() => {
     });
@@ -10915,7 +11103,7 @@ ${xref}
     fxCaminhoPintar();
   }
   async function fxCaminhoPedir(c) {
-    if (!GOOGLE_MAPS_KEY || c.pedindo || c.pedidos >= FX_CAM_MAX || Date.now() - c.pedidoEm < FX_CAM_ESPERA_MS) return;
+    if (!GOOGLE_MAPS_KEY2 || c.pedindo || c.pedidos >= FX_CAM_MAX || Date.now() - c.pedidoEm < FX_CAM_ESPERA_MS) return;
     c.pedindo = true;
     c.pedidos += 1;
     c.pedidoEm = Date.now();
@@ -10923,7 +11111,7 @@ ${xref}
       const g3 = normalizarGeo(c.destino);
       const r = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Goog-Api-Key": GOOGLE_MAPS_KEY, "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline" },
+        headers: { "Content-Type": "application/json", "X-Goog-Api-Key": GOOGLE_MAPS_KEY2, "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline" },
         body: JSON.stringify({ origin: montarWaypointRota("", { lat: c.pos.lat, lon: c.pos.lng }), destination: montarWaypointRota(c.endereco, g3), travelMode: "DRIVE", routingPreference: "TRAFFIC_UNAWARE", languageCode: "pt-BR", units: "METRIC" })
       });
       const rota = r.ok ? (await r.json())?.routes?.[0] : null;
@@ -10943,9 +11131,9 @@ ${xref}
     }
   }
   function fxCaminhoPintar() {
-    const el = document.querySelector(".fx-entrega-banner");
+    const el2 = document.querySelector(".fx-entrega-banner");
     const c = fxCam;
-    if (!el || !c?.rota || el.dataset.chave !== c.chave) return;
+    if (!el2 || !c?.rota || el2.dataset.chave !== c.chave) return;
     const por2 = (sel, txt) => {
       const n = document.querySelector(sel);
       if (n && n.textContent !== txt) n.textContent = txt;
@@ -10954,7 +11142,7 @@ ${xref}
     por2(".fx-entrega-banner .fx-cam-falta", fxFaltaTxt(c.falta));
     por2(".fx-entrega-banner .fx-cam-hora", new Date(c.chegaEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
     por2(".fx-cam-resumo", `${fxFaltaTxt(c.falta)} \xB7 ${formatarDuracao(min)}`);
-    el.querySelector(".turn svg").style.transform = `rotate(${Math.round(c.giro) - 45}deg)`;
+    el2.querySelector(".turn svg").style.transform = `rotate(${Math.round(c.giro) - 45}deg)`;
   }
   var fxEntMapa = { div: null, mapa: null, moto: null, alvo: null, pino: null, linha: null, solto: 0, ro: null };
   async function fxEntMapaPor(alvo2) {
@@ -11004,16 +11192,16 @@ ${xref}
     const m = fxEntMapa, caixa = document.getElementById("fx-ent-mapa");
     if (!caixa || !m.div) return;
     if (m.div.parentElement !== caixa) caixa.appendChild(m.div);
-    const folha = caixa.parentElement.querySelector(".fx-entrega-sheet");
+    const folha2 = caixa.parentElement.querySelector(".fx-entrega-sheet");
     m.ro?.disconnect();
-    if (!folha || typeof ResizeObserver === "undefined") return;
+    if (!folha2 || typeof ResizeObserver === "undefined") return;
     m.ro = new ResizeObserver(() => {
-      const alt = `${Math.max(0, folha.offsetHeight - 4)}px`;
+      const alt = `${Math.max(0, folha2.offsetHeight - 4)}px`;
       if (m.div.style.bottom === alt) return;
       m.div.style.bottom = alt;
       fxEntMapaAndar(true);
     });
-    m.ro.observe(folha);
+    m.ro.observe(folha2);
   }
   function fxEntMapaAndar(enquadrar = false) {
     const m = fxEntMapa, gm = window.google?.maps;
@@ -11083,24 +11271,24 @@ ${xref}
     const rotas = window.FX ? fxRotasEmEntrega() : [];
     const mostra = rotas.length > 0 && !document.getElementById("view-dash-entregador")?.classList.contains("active");
     document.body.classList.toggle("fx-com-barra", mostra);
-    let el = document.getElementById("fx-barra-entrega");
+    let el2 = document.getElementById("fx-barra-entrega");
     if (!mostra) {
-      el?.remove();
+      el2?.remove();
       return;
     }
-    if (!el) {
-      el = document.createElement("button");
-      el.type = "button";
-      el.id = "fx-barra-entrega";
-      el.onclick = () => {
+    if (!el2) {
+      el2 = document.createElement("button");
+      el2.type = "button";
+      el2.id = "fx-barra-entrega";
+      el2.onclick = () => {
         const lista = fxRotasEmEntrega();
         const r = lista.find((x) => String(x.id) === fxRotaAbertaUltima) || lista[0];
         if (r) abrirSheetRotaEntregadorHome(r.id);
         else fxBarraEntrega();
       };
-      nav.append(el);
+      nav.append(el2);
     }
-    el.innerHTML = `<i></i><b>Entrega em andamento</b><span>Abrir ${FX.ic("chevR", 16)}</span>`;
+    el2.innerHTML = `<i></i><b>Entrega em andamento</b><span>Abrir ${FX.ic("chevR", 16)}</span>`;
   }
   function prepararPacotesRotaEntregador(rotaObj = {}) {
     const pacotesMapa = getPacotesDaRota(rotaObj);
@@ -11195,11 +11383,11 @@ ${xref}
     const chave = getChavePacoteRota(rotaId, pac, fallbackIdx);
     return rotaEntregadorProgresso[rotaId]?.pacotes?.[chave] || { status: "pendente", codigoConfirmacao: "" };
   }
-  function setEstadoPacoteRota(rotaId, pac, dados, fallbackIdx = 0) {
+  function setEstadoPacoteRota(rotaId, pac, dados2, fallbackIdx = 0) {
     registrarEstadosPacotesRota(rotaId, [pac]);
     const chave = getChavePacoteRota(rotaId, pac, fallbackIdx);
     const atual = rotaEntregadorProgresso[rotaId]?.pacotes?.[chave] || { status: "pendente", codigoConfirmacao: "" };
-    rotaEntregadorProgresso[rotaId].pacotes[chave] = { ...atual, ...dados };
+    rotaEntregadorProgresso[rotaId].pacotes[chave] = { ...atual, ...dados2 };
   }
   function obterIdPacoteConfirmacao(pac = {}) {
     return String(pac?.id || pac?.codigo || pac?.codigoPacote || pac?.codigoEntrega || "").trim();
@@ -11250,8 +11438,8 @@ ${xref}
     ).trim();
   }
   function atualizarWalletChipEntregadorUI(saldo = 0) {
-    document.querySelectorAll(".entregador-wallet-chip span").forEach((el) => {
-      el.textContent = precoParaMoeda(Number(saldo) || 0);
+    document.querySelectorAll(".entregador-wallet-chip span").forEach((el2) => {
+      el2.textContent = precoParaMoeda(Number(saldo) || 0);
     });
   }
   function fxRotaAcompanhar(rotaObj, fim = {}) {
@@ -11418,8 +11606,8 @@ ${xref}
     } catch (_) {
     }
   }
-  function fxColetaMarcar(el) {
-    el.classList.toggle("on");
+  function fxColetaMarcar(el2) {
+    el2.classList.toggle("on");
     try {
       localStorage.setItem("fxColetaConf:" + rotaEntSheetRotaAtual?.id, JSON.stringify([...document.querySelectorAll(".fx-coleta-item.on")].map((x) => x.dataset.pac)));
     } catch (_) {
@@ -11480,8 +11668,8 @@ ${xref}
     if (!enderecoLoja) {
       resolverEnderecoLojaDaRotaAtual().then((enderecoAoVivo) => {
         if (!enderecoAoVivo) return;
-        const el = document.getElementById("ent-sheet-endereco-texto");
-        if (el) el.textContent = enderecoAoVivo;
+        const el2 = document.getElementById("ent-sheet-endereco-texto");
+        if (el2) el2.textContent = enderecoAoVivo;
       });
     }
     iniciarCronometroColetaEntregador(fxInicioColeta(rotaObj), rotaObj.id);
@@ -11512,23 +11700,23 @@ ${xref}
   function iniciarCronometroColetaEntregador(aceitoEm, rotaId) {
     pararCronometroColetaEntregador();
     const atualizar = async () => {
-      const el = document.getElementById("ent-sheet-coleta-cronometro-texto");
-      if (!el) {
+      const el2 = document.getElementById("ent-sheet-coleta-cronometro-texto");
+      if (!el2) {
         pararCronometroColetaEntregador();
         return;
       }
       const restanteMs = Number(aceitoEm || 0) + PRAZO_COLETA_MIN * 60 * 1e3 - Date.now();
       if (restanteMs > 60 * 60 * 1e3) {
-        el.textContent = "";
+        el2.textContent = "";
         return;
       }
       if (restanteMs > 0) {
         const min = Math.floor(restanteMs / 6e4);
         const seg = Math.floor(restanteMs % 6e4 / 1e3);
-        el.textContent = `Faltam ${min}:${String(seg).padStart(2, "0")} para coletar na loja`;
+        el2.textContent = `Faltam ${min}:${String(seg).padStart(2, "0")} para coletar na loja`;
         return;
       }
-      el.textContent = "Prazo esgotado \u2014 verificando...";
+      el2.textContent = "Prazo esgotado \u2014 verificando...";
       pararCronometroColetaEntregador();
       const resultado = await chamarLiberarRotasAtrasadas();
       const foiLiberada = Array.isArray(resultado?.liberadas) && resultado.liberadas.some((r) => String(r.rotaId) === String(rotaId));
@@ -11552,8 +11740,8 @@ ${xref}
     pararCronometroEsperaEntregador();
     const faseNoInicio = fxEspera(lerEspera()).fase;
     cronometroEsperaEntregadorTimer = setInterval(() => {
-      const el = document.getElementById("ent-sheet-cronometro-texto");
-      if (!el) {
+      const el2 = document.getElementById("ent-sheet-cronometro-texto");
+      if (!el2) {
         pararCronometroEsperaEntregador();
         return;
       }
@@ -11563,7 +11751,8 @@ ${xref}
         return;
       }
       document.querySelectorAll(".fx-espera-txt").forEach((n) => {
-        if (n.textContent !== x.texto) n.textContent = x.texto;
+        const t = fxEntEsperaTxt(x);
+        if (n.textContent !== t) n.textContent = t;
       });
     }, 1e3);
   }
@@ -11595,6 +11784,7 @@ ${xref}
       </div>
     </div></div>`;
   }
+  var fxEntEsperaTxt = (x) => x.livreMs ? fxMmSs(x.livreMs) : x.texto;
   function fxEsperaAnelHtml(espera2) {
     const x = fxEspera(espera2);
     const passadoSeg = Math.floor(x.ms / 1e3);
@@ -11605,10 +11795,10 @@ ${xref}
     const congelado = !!espera2?.escolhaClienteCongeladoEm;
     const pago = espera2?.esperaStatus === "pago";
     const valor = pago ? Number(espera2?.valorEsperaPago || 0) : congelado ? Number(espera2?.valorEsperaCongelado || 0) : x.valor;
-    const rotulo = pago ? "Taxa paga" : congelado ? "Pagamento em andamento" : x.parada ? "Cliente chegou" : x.livreMs ? "Tempo gr\xE1tis" : dentro ? "Car\xEAncia" : "Taxa correndo";
+    const rotulo = pago ? "Taxa paga" : congelado ? "Pagamento em andamento" : x.parada ? "Cliente chegou" : x.livreMs || dentro ? "" : "Taxa correndo";
     const fixo = pago || congelado || !!x.parada;
     const numero = fixo ? precoParaMoeda(valor) : x.livreMs ? fxMmSs(x.livreMs) : mmss(mostra);
-    const rodape = fixo ? "tempo parado" : x.livreMs ? "para o cliente aparecer" : dentro ? "de " + mmss(carenciaSeg) : precoParaMoeda(valor);
+    const rodape = fixo ? "tempo parado" : x.livreMs || dentro ? "" : precoParaMoeda(valor);
     return FX.ring(x.livreMs && !fixo ? Math.min(1, x.livreMs / (carenciaSeg * 1e3)) : dentro && !fixo ? passadoSeg / carenciaSeg : 1, 220, 14, "var(--amber)", `<div><small class="muted" style="font-size:13px">${rotulo}</small><div class="mono" style="font-size:${fixo ? 32 : 46}px;font-weight:700;color:var(--ink);letter-spacing:-.02em">${numero}</div><small class="muted tiny">${rodape}</small></div>`);
   }
   var fxEntPainel = null;
@@ -11712,7 +11902,7 @@ ${xref}
     const e = espera2 || {};
     if (!e.chegouEm || e.escolhaClienteCongeladoEm || e.esperaStatus === "pago" || e.subirStatus === "pago") return "";
     const x = fxEspera(e);
-    return `<div class="fx-ent-tempo${x.parada ? " ok" : ""}">${FX.ic(x.parada ? "check" : "clock", 17)}<span class="fx-espera-txt" id="ent-sheet-cronometro-texto">${x.texto}</span>${x.parada ? '<button type="button" onclick="fxEntVoltarContar(this)">Voltar a contar</button>' : '<button type="button" class="on" onclick="fxEntClienteChegou(this)">Cliente chegou</button>'}</div>`;
+    return `<div class="fx-ent-tempo${x.parada ? " ok" : ""}">${FX.ic(x.parada ? "check" : "clock", 17)}<span class="fx-espera-txt" id="ent-sheet-cronometro-texto">${fxEntEsperaTxt(x)}</span>${x.parada ? '<button type="button" onclick="fxEntVoltarContar(this)">Voltar a contar</button>' : '<button type="button" class="on" onclick="fxEntClienteChegou(this)">Cliente chegou</button>'}</div>`;
   }
   Object.assign(window, { fxEntClienteChegou, fxEntVoltarContar });
   function fxEntPainelInfo() {
@@ -11783,8 +11973,8 @@ ${xref}
     return `<label class="dashed mt20 fx-entrega-foto" id="fx-ent-foto">${f.url ? `<img src="${fxEsc(f.url)}" alt="">` : FX.tile("camera", "brand")}<span class="grow"><b>${indo ? "Enviando foto..." : f.url ? "Foto anexada" : i.foto}</b><span class="tiny">${f.url ? "Toque para trocar" : i.portaria ? "Obrigat\xF3ria" : "Opcional \xB7 protege voc\xEA e a loja"}</span></span>${FX.ic(f.url ? "check" : "plus", 20)}<input type="file" accept="image/*" capture="environment" aria-label="${i.foto}" ${indo ? "disabled" : ""} onchange="fxEntFotoEnviar(this)"></label>`;
   }
   function fxEntFotoPintar() {
-    const i = fxCodInfo(), el = document.getElementById("fx-ent-foto");
-    if (i && el) el.outerHTML = fxEntFotoHtml(i);
+    const i = fxCodInfo(), el2 = document.getElementById("fx-ent-foto");
+    if (i && el2) el2.outerHTML = fxEntFotoHtml(i);
   }
   async function fxFotoReduzir(arquivo) {
     const url = URL.createObjectURL(arquivo);
@@ -11860,9 +12050,9 @@ ${xref}
     fxEntRenderPainel();
     if (tipo === "codigo") document.getElementById("fx-ent-codigo")?.focus();
   }
-  function fxEntPortariaMontar(el, i) {
-    el.className = "fx-ent-codigo-wrap";
-    el.innerHTML = `<div class="scrim" onclick="fxEntFecharPainel()"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Deixar na portaria">
+  function fxEntPortariaMontar(el2, i) {
+    el2.className = "fx-ent-codigo-wrap";
+    el2.innerHTML = `<div class="scrim" onclick="fxEntFecharPainel()"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Deixar na portaria">
       <div class="grab"></div>
       <div class="sheet-h"><h2 class="h-md">Deixar na portaria</h2><button type="button" class="ab-btn" onclick="fxEntFecharPainel()" aria-label="Fechar">${FX.ic("x", 18)}</button></div>
       <label class="fld"><span class="fld-l">Quem recebeu</span><span class="inp"><input id="fx-ent-quem" maxlength="60" autocomplete="off" placeholder="Nome" value="${fxEsc(fxEntPainel.nome || "")}" oninput="fxEntPortariaNome(this.value)"></span></label>
@@ -11870,7 +12060,7 @@ ${xref}
       <button type="button" class="btn btn-ok mt20" id="fx-ent-port-ok" onclick="fxEntPortariaReceber(this)">Receber c\xF3digo</button>
     </div>`;
     setTimeout(fxEntPortariaPode, 0);
-    return el;
+    return el2;
   }
   function fxEntPortariaPode() {
     const b = document.getElementById("fx-ent-port-ok");
@@ -11925,16 +12115,16 @@ ${xref}
       fxEntPainel = null;
       return;
     }
-    const el = document.createElement("div");
-    el.id = "fx-ent-painel";
+    const el2 = document.createElement("div");
+    el2.id = "fx-ent-painel";
     if (i?.portaria) {
-      base2.appendChild(fxEntPortariaMontar(el, i));
+      base2.appendChild(fxEntPortariaMontar(el2, i));
       return;
     }
     if (i) {
       const tam = 4;
-      el.className = "fx-ent-codigo-wrap";
-      el.innerHTML = `<div class="scrim" onclick="fxEntFecharPainel()"></div><div class="sheet" role="dialog" aria-modal="true">
+      el2.className = "fx-ent-codigo-wrap";
+      el2.innerHTML = `<div class="scrim" onclick="fxEntFecharPainel()"></div><div class="sheet" role="dialog" aria-modal="true">
           <div class="grab"></div>
           <div class="sheet-h"><h2 class="h-md">${fxEntPainel.recebido ? "C\xF3digo recebido" : `Pe\xE7a o c\xF3digo ${i.quem}`}</h2><button type="button" class="ab-btn" onclick="fxEntFecharPainel()" aria-label="Fechar">${FX.ic("x", 18)}</button></div>
           ${fxEntPainel.recebido ? "" : `<p class="lead" style="margin-top:-8px;font-size:14px">${fxEsc(i.sub)}</p>`}
@@ -11944,7 +12134,7 @@ ${xref}
           ${fxEntPainel.recebido ? "" : fxEntFotoHtml(i)}
           <button type="button" class="btn btn-ok mt20" id="fx-ent-codigo-ok" onclick="${i.fn}">${i.acao}</button>
         </div>`;
-      base2.appendChild(el);
+      base2.appendChild(el2);
       fxEntCodigoPintar();
       if (refocar) {
         const c = document.getElementById("fx-ent-codigo");
@@ -11953,15 +12143,14 @@ ${xref}
       }
       return;
     }
-    el.className = "fx-ent-espera-tela";
-    el.innerHTML = `<div class="ab"><button type="button" class="ab-btn" onclick="fxEntFecharPainel()" aria-label="Voltar">${FX.ic("chevL", 22)}</button><div class="ab-t"><h1>Aguardando cliente</h1><small>Parada ${rotaEntSheetIndex + 1} \xB7 ${fxEsc(d.nome)}</small></div><div class="ab-r"><span class="ab-sp"></span></div></div>
+    el2.className = "fx-ent-espera-tela";
+    el2.innerHTML = `<div class="ab"><button type="button" class="ab-btn" onclick="fxEntFecharPainel()" aria-label="Voltar">${FX.ic("chevL", 22)}</button><div class="ab-t"><h1>Aguardando cliente</h1><small>Parada ${rotaEntSheetIndex + 1} \xB7 ${fxEsc(d.nome)}</small></div><div class="ab-r"><span class="ab-sp"></span></div></div>
       <div class="body no-tab">
         <div class="center mt8 fx-espera-ring" id="fx-espera-ring" style="color:var(--amber)">${fxEsperaAnelHtml(d.espera)}</div>
-        <div class="note amber mt20"><span>${FX.ic("dollar", 18)}</span><span>Depois de ${esperaLivreMin(d.espera)} min voc\xEA ganha <b>${precoParaMoeda(TAXA_ESPERA_POR_MIN)} por minuto</b> de espera.</span></div>
         <div id="fx-aus-lista"></div>
       </div>
       <div class="foot">${d.espera.paradaEm ? `${d.podeCodigo ? `<button type="button" class="btn btn-ok" onclick="fxEntAbrirPainel('codigo')">Digitar c\xF3digo</button>` : ""}<button type="button" class="btn btn-md btn-ghost mt8" onclick="fxEntVoltarContar(this)">Voltar a contar</button>` : `<button type="button" class="btn btn-ok" onclick="fxEntClienteChegou(this)">Cliente chegou</button>${fxEspera(d.espera).livreMs ? "" : '<button type="button" id="fx-aus-btn" class="btn btn-md mt8" style="color:var(--danger);background:none" onclick="fxEntAusente()">Registrar aus\xEAncia</button>'}`}</div>`;
-    base2.appendChild(el);
+    base2.appendChild(el2);
     const pintarAusencia = (info) => {
       const html = info.espera.paradaEm || info.espera.avisoEm && fxEspera(info.espera).livreMs ? "" : fxAusenciaHtml(info);
       const lista = document.getElementById("fx-aus-lista");
@@ -12106,8 +12295,7 @@ ${xref}
       pararListenerEsperaPacote();
     }
     const ehColetaReversaLabel = pac?.tipoFluxo === "coleta_reversa";
-    const codeBox = !espera2.chegouEm ? `<button type="button" class="flex-btn flex-btn-primary" onclick="confirmarCheguei()"><i data-lucide="map-pin" size="16"></i> Cheguei no local</button>
-            <button type="button" class="flex-btn flex-btn-secondary cinza" onclick="cancelarCorridaPacoteAtual()">Cancelar corrida</button>` : cobrancaAtiva && !cobrancaResolvida ? `${blocoEspera}<p class="ent-sheet-cobranca-pendente-aviso">Resolva a cobran\xE7a acima para liberar a confirma\xE7\xE3o da entrega.</p>` : window.FX && pac.portariaOk && !fxEntPainelInfo()?.taxaPendente ? `<button type="button" class="flex-btn flex-btn-primary" onclick="fxEntAbrirPainel('portaria')">Deixar na portaria</button>` : window.FX && fxEntPainelInfo()?.taxaPendente ? `${blocoEspera}<p class="ent-sheet-cobranca-pendente-aviso">O cliente recebe o c\xF3digo depois de pagar a taxa.</p>` : window.FX ? `${blocoEspera}
+    const codeBox = !espera2.chegouEm ? `<button type="button" class="flex-btn flex-btn-primary" onclick="confirmarCheguei()"><i data-lucide="map-pin" size="16"></i> Cheguei no local</button>` : cobrancaAtiva && !cobrancaResolvida ? `${blocoEspera}<p class="ent-sheet-cobranca-pendente-aviso">Resolva a cobran\xE7a acima para liberar a confirma\xE7\xE3o da entrega.</p>` : window.FX && pac.portariaOk && !fxEntPainelInfo()?.taxaPendente ? `<button type="button" class="flex-btn flex-btn-primary" onclick="fxEntAbrirPainel('portaria')">Deixar na portaria</button>` : window.FX && fxEntPainelInfo()?.taxaPendente ? `${blocoEspera}<p class="ent-sheet-cobranca-pendente-aviso">O cliente recebe o c\xF3digo depois de pagar a taxa.</p>` : window.FX ? `${blocoEspera}
             <button type="button" class="flex-btn flex-btn-primary" onclick="fxEntAbrirPainel('codigo')">${ehColetaReversaLabel ? "Digitar c\xF3digo da loja" : fxSemCodigo(pac) ? "Confirmar entrega" : "Digitar c\xF3digo do cliente"}</button>` : `
         <div class="ent-sheet-code-box">
             ${blocoEspera}
@@ -12120,8 +12308,7 @@ ${xref}
         </div>
     `;
     const codeBoxRetirada = window.FX ? `
-            <button type="button" class="flex-btn flex-btn-primary" onclick="fxEntAbrirPainel('codigo')">Digitar c\xF3digo da retirada</button>
-            <button type="button" class="flex-btn flex-btn-secondary cinza" onclick="cancelarCorridaPacoteAtual()">Cancelar corrida</button>` : `
+            <button type="button" class="flex-btn flex-btn-primary" onclick="fxEntAbrirPainel('codigo')">Digitar c\xF3digo da retirada</button>` : `
         <div class="ent-sheet-code-box">
             <label for="ent-sheet-code-input">Confirme a retirada (c\xF3digo com o cliente)</label>
             <input id="ent-sheet-code-input" type="text" placeholder="C\xF3digo de confirma\xE7\xE3o" value="${escaparHtmlMarketplace(estadoAtual.codigoConfirmacao || "")}" oninput="atualizarCodigoConfirmacaoAtual(this.value)">
@@ -12312,17 +12499,17 @@ ${xref}
     document.getElementById("fx-motivos")?.remove();
     const pac = rotaEntSheetPacotes[rotaEntSheetIndex];
     if (!fxMotivo || !pac) return;
-    const el = document.createElement("div");
-    el.id = "fx-motivos";
-    el.className = "fxs fx-sheet-wrap";
-    el.innerHTML = `<div class="scrim" onclick="fxMotivosFechar()"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="N\xE3o consegui entregar">
+    const el2 = document.createElement("div");
+    el2.id = "fx-motivos";
+    el2.className = "fxs fx-sheet-wrap";
+    el2.innerHTML = `<div class="scrim" onclick="fxMotivosFechar()"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="N\xE3o consegui entregar">
       <div class="grab"></div>
       <div class="sheet-h"><h2 class="h-md">Por que n\xE3o conseguiu entregar?</h2><button type="button" class="ab-btn" onclick="fxMotivosFechar()" aria-label="Fechar">${FX.ic("x", 18)}</button></div>
       <div class="fx-motivos" role="radiogroup" aria-label="Motivo">${fxMotivosLista(pac).map(([k, n]) => `<button type="button" role="radio" aria-checked="${fxMotivo.k === k}" class="btn btn-md btn-ghost${fxMotivo.k === k ? " on" : ""}" onclick="fxMotivoEscolher('${k}')">${n}</button>`).join("")}</div>
       ${fxMotivo.k && fxMotivo.k !== "cliente_ausente" ? `<label class="fld mt16"><span class="fld-l">Observa\xE7\xE3o${fxMotivo.k === "outro" ? "" : ' <span class="muted" style="font-weight:400">(opcional)</span>'}</span><span class="inp"><input id="fx-motivo-obs" maxlength="120" value="${fxEsc(fxMotivo.obs)}" oninput="fxMotivoObs(this.value)"></span></label>` : ""}
       <button type="button" class="btn btn-primary mt12" id="fx-motivo-ok" ${fxMotivo.k ? "" : "disabled"} onclick="fxMotivoEnviar(this)">${fxMotivo.k === "cliente_ausente" ? "Continuar" : "Enviar"}</button>
     </div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
   }
   function fxMotivosFechar() {
     fxMotivo = null;
@@ -12478,7 +12665,7 @@ ${xref}
     const resp = await fetch("https://api.mercadopago.com/v1/payments", {
       method: "POST",
       headers: {
-        "Authorization": "Bearer " + FLEXA_MP_TEST_TOKEN,
+        "Authorization": "Bearer " + FLEXA_MP_TEST_TOKEN2,
         "Content-Type": "application/json",
         "X-Idempotency-Key": gerarIdempotencyKeyTesteLocal()
       },
@@ -12526,9 +12713,9 @@ ${xref}
   async function gerarPixDevolucaoFreteLojista(lojistaUid, rotaId, envioId, pacoteAprox = {}) {
     try {
       let data;
-      if (FLEXA_PAYMENTS_PROXY_URL) {
+      if (FLEXA_PAYMENTS_PROXY_URL2) {
         data = await chamarPaymentsProxy("/create-pix-devolucao", { tenantId: lojistaUid, rotaId, envioId });
-      } else if (FLEXA_MP_TEST_TOKEN) {
+      } else if (FLEXA_MP_TEST_TOKEN2) {
         data = await criarPagamentoPixDevolucaoTesteLocal(pacoteAprox, rotaId);
       } else {
         throw new Error("Pagamento n\xE3o configurado: defina FLEXA_PAYMENTS_PROXY_URL (produ\xE7\xE3o) ou FLEXA_MP_TEST_TOKEN (s\xF3 teste local).");
@@ -12663,7 +12850,7 @@ ${xref}
         return;
       }
       try {
-        const data = FLEXA_PAYMENTS_PROXY_URL ? await chamarPaymentsProxy("/check-pix-devolucao", { tenantId: pixDevolucaoLojistaAtual.lojistaUid, paymentId: pixDevolucaoLojistaAtual.paymentId }) : await consultarPagamentoPixTesteClienteLocal(pixDevolucaoLojistaAtual.paymentId);
+        const data = FLEXA_PAYMENTS_PROXY_URL2 ? await chamarPaymentsProxy("/check-pix-devolucao", { tenantId: pixDevolucaoLojistaAtual.lojistaUid, paymentId: pixDevolucaoLojistaAtual.paymentId }) : await consultarPagamentoPixTesteClienteLocal(pixDevolucaoLojistaAtual.paymentId);
         if (data?.status === "approved") {
           pararPollingPixDevolucaoLojista();
           const { rotaId } = pixDevolucaoLojistaAtual;
@@ -12909,10 +13096,10 @@ ${xref}
     const devolver = pacotes.filter((p, i) => desfecho(p, i) === "pendente" && p.devolucaoStatus).length;
     const livre = pacotes.findIndex((p, i) => desfecho(p, i) === "pendente" && !p.devolucaoStatus);
     const linha = (rotulo, valor) => `<div class="kv" style="color:#fff"><span style="color:#a9a3c2">${rotulo}</span><b>${valor}</b></div>`;
-    const el = document.createElement("div");
-    el.id = "fx-rota-concluida";
-    el.className = "fxs fx-concluida-tela";
-    el.innerHTML = `<div class="scr scr-dark fx-concluida-in">
+    const el2 = document.createElement("div");
+    el2.id = "fx-rota-concluida";
+    el2.className = "fxs fx-concluida-tela";
+    el2.innerHTML = `<div class="scr scr-dark fx-concluida-in">
       ${fxConfeteHtml()}
       <div class="body pad-top no-tab" style="display:flex;flex-direction:column;position:relative">
         <div class="big-check mt24">${FX.ic("check", 60)}</div>
@@ -12929,7 +13116,7 @@ ${xref}
         </div>
       </div>
     </div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
   }
   function fxFecharEntregaFeita(indice) {
     document.getElementById("fx-rota-concluida")?.remove();
@@ -12950,10 +13137,10 @@ ${xref}
       return acc + (e.esperaStatus === "pago" ? Number(e.valorEsperaPago || 0) : 0) + (e.subirStatus === "pago" ? Number(e.valorSubidaPago || TAXA_SUBIR_FIXA) : 0);
     }, 0);
     const recebe = (resultado?.creditado && Number(resultado?.valorCreditado) > 0 ? Number(resultado.valorCreditado) : repasse) + taxasPix - Number(resultado?.abatimentoDivida || 0);
-    const el = document.createElement("div");
-    el.id = "fx-rota-concluida";
-    el.className = "fxs fx-concluida-tela";
-    el.innerHTML = `<div class="scr scr-dark fx-concluida-in">
+    const el2 = document.createElement("div");
+    el2.id = "fx-rota-concluida";
+    el2.className = "fxs fx-concluida-tela";
+    el2.innerHTML = `<div class="scr scr-dark fx-concluida-in">
       ${fxConfeteHtml()}
       <div class="body pad-top no-tab" style="display:flex;flex-direction:column;position:relative">
         <div class="big-check mt24">${FX.ic("check", 60)}</div>
@@ -12973,11 +13160,11 @@ ${xref}
         </div>
       </div>
     </div>`;
-    document.body.appendChild(el);
-    fxContar(el.querySelector("#fx-concluida-valor"), recebe, precoParaMoeda);
+    document.body.appendChild(el2);
+    fxContar(el2.querySelector("#fx-concluida-valor"), recebe, precoParaMoeda);
     const loja = String(rotaObj?.lojistaNome || "Loja");
     db.ref(`usuarios/${getUsuarioIdAtual()}/rotas/${rotaObj?.id}/avaliacaoLoja`).once("value").then((s) => {
-      const box = el.querySelector("#fx-concluida-aval");
+      const box = el2.querySelector("#fx-concluida-aval");
       const media = fxMediaLoja(s.val());
       if (box && media) box.innerHTML = `<div class="glass mt12 flex" style="padding:14px;gap:12px;align-items:center">${FX.av(fxIniciais(loja), fxHue(loja), 40)}<div class="grow"><b style="font-size:14px">${fxEsc(loja)} avaliou</b><div style="margin-top:3px;font-size:13px;font-weight:650;color:var(--amber)">\u2605 ${fxNotaTxt(media)}</div></div></div>`;
     }).catch(() => {
@@ -13096,13 +13283,13 @@ ${xref}
     fxEsperaAssinatura = "";
     rotaEntSheetEsperaListenerRef = db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`);
     rotaEntSheetEsperaListenerRef.on("value", (snap) => {
-      const dados = snap.val() || {};
+      const dados2 = snap.val() || {};
       const pacAtual = rotaEntSheetPacotes[rotaEntSheetIndex];
       if (!pacAtual || obterIdPacoteConfirmacao(pacAtual) !== pacoteId) return;
       let mudou = false;
-      if ((dados.subirStatus || null) !== (pacAtual.esperaEntrega?.subirStatus || null)) {
-        pacAtual.esperaEntrega = { ...pacAtual.esperaEntrega || {}, subirStatus: dados.subirStatus || null };
-        if (dados.subirStatus === "pendente" && fxEntPainel) {
+      if ((dados2.subirStatus || null) !== (pacAtual.esperaEntrega?.subirStatus || null)) {
+        pacAtual.esperaEntrega = { ...pacAtual.esperaEntrega || {}, subirStatus: dados2.subirStatus || null };
+        if (dados2.subirStatus === "pendente" && fxEntPainel) {
           fxEntFecharPainel();
           notificarSucesso(`O cliente pediu: ${fxEntregarTexto(pacAtual).replace(/^./, (c) => c.toLowerCase())}.`);
         }
@@ -13110,34 +13297,34 @@ ${xref}
       }
       const cobrancaAtual = pacAtual.cobrancaEntrega;
       if (cobrancaAtual?.ativa) {
-        if ((dados.cobrancaEscolha || null) !== (cobrancaAtual.escolhaCliente || null)) {
-          pacAtual.cobrancaEntrega = { ...cobrancaAtual, escolhaCliente: dados.cobrancaEscolha || null };
+        if ((dados2.cobrancaEscolha || null) !== (cobrancaAtual.escolhaCliente || null)) {
+          pacAtual.cobrancaEntrega = { ...cobrancaAtual, escolhaCliente: dados2.cobrancaEscolha || null };
           mudou = true;
         }
-        if (dados.cobrancaStatus === "pago" && cobrancaAtual.status !== "pago") {
+        if (dados2.cobrancaStatus === "pago" && cobrancaAtual.status !== "pago") {
           pacAtual.cobrancaEntrega = { ...pacAtual.cobrancaEntrega, status: "pago" };
           mudou = true;
         }
       }
-      if (dados.portaria === true !== (pacAtual.portaria === true)) {
-        pacAtual.portaria = dados.portaria === true;
+      if (dados2.portaria === true !== (pacAtual.portaria === true)) {
+        pacAtual.portaria = dados2.portaria === true;
         mudou = true;
       }
-      if (Number(dados.graceMin || 0) !== Number(pacAtual.esperaEntrega?.graceMin || 0)) {
-        pacAtual.esperaEntrega = { ...pacAtual.esperaEntrega || {}, graceMin: Number(dados.graceMin) || null };
+      if (Number(dados2.graceMin || 0) !== Number(pacAtual.esperaEntrega?.graceMin || 0)) {
+        pacAtual.esperaEntrega = { ...pacAtual.esperaEntrega || {}, graceMin: Number(dados2.graceMin) || null };
         mudou = true;
       }
-      if (dados.portariaOk && !pacAtual.portariaOk) {
-        pacAtual.portariaOk = { por: dados.portariaOk };
-        pacAtual.esperaEntrega = { ...pacAtual.esperaEntrega || {}, paradaEm: Number(dados.paradaEm) || pacAtual.esperaEntrega?.paradaEm || fxAgora() };
+      if (dados2.portariaOk && !pacAtual.portariaOk) {
+        pacAtual.portariaOk = { por: dados2.portariaOk };
+        pacAtual.esperaEntrega = { ...pacAtual.esperaEntrega || {}, paradaEm: Number(dados2.paradaEm) || pacAtual.esperaEntrega?.paradaEm || fxAgora() };
         fxEntFecharPainel();
         fxMotivosFechar();
-        notificarSucesso(`Deixar na portaria. ${dados.portariaOk === "loja" ? "A loja" : "O cliente"} autorizou.`);
+        notificarSucesso(`Deixar na portaria. ${dados2.portariaOk === "loja" ? "A loja" : "O cliente"} autorizou.`);
         mudou = true;
       }
-      const aqui = Number(dados.aquiEm || 0);
+      const aqui = Number(dados2.aquiEm || 0);
       if (aqui > Number(pacAtual.esperaEntrega?.aquiEm || 0) && fxAgora() - aqui < 6e4) notificarSucesso(`${String(obterNomeDestinatarioPacote(pacAtual, rotaEntSheetRotaAtual)).split(" ")[0]} avisou: "Estou aqui".`);
-      const trocou = Number(dados.codigoTrocadoEm || 0);
+      const trocou = Number(dados2.codigoTrocadoEm || 0);
       const trocouAntes = pacAtual.codigoTrocadoVisto;
       pacAtual.codigoTrocadoVisto = trocou;
       if (trocou && trocouAntes !== void 0 && trocou !== trocouAntes) {
@@ -13145,11 +13332,11 @@ ${xref}
         notificarSucesso("Taxa paga. Pe\xE7a o c\xF3digo novo ao cliente.");
         mudou = true;
       }
-      if (dados.chegouEm) ["avisoEm", "chatEm", "ligouEm", "aquiEm", "clienteFalouEm"].forEach((k) => {
-        if (Number(dados[k] || 0) > Number(pacAtual.esperaEntrega?.[k] || 0)) pacAtual.esperaEntrega = { ...pacAtual.esperaEntrega || {}, [k]: Number(dados[k]) };
+      if (dados2.chegouEm) ["avisoEm", "chatEm", "ligouEm", "aquiEm", "clienteFalouEm"].forEach((k) => {
+        if (Number(dados2[k] || 0) > Number(pacAtual.esperaEntrega?.[k] || 0)) pacAtual.esperaEntrega = { ...pacAtual.esperaEntrega || {}, [k]: Number(dados2[k]) };
       });
       if (mudou) renderSheetRotaEntregadorConteudo();
-      const assinatura = JSON.stringify([dados.cobrancaEscolha || null, dados.cobrancaStatus || null, dados.esperaStatus || null, dados.valorTotalCongelado ?? null]);
+      const assinatura = JSON.stringify([dados2.cobrancaEscolha || null, dados2.cobrancaStatus || null, dados2.esperaStatus || null, dados2.valorTotalCongelado ?? null]);
       if (assinatura === fxEsperaAssinatura) return;
       fxEsperaAssinatura = assinatura;
       const lojistaUid = obterLojistaUidDaRota(rotaEntSheetRotaAtual, pacAtual);
@@ -13158,7 +13345,7 @@ ${xref}
         const real = s.val();
         if (!real || rotaEntSheetEsperaListenerChave !== chave || rotaEntSheetPacotes[rotaEntSheetIndex] !== pacAtual) return;
         if (real.cobrancaEntrega) pacAtual.cobrancaEntrega = real.cobrancaEntrega;
-        pacAtual.esperaEntrega = { ...real.esperaEntrega || {}, subirStatus: dados.subirStatus || real.esperaEntrega?.subirStatus || null };
+        pacAtual.esperaEntrega = { ...real.esperaEntrega || {}, subirStatus: dados2.subirStatus || real.esperaEntrega?.subirStatus || null };
         renderSheetRotaEntregadorConteudo();
       }).catch(() => {
       });
@@ -13482,6 +13669,10 @@ ${xref}
         alert("Sua conta est\xE1 suspensa. Fale com o suporte.");
       } else if (motivo === "documentos_pendentes") {
         alert("Seus documentos ainda n\xE3o foram aprovados. Confira em Perfil > Documentos.");
+      } else if (motivo === "veiculo_incompleto") {
+        fecharSheetBuscar();
+        fxVeiculoAbrir();
+        alert("Complete os dados do ve\xEDculo.");
       } else {
         console.warn("Erro ao aceitar rota marketplace:", err);
         alert("Nao foi possivel aceitar essa rota agora. Tente novamente.");
@@ -13569,10 +13760,10 @@ ${xref}
     fxAreaFechar();
     const a = window.usuarioLogado?.areaAtuacao || {};
     fxAreaTmp = { bairros: [...a.bairros || []], raio: Number(a.raio || 0) };
-    const el = document.createElement("div");
-    el.id = "fx-area";
-    el.className = "fxs fx-sheet-wrap";
-    el.innerHTML = `<div class="scrim" onclick="fxAreaFechar()"></div>
+    const el2 = document.createElement("div");
+    el2.id = "fx-area";
+    el2.className = "fxs fx-sheet-wrap";
+    el2.innerHTML = `<div class="scrim" onclick="fxAreaFechar()"></div>
       <div class="sheet" role="dialog" aria-label="\xC1rea de atua\xE7\xE3o" style="max-height:88%;overflow-y:auto">
         <div class="grab"></div>
         <div class="sheet-h"><h2 class="h-md">\xC1rea de atua\xE7\xE3o</h2><button type="button" class="ab-btn" onclick="fxAreaFechar()" aria-label="Fechar">${FX.ic("x", 18)}</button></div>
@@ -13584,7 +13775,7 @@ ${xref}
         <div class="flex" style="gap:8px;flex-wrap:wrap">${[3, 5, 8, 10, 15, 0].map((k) => `<button type="button" class="chip" data-raio="${k}" onclick="fxAreaRaio(${k})">${k ? `At\xE9 ${k} km` : "Qualquer"}</button>`).join("")}</div>
         <button type="button" class="btn btn-primary mt20" id="fx-area-salvar" onclick="fxAreaSalvar()">Salvar \xE1rea</button>
       </div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
     fxAreaPintar();
   }
   async function fxAreaSalvar() {
@@ -13726,16 +13917,16 @@ ${xref}
   function fxMktAbrirCidades() {
     fxMktFecharCidades();
     fxMktCidTmp = { o: filtroRotaEntregadorOrigem || "TODAS", d: filtroRotaEntregadorDestino || "TODAS" };
-    const el = document.createElement("div");
-    el.id = "fx-mkt-cid";
-    el.className = "fxs fx-sheet-wrap";
-    el.innerHTML = `<div class="scrim" onclick="fxMktFecharCidades()"></div>
+    const el2 = document.createElement("div");
+    el2.id = "fx-mkt-cid";
+    el2.className = "fxs fx-sheet-wrap";
+    el2.innerHTML = `<div class="scrim" onclick="fxMktFecharCidades()"></div>
       <div class="sheet" style="max-height:82%;overflow-y:auto">
         <div class="grab"></div>
         <div class="sheet-h"><h2 class="h-md">Origem e destino</h2><button type="button" class="ab-btn" onclick="fxMktFecharCidades()" aria-label="Fechar">${FX.ic("x", 18)}</button></div>
         <div id="fx-mkt-cid-corpo">${fxMktCidadesCorpo()}</div>
       </div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
   }
   function fxMktFecharCidades() {
     document.getElementById("fx-mkt-cid")?.remove();
@@ -13867,7 +14058,7 @@ ${xref}
     const uid = String(getUsuarioIdAtual() || "");
     return (rotasMarketplaceEntregadorCache || []).filter((r) => uid && String(r?.entregadorId || "") === uid && normalizarStatusRotaFiltro(r?.statusNorm || "") === "EM_ROTA");
   }
-  function fxMktEncaixar(caminho, coleta, paradas, seguinte = null, aPartir = fxMktGps ? 1 : 0) {
+  function fxMktEncaixar(caminho, coleta2, paradas, seguinte = null, aPartir = fxMktGps ? 1 : 0) {
     const novo = [...caminho];
     let extra = 0;
     const encaixa = (ponto, minimo) => {
@@ -13886,7 +14077,7 @@ ${xref}
       extra += Math.max(0, custo);
       return melhor;
     };
-    const daColeta = coleta ? encaixa(coleta, aPartir) + 1 : aPartir;
+    const daColeta = coleta2 ? encaixa(coleta2, aPartir) + 1 : aPartir;
     paradas.forEach((p) => encaixa(p, daColeta));
     return { caminho: novo, extraKm: extra * FX_MKT_FATOR_RUA };
   }
@@ -13926,11 +14117,11 @@ ${xref}
     };
   }
   function fxMktJuntar(caminho, r) {
-    const { coleta, entregas } = fxMktItensNovos(r);
+    const { coleta: coleta2, entregas } = fxMktItensNovos(r);
     const flash = entregas.filter((p) => p.flash);
-    if (!flash.length) return fxMktEncaixar(caminho, coleta, entregas).caminho;
+    if (!flash.length) return fxMktEncaixar(caminho, coleta2, entregas).caminho;
     const inicio = caminho[0]?.tipo === "gps" ? 1 : 0;
-    const frente = fxMktEncaixar([...caminho.slice(0, inicio), coleta], null, flash, null, inicio + 1).caminho;
+    const frente = fxMktEncaixar([...caminho.slice(0, inicio), coleta2], null, flash, null, inicio + 1).caminho;
     return fxMktEncaixar([...frente, ...caminho.slice(inicio)], null, entregas.filter((p) => !p.flash), null, frente.length).caminho;
   }
   function fxMktCombina(r) {
@@ -13982,8 +14173,8 @@ ${xref}
       b.setAttribute("aria-pressed", String(on));
     });
     const txt = (id, v) => {
-      const el = por2(id);
-      if (el) el.textContent = v;
+      const el2 = por2(id);
+      if (el2) el2.textContent = v;
     };
     txt("fx-mkt-ordem-sec", FX_MKT_ORDENS[fxMktOrdemDe(f)].toLowerCase());
     txt("fx-mkt-tit-todas", fxMktGps ? "Todas perto de voc\xEA" : "Todas as rotas");
@@ -14011,8 +14202,8 @@ ${xref}
     const vazio = (t) => `<div class="fx-mkt-vazio">${t}</div>`;
     const cards = (l) => l.map((r) => montarCardBuscaEntregadorFx(r)).join("");
     const mostra = (id, on) => {
-      const el = por2(id);
-      if (el) el.hidden = !on;
+      const el2 = por2(id);
+      if (el2) el2.hidden = !on;
     };
     mostra("fx-mkt-sec-combina", f.quando !== "agenda");
     mostra("fx-mkt-sec-todas", f.quando !== "agenda" && !f.combina);
@@ -14053,12 +14244,12 @@ ${xref}
   function fxMktVerTxt(n) {
     return n ? `Ver ${n} ${n === 1 ? "rota" : "rotas"}` : "Nenhuma rota com esses filtros";
   }
-  function fxMktRaioMudar(el) {
+  function fxMktRaioMudar(el2) {
     if (!fxMktTmp) return;
-    fxMktTmp.raio = FX_MKT_RAIOS[Number(el.value)] || 0;
+    fxMktTmp.raio = FX_MKT_RAIOS[Number(el2.value)] || 0;
     const nome = fxMktRaioTxt(fxMktTmp.raio);
-    el.style.setProperty("--p", `${Number(el.value) * 100 / (FX_MKT_RAIOS.length - 1)}%`);
-    el.setAttribute("aria-valuetext", nome);
+    el2.style.setProperty("--p", `${Number(el2.value) * 100 / (FX_MKT_RAIOS.length - 1)}%`);
+    el2.setAttribute("aria-valuetext", nome);
     document.getElementById("fx-mkt-raio-val").textContent = nome;
     document.querySelector("#fx-mkt-filtros .fx-mkt-ver").textContent = fxMktVerTxt(fxMktAplicar(fxMktBase(), fxMktTmp).length);
   }
@@ -14090,16 +14281,16 @@ ${xref}
     fxMktFecharFiltros();
     fxMktGpsPedir();
     fxMktTmp = { ...fxMktF, tam: [...fxMktF.tam] };
-    const el = document.createElement("div");
-    el.id = "fx-mkt-filtros";
-    el.className = "fxs fx-sheet-wrap";
-    el.innerHTML = `<div class="scrim" onclick="fxMktFecharFiltros()"></div>
+    const el2 = document.createElement("div");
+    el2.id = "fx-mkt-filtros";
+    el2.className = "fxs fx-sheet-wrap";
+    el2.innerHTML = `<div class="scrim" onclick="fxMktFecharFiltros()"></div>
       <div class="sheet" role="dialog" aria-label="Filtrar rotas" style="max-height:88%;overflow-y:auto">
         <div class="grab"></div>
         <div class="sheet-h"><h2 class="h-md">Filtrar rotas</h2><button type="button" class="link" onclick="fxMktFiltroMudar('limpar')">Limpar</button></div>
         <div id="fx-mkt-filtros-corpo">${fxMktFiltrosCorpo()}</div>
       </div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
   }
   function fxMktFecharFiltros() {
     document.getElementById("fx-mkt-filtros")?.remove();
@@ -14164,10 +14355,10 @@ ${xref}
       return `<button type="button" class="cluster${b === fxMktBairroAtivo ? " on" : ""}" style="left:${x}px;top:${y}px;width:${tam}px;height:${tam}px" onclick="fxMktEscolherBairro('${fxEsc(b).replace(/'/g, "\\'")}')">${grupos[b].length}<small>${fxEsc(b)}</small></button>`;
     }).join("");
     const doBairro = grupos[fxMktBairroAtivo] || [];
-    const el = document.createElement("div");
-    el.id = "fx-mkt-mapa";
-    el.className = "fxs fx-mkt-mapa";
-    el.innerHTML = `<div class="fx-mkt-mapa-in">
+    const el2 = document.createElement("div");
+    el2.id = "fx-mkt-mapa";
+    el2.className = "fxs fx-mkt-mapa";
+    el2.innerHTML = `<div class="fx-mkt-mapa-in">
       <div class="map-full">${FX.mapSVG({ h: 844, dark: true, rider: [190, 320], heading: 10, seed: 17 })}</div>
       <svg class="fx-mkt-raio" width="390" height="844" viewBox="0 0 390 844"><circle cx="190" cy="320" r="135" fill="#6a3df014" stroke="#8b5cf6" stroke-width="2" stroke-dasharray="6 6"/></svg>
       ${bolhas}
@@ -14182,7 +14373,7 @@ ${xref}
         ${doBairro.length ? `<div class="flex between fx-mkt-mapa-tit"><b>${fxEsc(fxMktBairroAtivo)} \xB7 ${doBairro.length} ${doBairro.length === 1 ? "rota" : "rotas"}</b><span>deslize ${FX.ic("arrowR", 13)}</span></div><div class="hscroll">${doBairro.map(montarCardBuscaEntregadorFx).join("")}</div>` : '<div class="fx-mkt-mapa-vazio">Nenhuma rota dispon\xEDvel agora.</div>'}
       </div>
     </div>`;
-    shell.appendChild(el);
+    shell.appendChild(el2);
   }
   function fxMktEscolherBairro(b) {
     fxMktBairroAtivo = b;
@@ -14200,13 +14391,13 @@ ${xref}
   }, abrirOferta: (r) => fxAbrirOfertaRota(r), minhas: (o) => fxMinhasRotasHtml(o), historico: (l) => {
     fxHistCache = l;
     return fxHistoricoHtml(l);
-  }, shellRotas: () => fxShellRotasEntregadorHtml(), coleta: (r, n, e, p) => fxColetaHtml(r, n, e, p), entrega: (d) => fxEntregaHtml(d), concluida: (r, p, x) => fxMostrarRotaConcluida(r, p, x), rastreio: (d) => fxRastreioHtml(d), rastreioReal: (dados, pid, rid, el) => renderConteudoRastreioPublico(dados, pid, rid, el, "teste"), descobrir: (lista) => {
+  }, shellRotas: () => fxShellRotasEntregadorHtml(), coleta: (r, n, e, p) => fxColetaHtml(r, n, e, p), entrega: (d) => fxEntregaHtml(d), concluida: (r, p, x) => fxMostrarRotaConcluida(r, p, x), rastreio: (d) => fxRastreioHtml(d), rastreioReal: (dados2, pid, rid, el2) => renderConteudoRastreioPublico(dados2, pid, rid, el2, "teste"), descobrir: (lista) => {
     fxCliDescobrirCache = lista;
     fxCliDescobrirCarregando = true;
     const c = document.getElementById("rastreio-pub-conteudo");
     if (c) c.innerHTML = fxCliDescobrirHtml();
-  }, cliPedidos: (dados, pedidos) => {
-    clienteDadosAtual = dados;
+  }, cliPedidos: (dados2, pedidos) => {
+    clienteDadosAtual = dados2;
     clientePedidosCache = pedidos;
     clientePedidosCarregando = false;
     clientePedidosErro = false;
@@ -14302,12 +14493,12 @@ ${xref}
     return { texto: `${txtTempo} restantes`, classe: "flash-ok" };
   }
   function atualizarTimersFlashEntregador() {
-    document.querySelectorAll("[data-flash-deadline]").forEach((el) => {
-      const prazo = Number(el.dataset.flashDeadline);
+    document.querySelectorAll("[data-flash-deadline]").forEach((el2) => {
+      const prazo = Number(el2.dataset.flashDeadline);
       if (!Number.isFinite(prazo)) return;
       const { texto, classe } = formatarContagemFlash(prazo);
-      el.textContent = texto;
-      el.className = `entregas-flash-timer ${classe}`;
+      el2.textContent = texto;
+      el2.className = `entregas-flash-timer ${classe}`;
     });
   }
   function iniciarTimerFlashEntregador() {
@@ -14572,42 +14763,42 @@ ${xref}
   }
   var fxParadasAbertas = /* @__PURE__ */ new Set();
   window.fxParadaAlternar = function(btn, id) {
-    const abrir2 = !fxParadasAbertas.has(id);
-    if (abrir2) fxParadasAbertas.add(id);
+    const abrir3 = !fxParadasAbertas.has(id);
+    if (abrir3) fxParadasAbertas.add(id);
     else fxParadasAbertas.delete(id);
-    btn.closest(".tl-i").classList.toggle("aberta", abrir2);
-    btn.setAttribute("aria-expanded", String(abrir2));
+    btn.closest(".tl-i").classList.toggle("aberta", abrir3);
+    btn.setAttribute("aria-expanded", String(abrir3));
   };
-  function fxArrastarMouse(el) {
+  function fxArrastarMouse(el2) {
     let x02 = 0;
     let s0 = 0;
     let puxando = false;
     let mexeu = false;
-    el.addEventListener("pointerdown", (e) => {
+    el2.addEventListener("pointerdown", (e) => {
       if (e.pointerType !== "mouse" || e.button) return;
       puxando = true;
       mexeu = false;
       x02 = e.clientX;
-      s0 = el.scrollLeft;
+      s0 = el2.scrollLeft;
     });
-    el.addEventListener("pointermove", (e) => {
+    el2.addEventListener("pointermove", (e) => {
       if (!puxando) return;
       if (!(e.buttons & 1)) {
         puxando = false;
-        el.style.scrollSnapType = "";
+        el2.style.scrollSnapType = "";
         return;
       }
       if (Math.abs(e.clientX - x02) > 5) {
         mexeu = true;
-        el.style.scrollSnapType = "none";
+        el2.style.scrollSnapType = "none";
       }
-      if (mexeu) el.scrollLeft = s0 - (e.clientX - x02);
+      if (mexeu) el2.scrollLeft = s0 - (e.clientX - x02);
     });
-    ["pointerup", "pointerleave"].forEach((n) => el.addEventListener(n, () => {
+    ["pointerup", "pointerleave"].forEach((n) => el2.addEventListener(n, () => {
       puxando = false;
-      el.style.scrollSnapType = "";
+      el2.style.scrollSnapType = "";
     }));
-    el.addEventListener("click", (e) => {
+    el2.addEventListener("click", (e) => {
       if (mexeu) {
         e.preventDefault();
         e.stopPropagation();
@@ -14616,8 +14807,8 @@ ${xref}
     }, true);
   }
   ["envio-filter-row", "rotas-filter-row"].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) fxArrastarMouse(el);
+    const el2 = document.getElementById(id);
+    if (el2) fxArrastarMouse(el2);
   });
   function fxRedesenharComCarrossel(id, desenhar) {
     const x = document.getElementById(id)?.scrollLeft || 0;
@@ -14732,10 +14923,10 @@ ${xref}
     const lojas = [...new Set(fxHistCache.map((r) => String(r.lojistaNome || "Loja")))].sort((a, b) => a.localeCompare(b, "pt-BR"));
     if (fxHistF.loja && !lojas.includes(fxHistF.loja)) lojas.unshift(fxHistF.loja);
     const st = [["", "Todas"], ["CONCLUIDO", "Conclu\xEDdas"], ["EM_ROTA", "Em andamento"], ["CANCELADO", "Canceladas"]];
-    const el = document.createElement("div");
-    el.id = "fx-hist-filtros";
-    el.className = "fxs fx-sheet-wrap";
-    el.innerHTML = `<div class="scrim" onclick="fxHistFechar()"></div>
+    const el2 = document.createElement("div");
+    el2.id = "fx-hist-filtros";
+    el2.className = "fxs fx-sheet-wrap";
+    el2.innerHTML = `<div class="scrim" onclick="fxHistFechar()"></div>
       <div class="sheet" role="dialog" aria-label="Filtrar hist\xF3rico" style="max-height:88%;overflow-y:auto${k ? ";animation:none" : ""}">
         <div class="grab"></div>
         <div class="sheet-h"><h2 class="h-md">Filtrar hist\xF3rico</h2><button type="button" class="link" onclick="fxHistFiltrar('limpar')">Limpar</button></div>
@@ -14745,7 +14936,7 @@ ${xref}
         <div class="flex" style="gap:8px;flex-wrap:wrap">${["", ...lojas].map((l) => `<button type="button" class="chip${fxHistF.loja === l ? " on" : ""}" aria-pressed="${fxHistF.loja === l}" data-loja="${fxEsc(l)}" onclick="fxHistFiltrar('loja',this.dataset.loja)">${l ? fxEsc(l) : "Todas"}</button>`).join("")}</div>
         <button type="button" class="btn btn-primary mt20" onclick="fxHistFechar()">Ver rotas</button>
       </div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
   }
   function fxHistFechar() {
     document.getElementById("fx-hist-filtros")?.remove();
@@ -15152,13 +15343,13 @@ ${xref}
       }
     });
     document.body.appendChild(wrap);
-    const pintar = () => {
+    const pintar2 = () => {
       const seg = Math.max(0, Math.floor((Date.now() - inicio) / 1e3));
-      const el = document.getElementById("fx-buscando-tempo");
-      if (el) el.textContent = seg >= 3600 ? `${Math.floor(seg / 3600)}h${String(Math.floor(seg / 60) % 60).padStart(2, "0")}` : `${String(Math.floor(seg / 60)).padStart(2, "0")}:${String(seg % 60).padStart(2, "0")}`;
+      const el2 = document.getElementById("fx-buscando-tempo");
+      if (el2) el2.textContent = seg >= 3600 ? `${Math.floor(seg / 3600)}h${String(Math.floor(seg / 60) % 60).padStart(2, "0")}` : `${String(Math.floor(seg / 60)).padStart(2, "0")}:${String(seg % 60).padStart(2, "0")}`;
     };
-    pintar();
-    fxBuscandoTimer = setInterval(pintar, 1e3);
+    pintar2();
+    fxBuscandoTimer = setInterval(pintar2, 1e3);
     const uid = getUsuarioIdAtual();
     if (uid) {
       const ref = db.ref(`usuarios/${uid}/rotas/${r.id}/status`);
@@ -15188,7 +15379,7 @@ ${xref}
       ${fxQuemHtml({ nome, foto, nota: res.media, entregas: res.entregas, tipo: fxRotaVeiculo(rota), marca: rota.entregadorVeiculoMarca, modelo: rota.entregadorVeiculoModelo, cor: rota.entregadorVeiculoCor, placa: rota.entregadorVeiculoPlaca })}</div>
       <button type="button" class="btn btn-primary mt20" data-vivo-abrir>Acompanhar rota</button>`;
     let foi = false;
-    const abrir2 = () => {
+    const abrir3 = () => {
       if (foi || !wrap.isConnected) return;
       foi = true;
       fxFecharBuscando();
@@ -15196,9 +15387,9 @@ ${xref}
     };
     wrap.querySelector("[data-vivo-abrir]").onclick = (e) => {
       e.stopPropagation();
-      abrir2();
+      abrir3();
     };
-    setTimeout(abrir2, 3200);
+    setTimeout(abrir3, 3200);
   }
   window.fxAbrirBuscandoEntregador = fxAbrirBuscandoEntregador;
   function handleRotaCardClick(event, rotaId) {
@@ -15434,9 +15625,9 @@ ${xref}
     return `h\xE1 ${Math.round(h / 24)} d`;
   }
   function fxAdmVisaoRender(d) {
-    const el = document.getElementById("fx-adm-visao");
-    if (!el || !window.FX) return;
-    const { ic, av, tile, spark, area, donut, mapSVG } = window.FX;
+    const el2 = document.getElementById("fx-adm-visao");
+    if (!el2 || !window.FX) return;
+    const { ic: ic2, av, tile, spark, area, donut, mapSVG } = window.FX;
     const DIA = 864e5;
     const agora = Date.now();
     const hojeIni = obterInicioDiaLocal(agora);
@@ -15450,7 +15641,7 @@ ${xref}
       if (Math.abs(p) < 0.05) return { txt: "igual a ontem", neutro: true };
       return { txt: `${Math.abs(p).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% vs ontem`, down: p < 0 };
     };
-    const kpi = (rotulo, valor, dl, vals, cor) => `<div class="kpi"><small>${rotulo}</small><div class="flex"><b>${valor}</b>${spark(vals.map((v) => Number(v) || 0), { w: 80, h: 30, color: cor })}</div><span class="delta${dl.down ? " down" : ""}${dl.neutro ? " neutro" : ""}">${dl.neutro ? "" : ic(dl.down ? "arrowDown" : "arrowUp", 13)} ${dl.txt}</span></div>`;
+    const kpi = (rotulo, valor, dl, vals, cor) => `<div class="kpi"><small>${rotulo}</small><div class="flex"><b>${valor}</b>${spark(vals.map((v) => Number(v) || 0), { w: 80, h: 30, color: cor })}</div><span class="delta${dl.down ? " down" : ""}${dl.neutro ? " neutro" : ""}">${dl.neutro ? "" : ic2(dl.down ? "arrowDown" : "arrowUp", 13)} ${dl.txt}</span></div>`;
     const dias = Array.from({ length: 7 }, (_, i) => hojeIni - (6 - i) * DIA);
     const porDia = (lista, campo) => dias.map((ini) => lista.filter((x) => Number(x[campo] || 0) >= ini && Number(x[campo] || 0) < ini + DIA).length);
     const usuarios = Object.entries(d.usersNo || {}).map(([uid, u]) => ({ uid, ...u || {}, tipoN: normalizarTexto(u?.tipo || "") }));
@@ -15536,7 +15727,7 @@ ${xref}
     });
     if (d.rotasPresas) ev.push({ ts: agora, t: tile("alert", "danger"), h: `<b>${num(d.rotasPresas)}</b> ${Number(d.rotasPresas) === 1 ? "rota" : "rotas"} buscando entregador h\xE1 mais de 2 h` });
     const feed = ev.filter((e) => e.ts > 0 && e.ts <= agora + 6e4).sort((a, b) => b.ts - a.ts).slice(0, 5).map((e) => `<div class="feed-i">${e.t}<div>${e.h}<time>${fxAdmTempoRel(e.ts)}</time></div></div>`).join("") || '<div class="fx-adm-vazio">Nada aconteceu ainda.</div>';
-    el.innerHTML = `${kpis}
+    el2.innerHTML = `${kpis}
     <div class="adm-grid fx-adm-linha-1">
         <div class="card"><div class="card-h"><div><h3>Pacotes por hora</h3><small>Hoje (${num(totHojeH)}) comparado com ontem (${num(totOntemH)})</small></div><div class="legend"><span><i style="background:#6a3df0"></i>Hoje</span><span><i style="background:#ffb020"></i>Ontem</span></div></div>${grafHoras}</div>
         <div class="card"><div class="card-h"><h3>Status das rotas</h3><small>todas</small></div>
@@ -15546,7 +15737,7 @@ ${xref}
     <div class="adm-grid fx-adm-linha-2">
         <div class="card fx-adm-mapa"><div class="fx-adm-mapa-fundo">${mapSVG({ w: 520, h: 320, many: pontos, seed: 15, dark: false })}</div>
             <span class="float-pill" style="left:14px;top:14px"><i class="live"></i>${num(d.rotEm)} ${Number(d.rotEm) === 1 ? "rota" : "rotas"} ao vivo</span>
-            <button type="button" class="btn btn-sm btn-dark" style="position:absolute;right:14px;bottom:14px" onclick="switchAdminTab('routes')">Abrir rotas ${ic("arrowR", 15)}</button></div>
+            <button type="button" class="btn btn-sm btn-dark" style="position:absolute;right:14px;bottom:14px" onclick="switchAdminTab('routes')">Abrir rotas ${ic2("arrowR", 15)}</button></div>
         <div class="card"><div class="card-h"><h3>Top lojistas</h3><small>${topSub}</small></div>${topHtml}</div>
         <div class="card"><div class="card-h"><h3>Agora</h3><span class="live"></span></div>${feed}</div>
     </div>`;
@@ -15638,7 +15829,7 @@ ${xref}
     movs.sort((a, b) => b.ts - a.ts);
     fxAdmFin.movs = movs;
     const totalPend = pend.reduce((acc, s) => acc + Number(s.valor || 0), 0);
-    const brl = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const brl2 = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     const delta = (a, b) => {
       if (!b) return a > 0 ? `<span class="delta">${FX.ic("arrowUp", 13)} novo</span>` : '<span class="delta" style="color:var(--muted)">sem per\xEDodo anterior</span>';
       const pct = (a - b) / b * 100;
@@ -15653,15 +15844,15 @@ ${xref}
       const foto = String(sq.foto || "");
       const avs = foto.length > 30 ? `<img src="${fxEsc(foto)}" alt="" style="width:32px;height:32px;border-radius:10px;object-fit:cover;flex:none">` : FX.av(fxIniciais(sq.nome), fxHue(sq.nome), 32);
       const quando = Number(sq.solicitadoEm || 0) ? fxAdmTempoRel(Number(sq.solicitadoEm)) : "";
-      return `<div class="flex" style="padding:9px 0;border-bottom:1px solid var(--line)">${avs}<div class="grow" style="min-width:0"><b style="font-size:13.5px">${fxEsc(sq.nome)}</b><div class="tiny muted">Pix ${fxEsc(String(sq.pixTipo || "").toUpperCase())}${quando ? " \xB7 " + quando : ""}</div><div class="tiny" style="overflow-wrap:anywhere;user-select:all">${fxEsc(sq.pixChave || "Sem chave cadastrada")}</div>${sq.pixTitular ? `<div class="tiny muted">${fxEsc([sq.pixTitular, sq.pixInstituicao, sq.pixCidade].filter(Boolean).join(" \xB7 "))}</div>` : ""}</div><b class="num" style="font-size:14px">${brl(Number(sq.valor || 0))}</b><button type="button" class="ab-btn" style="width:32px;height:32px;border-radius:10px;color:var(--ok-txt)" title="Marcar como pago" aria-label="Marcar como pago" onclick="marcarSaqueComoPago('${fxAspas(sq.uid)}', '${fxAspas(sq.id)}')">${FX.ic("check", 16)}</button></div>`;
+      return `<div class="flex" style="padding:9px 0;border-bottom:1px solid var(--line)">${avs}<div class="grow" style="min-width:0"><b style="font-size:13.5px">${fxEsc(sq.nome)}</b><div class="tiny muted">Pix ${fxEsc(String(sq.pixTipo || "").toUpperCase())}${quando ? " \xB7 " + quando : ""}</div><div class="tiny" style="overflow-wrap:anywhere;user-select:all">${fxEsc(sq.pixChave || "Sem chave cadastrada")}</div>${sq.pixTitular ? `<div class="tiny muted">${fxEsc([sq.pixTitular, sq.pixInstituicao, sq.pixCidade].filter(Boolean).join(" \xB7 "))}</div>` : ""}</div><b class="num" style="font-size:14px">${brl2(Number(sq.valor || 0))}</b><button type="button" class="ab-btn" style="width:32px;height:32px;border-radius:10px;color:var(--ok-txt)" title="Marcar como pago" aria-label="Marcar como pago" onclick="marcarSaqueComoPago('${fxAspas(sq.uid)}', '${fxAspas(sq.id)}')">${FX.ic("check", 16)}</button></div>`;
     }).join("") + (pend.length > 8 ? `<div class="tiny muted" style="padding-top:8px">+ ${pend.length - 8} saque(s)</div>` : "") : '<div class="fx-adm-vazio">Nenhum saque pendente.</div>';
-    const movHtml = movs.length ? movs.slice(0, 20).map((m) => `<tr><td class="num muted">${new Date(m.ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "")}</td><td><b style="font-weight:600">${fxEsc(m.desc)}</b></td><td>${fxEsc(m.quem)}</td><td>${FX.badge(m.tipo[0], m.tipo[1])}</td><td class="num" style="text-align:right;font-weight:600">${m.sinal} ${brl(m.valor)}</td></tr>`).join("") : '<tr><td colspan="5"><div class="fx-adm-vazio">Nenhuma movimenta\xE7\xE3o no per\xEDodo.</div></td></tr>';
+    const movHtml = movs.length ? movs.slice(0, 20).map((m) => `<tr><td class="num muted">${new Date(m.ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "")}</td><td><b style="font-weight:600">${fxEsc(m.desc)}</b></td><td>${fxEsc(m.quem)}</td><td>${FX.badge(m.tipo[0], m.tipo[1])}</td><td class="num" style="text-align:right;font-weight:600">${m.sinal} ${brl2(m.valor)}</td></tr>`).join("") : '<tr><td colspan="5"><div class="fx-adm-vazio">Nenhuma movimenta\xE7\xE3o no per\xEDodo.</div></td></tr>';
     box.innerHTML = `
       <div class="adm-kpis" style="grid-template-columns:repeat(4,1fr)">
-        ${kpi("Volume transacionado", brl(vol), delta(vol, volAnt), spk(ult7(serieVol), "var(--brand)"))}
-        ${kpi("Receita Flech", brl(rec), delta(rec, recAnt), spk(ult7(serieRec), "#12a36b"))}
-        ${kpi("Saques pendentes", brl(totalPend), `<span class="delta" style="color:var(--muted)">${pend.length} ${pend.length === 1 ? "pedido" : "pedidos"}</span>`, "")}
-        ${kpi("Reembolsos", brl(reemb), `<span class="delta" style="color:var(--muted)">${nReemb} no per\xEDodo</span>`, "")}
+        ${kpi("Volume transacionado", brl2(vol), delta(vol, volAnt), spk(ult7(serieVol), "var(--brand)"))}
+        ${kpi("Receita Flech", brl2(rec), delta(rec, recAnt), spk(ult7(serieRec), "#12a36b"))}
+        ${kpi("Saques pendentes", brl2(totalPend), `<span class="delta" style="color:var(--muted)">${pend.length} ${pend.length === 1 ? "pedido" : "pedidos"}</span>`, "")}
+        ${kpi("Reembolsos", brl2(reemb), `<span class="delta" style="color:var(--muted)">${nReemb} no per\xEDodo</span>`, "")}
       </div>
       <div class="adm-grid fx-adm-fin-grid">
         <div class="card"><div class="card-h"><div><h3>Receita por ${serieRec.length > 60 ? "semana" : "dia"}</h3><small>comiss\xE3o + taxas</small></div></div>${barrasHtml}</div>
@@ -15871,10 +16062,10 @@ ${xref}
       });
     });
     [["fx-adm-badge-docs", docs], ["fx-adm-badge-chamados", chamados]].forEach(([id, n]) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.hidden = !n;
-      el.textContent = n > 99 ? "99+" : String(n);
+      const el2 = document.getElementById(id);
+      if (!el2) return;
+      el2.hidden = !n;
+      el2.textContent = n > 99 ? "99+" : String(n);
     });
   }
   window.fxAdmBadges = fxAdmBadges;
@@ -15893,6 +16084,23 @@ ${xref}
     if (t === "cliente") return "cliente";
     return "loja";
   }
+  var fxAdmCliEnd = {};
+  var fxAdmCidadeUf = (e) => [e?.cidade, e?.uf].map((v) => String(v || "").trim()).filter(Boolean).join(", ");
+  async function fxAdmCliEndLer(itens) {
+    const faltam = itens.filter((x) => x.tipo === "cliente" && x.u.whatsapp && fxAdmCliEnd[x.uid] === void 0);
+    await Promise.all(faltam.map(async (x) => {
+      try {
+        fxAdmCliEnd[x.uid] = (await db.ref(`clientesGlobaisPerfil/${String(x.u.whatsapp).replace(/\D/g, "")}`).once("value")).val();
+      } catch (err) {
+        console.warn("Endere\xE7o do cliente:", err);
+      }
+    }));
+    return faltam.some((x) => fxAdmCliEnd[x.uid]);
+  }
+  function fxAdmCliEndHtml(e) {
+    const linhas = [["Rua", [e?.rua, e?.num].filter(Boolean).join(", ")], ["Complemento", e?.comp], ["Local", textoLocal(e || {})], ["Bairro", e?.bairro], ["Cidade", fxAdmCidadeUf(e)], ["CEP", e?.cep]].filter((l) => l[1]);
+    return `<div class="sec"><h2>Endere\xE7o</h2></div><div class="card">${linhas.length ? linhas.map((l) => `<div class="kv"><span>${l[0]}</span><b>${fxEsc(l[1])}</b></div>`).join("") : '<small class="muted">N\xE3o informado</small>'}</div>`;
+  }
   function fxAdmUsuLista() {
     const d = fxAdmUsu.dados;
     if (!d) return [];
@@ -15909,7 +16117,7 @@ ${xref}
       if (tipo === "loja" && u.loja && u.nome && u.loja !== u.nome) sub = u.nome;
       if (tipo === "entregador") sub = [u.veiculoModelo, u.veiculoPlaca].filter(Boolean).join(" \xB7 ") || u.veiculoTipo || u.email || "";
       if (tipo === "cliente") sub = u.whatsapp ? fxAdmFone(u.whatsapp) : u.email || "";
-      return { uid, u, tipo, online, emAnalise, suspenso, nome, sub, cidade: u.cidade || u.endereco?.cidade || "", criadoEm: Number(u.criadoEm || 0), foto: u.foto || u.logo || "" };
+      return { uid, u, tipo, online, emAnalise, suspenso, nome, sub, cidade: u.cidade || u.endereco?.cidade || (tipo === "cliente" ? fxAdmCidadeUf(fxAdmCliEnd[uid]) : ""), criadoEm: Number(u.criadoEm || 0), foto: u.foto || u.logo || "" };
     });
   }
   function fxAdmFone(v) {
@@ -15932,7 +16140,7 @@ ${xref}
   function fxAdmUsuRender() {
     const wrap = document.getElementById("adm-users-table");
     if (!wrap || !window.FX || !fxAdmUsu.dados) return;
-    const { ic, badge } = FX;
+    const { ic: ic2, badge } = FX;
     const todos = fxAdmUsuLista();
     const conta = (f) => todos.filter(f).length;
     const nL = conta((x) => x.tipo === "loja");
@@ -15945,7 +16153,7 @@ ${xref}
     const abas = [["todos", "Todos", todos.length], ["loja", "Lojistas", nL], ["entregador", "Entregadores", nE], ["cliente", "Clientes", nC], ["suspensos", "Suspensos", nS]];
     const abasEl = document.getElementById("fx-adm-usu-abas");
     if (abasEl) abasEl.innerHTML = abas.map((a) => `<button type="button" class="${fxAdmUsu.aba === a[0] ? "on" : ""}" onclick="fxAdmUsuAba('${a[0]}')">${a[1]} <em>${num(a[2])}</em></button>`).join("");
-    document.querySelectorAll("#admin-nav-submenu-users .admin-nav-subitem").forEach((el) => el.classList.toggle("active", el.dataset.tipoUsuario === fxAdmUsu.aba));
+    document.querySelectorAll("#admin-nav-submenu-users .admin-nav-subitem").forEach((el2) => el2.classList.toggle("active", el2.dataset.tipoUsuario === fxAdmUsu.aba));
     const termo = normalizarTexto(fxAdmUsu.termo || "");
     const lista = todos.filter((x) => fxAdmUsu.aba === "todos" || (fxAdmUsu.aba === "suspensos" ? x.suspenso : x.tipo === fxAdmUsu.aba)).filter((x) => !termo || normalizarTexto([x.nome, x.sub, x.u.email, x.u.whatsapp, x.cidade, x.u.nome].join(" ")).includes(termo)).sort((a, b) => b.criadoEm - a.criadoEm || a.nome.localeCompare(b.nome, "pt-BR"));
     const totalPag = Math.max(1, Math.ceil(lista.length / FX_ADM_USU_POR_PAG));
@@ -15957,17 +16165,20 @@ ${xref}
         ${pagina.map((x) => {
       const st = fxAdmUsuStatus(x);
       const tp = FX_ADM_TIPO_TXT[x.tipo] || FX_ADM_TIPO_TXT.loja;
-      return `<tr onclick="fxAdmUsuAbrir('${fxAspas(x.uid)}')"><td><span class="check" onclick="event.stopPropagation();this.classList.toggle('on')">${ic("check", 14)}</span></td><td><div class="who">${fxAdmUsuAvatar(x, 34)}<div><b>${fxEsc(x.nome)}</b><small>${fxEsc(x.sub || "\u2014")}</small></div></div></td><td>${badge(tp[0], tp[1])}</td><td>${fxEsc(x.cidade || "\u2014")}</td><td>${badge(st[0], st[1])}</td><td class="num muted">${desde(x.criadoEm)}</td><td class="num">${fxAdmUsu.notas?.[x.uid]?.qtd ? "\u2605 " + fxNotaTxt(fxAdmUsu.notas[x.uid].media) : ""}</td><td style="color:var(--muted)">${ic("dots", 18)}</td></tr>`;
+      return `<tr onclick="fxAdmUsuAbrir('${fxAspas(x.uid)}')"><td><span class="check" onclick="event.stopPropagation();this.classList.toggle('on')">${ic2("check", 14)}</span></td><td><div class="who">${fxAdmUsuAvatar(x, 34)}<div><b>${fxEsc(x.nome)}</b><small>${fxEsc(x.sub || "\u2014")}</small></div></div></td><td>${badge(tp[0], tp[1])}</td><td>${fxEsc(x.cidade || "\u2014")}</td><td>${badge(st[0], st[1])}</td><td class="num muted">${desde(x.criadoEm)}</td><td class="num">${fxAdmUsu.notas?.[x.uid]?.qtd ? "\u2605 " + fxNotaTxt(fxAdmUsu.notas[x.uid].media) : ""}</td><td style="color:var(--muted)">${ic2("dots", 18)}</td></tr>`;
     }).join("")}
         </tbody></table>` : '<p class="admin-subtle" style="padding:18px;text-align:center">Nenhum usu\xE1rio encontrado.</p>';
+    fxAdmCliEndLer(pagina).then((novo) => {
+      if (novo) fxAdmUsuRender();
+    });
     const pag = document.getElementById("fx-adm-usu-pag");
     if (pag) {
       const nums = [];
       for (let p = Math.max(1, fxAdmUsu.pagina - 2); p <= Math.min(totalPag, Math.max(1, fxAdmUsu.pagina - 2) + 4); p++) nums.push(p);
       pag.innerHTML = `<span>${lista.length ? `Mostrando ${num(ini + 1)}\u2013${num(ini + pagina.length)} de ${num(lista.length)}` : "Nenhum resultado"}</span>
-            <div class="flex" style="gap:6px"><button type="button" class="btn btn-sm btn-line" ${fxAdmUsu.pagina <= 1 ? "disabled" : ""} onclick="fxAdmUsuPagina(${fxAdmUsu.pagina - 1})">${ic("chevL", 16)}</button>
+            <div class="flex" style="gap:6px"><button type="button" class="btn btn-sm btn-line" ${fxAdmUsu.pagina <= 1 ? "disabled" : ""} onclick="fxAdmUsuPagina(${fxAdmUsu.pagina - 1})">${ic2("chevL", 16)}</button>
             ${nums.map((p) => `<button type="button" class="btn btn-sm ${p === fxAdmUsu.pagina ? "btn-dark" : "btn-line"}" onclick="fxAdmUsuPagina(${p})">${p}</button>`).join("")}
-            <button type="button" class="btn btn-sm btn-line" ${fxAdmUsu.pagina >= totalPag ? "disabled" : ""} onclick="fxAdmUsuPagina(${fxAdmUsu.pagina + 1})">${ic("chevR", 16)}</button></div>`;
+            <button type="button" class="btn btn-sm btn-line" ${fxAdmUsu.pagina >= totalPag ? "disabled" : ""} onclick="fxAdmUsuPagina(${fxAdmUsu.pagina + 1})">${ic2("chevR", 16)}</button></div>`;
     }
   }
   function fxAdmUsuAba(aba) {
@@ -16032,7 +16243,7 @@ ${xref}
     const g3 = document.getElementById("fx-adm-usu-gaveta");
     const x = fxAdmUsuLista().find((y) => y.uid === uid);
     if (!g3 || !x || !window.FX) return;
-    const { ic, badge, tile } = FX;
+    const { ic: ic2, badge, tile } = FX;
     const d = fxAdmUsu.dados || {};
     if (fxAdmUsu.notas?.[uid]?.qtd) {
       db.ref(`avaliacoes/${uid}`).orderByChild("em").limitToLast(5).once("value").then((snap) => {
@@ -16046,7 +16257,7 @@ ${xref}
     g3.dataset.uid = uid;
     const u = x.u;
     const num = (n) => Number(n || 0).toLocaleString("pt-BR");
-    const brl = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const brl2 = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     const st = x.online && !x.suspenso ? ["Online agora", "ok"] : fxAdmUsuStatus(x);
     const tp = FX_ADM_TIPO_TXT[x.tipo] || FX_ADM_TIPO_TXT.loja;
     const desdeTxt = x.criadoEm ? new Date(x.criadoEm).toLocaleDateString("pt-BR", { month: "short", year: "numeric" }).replace(". de ", "/").replace(" de ", "/").replace(".", "") : "";
@@ -16059,7 +16270,7 @@ ${xref}
     if (x.tipo === "entregador") {
       const ganhoMes = concl.filter((r) => Number(r.atualizadoEm || r.criadoEm || 0) >= mesIni.getTime()).reduce((a, r) => a + obterValorRepasseRota(r, r.distanciaTotal), 0);
       const entregas = concl.reduce((a, r) => a + Number(r.paradasConcluidas || r.totalParadas || 0), 0);
-      kpis = [["Entregas", num(entregas)], ["Ganho m\xEAs", brl(ganhoMes)], ["Aceita\xE7\xE3o", fxTaxaAceitacao(u)], ["Conclus\xE3o", fxTaxaConclusao(u)]];
+      kpis = [["Entregas", num(entregas)], ["Ganho m\xEAs", brl2(ganhoMes)], ["Aceita\xE7\xE3o", fxTaxaAceitacao(u)], ["Conclus\xE3o", fxTaxaConclusao(u)]];
     } else if (x.tipo === "loja") {
       const pacs = (d.pacotes || []).filter((p) => p.lojistaUid === uid);
       kpis = [["Pacotes", num(pacs.length)], ["Rotas", num(rotas.length)], ["Entregues", num(pacs.filter((p) => p.status === "ENTREGUE").length)]];
@@ -16070,7 +16281,7 @@ ${xref}
     const linhas = [
       ["WhatsApp", u.whatsapp ? fxAdmFone(u.whatsapp) : ""],
       ["E-mail", u.email || ""],
-      ["Cidade", x.cidade],
+      x.tipo === "cliente" ? null : ["Cidade", x.cidade],
       x.tipo === "loja" && u.nome && u.loja && u.nome !== u.loja ? ["Respons\xE1vel", u.nome] : null,
       x.tipo === "entregador" ? ["Ve\xEDculo", [u.veiculoModelo, u.veiculoPlaca].filter(Boolean).join(" \xB7 ") || u.veiculoTipo || ""] : null,
       x.tipo === "entregador" ? ["Chave Pix", pixMasc] : null
@@ -16083,40 +16294,45 @@ ${xref}
       const quando = Number(r.atualizadoEm || r.criadoEm || 0);
       return FX.row(tile("route", "brand"), `${fxEsc(String(r.id || "").slice(-6).toUpperCase())} \xB7 ${fxEsc(quem || "\u2014")}`, `${quando ? new Date(quando).toLocaleDateString("pt-BR") : "\u2014"} \xB7 ${num(r.paradasConcluidas)}/${num(r.totalParadas)} entregas`, `<span class="row-r">${badge(s2[0], s2[1])}</span>`);
     }).join("")}</div>` : '<p class="tiny muted">Nenhuma rota ainda.</p>';
-    const acaoStatus = x.suspenso ? `<button type="button" class="btn btn-md btn-primary" onclick="fxAdmUsuStatusMudar('${fxAspas(uid)}','ativo')">${ic("check", 18)} Reativar</button>` : `<button type="button" class="btn btn-md btn-danger" onclick="fxAdmUsuStatusMudar('${fxAspas(uid)}','suspenso')">${ic("lock", 18)} Suspender</button>`;
+    const acaoStatus = x.suspenso ? `<button type="button" class="btn btn-md btn-primary" onclick="fxAdmUsuStatusMudar('${fxAspas(uid)}','ativo')">${ic2("check", 18)} Reativar</button>` : `<button type="button" class="btn btn-md btn-danger" onclick="fxAdmUsuStatusMudar('${fxAspas(uid)}','suspenso')">${ic2("lock", 18)} Suspender</button>`;
     g3.innerHTML = `<div class="scrim" onclick="fxAdmUsuFechar()"></div>
     <div class="drawer" role="dialog" aria-label="Detalhe do usu\xE1rio">
-        <div class="flex between">${badge(st[0], st[1])}<button type="button" class="ab-btn" onclick="fxAdmUsuFechar()" aria-label="Fechar">${ic("x", 18)}</button></div>
+        <div class="flex between">${badge(st[0], st[1])}<button type="button" class="ab-btn" onclick="fxAdmUsuFechar()" aria-label="Fechar">${ic2("x", 18)}</button></div>
         <div class="flex mt20" style="gap:16px;align-items:center">${fxAdmUsuAvatar(x, 72)}<div style="min-width:0"><h2 class="h-md" style="margin:0">${fxEsc(x.nome)}</h2><div class="tiny muted">${tp[0]}${desdeTxt ? " \xB7 desde " + fxEsc(desdeTxt) : ""}</div><div class="flex mt8" style="gap:6px;flex-wrap:wrap">${fxAdmUsu.notas?.[uid]?.qtd ? badge(`\u2605 ${fxNotaTxt(fxAdmUsu.notas[uid].media)} \xB7 ${fxAdmUsu.notas[uid].qtd} ${fxAdmUsu.notas[uid].qtd === 1 ? "avalia\xE7\xE3o" : "avalia\xE7\xF5es"}`, "amber") : ""}${x.emAnalise ? badge("Documentos em an\xE1lise", "amber") : ""}</div></div></div>
         ${kpisHtml}
         <div id="fx-adm-usu-aval"></div>
         <div class="sec"><h2>${x.tipo === "entregador" ? "Contato e ve\xEDculo" : "Contato"}</h2></div>
         <div class="card">${linhas}</div>
+        ${x.tipo === "cliente" ? `<div id="fx-adm-cli-end">${fxAdmCliEnd[uid] === void 0 && u.whatsapp ? "" : fxAdmCliEndHtml(fxAdmCliEnd[uid])}</div>` : ""}
         ${x.tipo === "loja" ? `<div class="sec"><h2>Pre\xE7o e cr\xE9dito</h2></div>
         <div class="card"><div class="kv" style="align-items:center"><span>Pre\xE7o livre<br><small class="muted">Edita o frete; entregador recebe tudo, sem comiss\xE3o</small></span><button type="button" id="fx-adm-pl-btn" class="fx-moe-tg" role="switch" aria-checked="false" aria-label="Pre\xE7o livre" disabled onclick="fxAdmPrecoLivre('${fxAspas(uid)}')">${FX.toggle(false)}</button></div>
-        <div class="kv"><span>Saldo</span><b>${brl(u.financeiro?.saldo)}</b></div></div>
-        <button type="button" class="btn btn-md btn-line mt8" style="width:100%" onclick="fxAdmAdicionarCredito('${fxAspas(uid)}')">${ic("plus", 18)} Adicionar cr\xE9dito</button>` : ""}
+        <div class="kv"><span>Saldo</span><b>${brl2(u.financeiro?.saldo)}</b></div></div>
+        <button type="button" class="btn btn-md btn-line mt8" style="width:100%" onclick="fxAdmAdicionarCredito('${fxAspas(uid)}')">${ic2("plus", 18)} Adicionar cr\xE9dito</button>` : ""}
         ${x.tipo === "loja" ? fxAdmCancelamentosHtml(u) : ""}
         ${x.tipo === "entregador" ? fxAdmFaltasHtml(uid, u) : ""}
         ${x.tipo === "loja" || x.tipo === "entregador" ? `<div class="sec"><h2>\xDAltimas rotas</h2></div>${rotasHtml}` : ""}
-        <div class="btns mt20"><button type="button" class="btn btn-md btn-line" onclick="fxAdmMensagem('${fxAspas(uid)}')">${ic("chat", 18)} Mensagem</button>${x.tipo === "master" ? "" : acaoStatus}</div>
-        ${u.email ? `<button type="button" class="btn btn-md btn-ghost mt8" style="width:100%" onclick="enviarResetSenhaMaster('${fxAspas(u.email)}')">${ic("key", 18)} Enviar link de nova senha</button>` : ""}
+        <div class="btns mt20"><button type="button" class="btn btn-md btn-line" onclick="fxAdmMensagem('${fxAspas(uid)}')">${ic2("chat", 18)} Mensagem</button>${x.tipo === "master" ? "" : acaoStatus}</div>
+        ${u.email ? `<button type="button" class="btn btn-md btn-ghost mt8" style="width:100%" onclick="enviarResetSenhaMaster('${fxAspas(u.email)}')">${ic2("key", 18)} Enviar link de nova senha</button>` : ""}
     </div>`;
     if (x.tipo === "loja") fxAdmPrecoLivrePintar(uid);
+    if (x.tipo === "cliente") fxAdmCliEndLer([x]).then(() => {
+      const box = document.getElementById("fx-adm-cli-end");
+      if (box && g3.dataset.uid === uid && fxAdmCliEnd[uid] !== void 0) box.innerHTML = fxAdmCliEndHtml(fxAdmCliEnd[uid]);
+    });
   }
   async function fxAdmPrecoLivrePintar(uid) {
     const b = document.getElementById("fx-adm-pl-btn");
     if (!b) return;
-    let ligado = false;
+    let ligado2 = false;
     try {
-      ligado = (await db.ref(`lojasPrecoLivre/${uid}`).once("value")).val() === true;
+      ligado2 = (await db.ref(`lojasPrecoLivre/${uid}`).once("value")).val() === true;
     } catch (_) {
       b.title = "Publique as regras do banco para usar";
       return;
     }
-    b.dataset.on = ligado ? "1" : "";
-    b.setAttribute("aria-checked", String(ligado));
-    b.innerHTML = FX.toggle(ligado);
+    b.dataset.on = ligado2 ? "1" : "";
+    b.setAttribute("aria-checked", String(ligado2));
+    b.innerHTML = FX.toggle(ligado2);
     b.disabled = false;
   }
   async function fxAdmPrecoLivre(uid) {
@@ -16398,8 +16614,8 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
       return desde > 0 && agoraAlerta - desde > 2 * 60 * 60 * 1e3;
     });
     const setText = (id, txt) => {
-      const el = document.getElementById(id);
-      if (el) el.innerText = txt;
+      const el2 = document.getElementById(id);
+      if (el2) el2.innerText = txt;
     };
     setText("adm-total-lojas", lojas);
     setText("adm-ativas-lojas", `Ativos agora: ${ativosL}`);
@@ -16519,8 +16735,8 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
     fxAdmUsuRender();
   }
   function filtrarAdminUsuariosPorTipo(tipo, btn) {
-    document.querySelectorAll("#admin-nav-submenu-users .admin-nav-subitem").forEach((el) => {
-      el.classList.toggle("active", el === btn);
+    document.querySelectorAll("#admin-nav-submenu-users .admin-nav-subitem").forEach((el2) => {
+      el2.classList.toggle("active", el2 === btn);
     });
     fxAdmUsu.aba = tipo || "todos";
     fxAdmUsu.pagina = 1;
@@ -16642,14 +16858,14 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
     if (!adminChartsState || typeof Chart === "undefined") return;
     const dias = adminChartsState.diasSerie || [];
     const cor = serieAtiva === "criados" ? "#7c3aed" : "#2563eb";
-    const dados = dias.map((d) => serieAtiva === "criados" ? d.criados : d.entregues);
+    const dados2 = dias.map((d) => serieAtiva === "criados" ? d.criados : d.entregues);
     const cfg = {
       type: "line",
       data: {
         labels: dias.map((d) => d.label),
         datasets: [{
           label: serieAtiva === "criados" ? "Envios criados" : "Entregas",
-          data: dados,
+          data: dados2,
           borderColor: cor,
           backgroundColor: cor + "22",
           fill: true,
@@ -16726,8 +16942,8 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
     if (!adminChartsState) return;
     const g3 = adminChartsState.ganhos || { hoje: 0, semana: 0, mes: 0, total: 0 };
     const setTxt = (id, valor) => {
-      const el = document.getElementById(id);
-      if (el) el.innerText = precoParaMoeda(valor);
+      const el2 = document.getElementById(id);
+      if (el2) el2.innerText = precoParaMoeda(valor);
     };
     setTxt("adm-ganhos-hoje-mini", g3.hoje);
     setTxt("adm-ganhos-hoje", g3.hoje);
@@ -16780,10 +16996,10 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
     }
   }
   function renderRankingGanhosAdmin() {
-    const el = document.getElementById("adm-ranking-ganhos-lojistas");
-    if (!el || !adminChartsState) return;
+    const el2 = document.getElementById("adm-ranking-ganhos-lojistas");
+    if (!el2 || !adminChartsState) return;
     const lista = adminChartsState.rankingGanhosLojistas || [];
-    el.innerHTML = lista.length ? lista.map((l, i) => `<li><span>${i + 1}. ${escaparHtmlMarketplace(l.nome)}</span><b>${precoParaMoeda(l.ganhos)}</b></li>`).join("") : '<li class="admin-rank-empty">Sem rotas conclu\xEDdas ainda.</li>';
+    el2.innerHTML = lista.length ? lista.map((l, i) => `<li><span>${i + 1}. ${escaparHtmlMarketplace(l.nome)}</span><b>${precoParaMoeda(l.ganhos)}</b></li>`).join("") : '<li class="admin-rank-empty">Sem rotas conclu\xEDdas ainda.</li>';
   }
   var fxMoeAnalise = { n: 0, em: 0 };
   function renderAlertasAdmin() {
@@ -17052,11 +17268,11 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
       if (c.ent(x)) ents.set(c.ent(x), x.entregadorNome || "Entregador");
     });
     const monta = (campo, titulo2, mapa) => {
-      const el = fxLstEl(k, campo);
-      if (!el) return;
+      const el2 = fxLstEl(k, campo);
+      if (!el2) return;
       if (s[campo] && !mapa.has(s[campo])) s[campo] = "";
-      el.innerHTML = `<option value="">${titulo2}</option>` + [...mapa].sort((a, b) => String(a[1]).localeCompare(String(b[1]), "pt-BR")).map(([v, r]) => `<option value="${fxEsc(v)}">${fxEsc(r)}</option>`).join("");
-      el.value = s[campo];
+      el2.innerHTML = `<option value="">${titulo2}</option>` + [...mapa].sort((a, b) => String(a[1]).localeCompare(String(b[1]), "pt-BR")).map(([v, r]) => `<option value="${fxEsc(v)}">${fxEsc(r)}</option>`).join("");
+      el2.value = s[campo];
     };
     monta("loja", "Todas as lojas", lojas);
     monta("cidade", "Todas as cidades", cidades);
@@ -17089,10 +17305,10 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
     const seta = (o) => s.ord === o ? `<span class="fx-lst-seta${s.asc ? " asc" : ""}">${FX.ic("chevD", 12)}</span>` : "";
     const th = c.colunas.map(([r, cls, o]) => `<th class="${cls || ""}">${o ? `<button type="button" onclick="fxLstOrdenar('${k}','${o}')" title="Ordenar por ${r.toLowerCase()}">${r}${seta(o)}</button>` : r}</th>`).join("");
     const filtrado = s.aba !== "todas" || fxLstTemFiltro(s);
-    const abrir2 = `tabindex="0" onclick="fxLstAbrir('${k}', this.dataset.k)" onkeydown="if(event.key==='Enter'){fxLstAbrir('${k}', this.dataset.k)}"`;
-    box.innerHTML = vis.length && noMapa ? vis.map((x) => `<div class="fx-lst-cartao${c.chave(x) === s.sel ? " on" : ""}" data-k="${fxEsc(c.chave(x))}" ${abrir2}>${c.cartao(x)}</div>`).join("") : vis.length ? `<table class="tbl"><thead><tr>${th}</tr></thead><tbody>${vis.map((x) => {
+    const abrir3 = `tabindex="0" onclick="fxLstAbrir('${k}', this.dataset.k)" onkeydown="if(event.key==='Enter'){fxLstAbrir('${k}', this.dataset.k)}"`;
+    box.innerHTML = vis.length && noMapa ? vis.map((x) => `<div class="fx-lst-cartao${c.chave(x) === s.sel ? " on" : ""}" data-k="${fxEsc(c.chave(x))}" ${abrir3}>${c.cartao(x)}</div>`).join("") : vis.length ? `<table class="tbl"><thead><tr>${th}</tr></thead><tbody>${vis.map((x) => {
       const ch = c.chave(x);
-      return `<tr class="${ch === s.sel ? "on" : ""}" data-k="${fxEsc(ch)}" ${abrir2}>${c.linha(x).map(([h, cls]) => `<td class="${cls || ""}">${h}</td>`).join("")}</tr>`;
+      return `<tr class="${ch === s.sel ? "on" : ""}" data-k="${fxEsc(ch)}" ${abrir3}>${c.linha(x).map(([h, cls]) => `<td class="${cls || ""}">${h}</td>`).join("")}</tr>`;
     }).join("")}</tbody></table>` : `<div class="fx-lst-vazio">${filtrado && (s.lista || []).length ? `<b>Nada encontrado com esses filtros.</b><button type="button" class="btn btn-sm btn-line" onclick="fxLstLimpar('${k}')">Limpar filtros</button>` : c.vazio}</div>`;
     const pag = fxLstEl(k, noMapa ? "pagmapa" : "pag");
     if (pag) {
@@ -17168,8 +17384,8 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
   function fxLstZerar(k, termo = "") {
     Object.assign(FX_LST[k].s, { termo, per: "", de: "", ate: "", loja: "", cidade: "", ent: "", aba: "todas", ord: "", asc: false, pagina: 1, sel: "" });
     ["per", "loja", "cidade", "ent", "de", "ate"].forEach((f) => {
-      const el = fxLstEl(k, f);
-      if (el) el.value = "";
+      const el2 = fxLstEl(k, f);
+      if (el2) el2.value = "";
     });
     const busca = fxLstEl(k, "termo");
     if (busca) busca.value = termo;
@@ -17182,7 +17398,7 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
     const c = FX_LST[k];
     if (chave === c.s.sel) chave = "";
     c.s.sel = chave;
-    document.querySelectorAll(`#${c.box} [data-k], #fx-lst-${k}-cards [data-k]`).forEach((el) => el.classList.toggle("on", el.dataset.k === chave));
+    document.querySelectorAll(`#${c.box} [data-k], #fx-lst-${k}-cards [data-k]`).forEach((el2) => el2.classList.toggle("on", el2.dataset.k === chave));
     fxLstGaveta(k);
   }
   function fxLstFechar(k) {
@@ -17199,8 +17415,8 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
     const x = s.sel && (s.lista || []).find((y) => c.chave(y) === s.sel);
     if (noMapa) {
       ["cards", "pagmapa"].forEach((f) => {
-        const el = fxLstEl(k, f);
-        if (el) el.hidden = !!x;
+        const el2 = fxLstEl(k, f);
+        if (el2) el2.hidden = !!x;
       });
       g3.innerHTML = x ? `<div class="fx-lst-gav-topo"><button type="button" class="btn btn-sm btn-line" onclick="fxLstFechar('${k}')">${FX.ic("chevL", 16)} Voltar</button></div><div class="fx-lst-gav-corpo">${c.detalhe(x, true)}</div>` : "";
       if (!x) s.sel = "";
@@ -17472,8 +17688,8 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
   function fxSaqDigitar(k, v) {
     const id = String(v).replace(/\s/g, "").replace(/^e/, "E");
     fxSaq.rasc[k] = { ...fxSaq.rasc[k] || {}, e2e: id };
-    const el = document.getElementById("fx-saq-e2e-ok");
-    if (el) el.innerHTML = fxSaqIdInfo(id, fxSaqDe(k));
+    const el2 = document.getElementById("fx-saq-e2e-ok");
+    if (el2) el2.innerHTML = fxSaqIdInfo(id, fxSaqDe(k));
   }
   function fxSaqAnexar(k, input) {
     const a = input.files?.[0];
@@ -17516,29 +17732,29 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
   function fxSaqEmpresa() {
     fxSaqEmpresaFechar();
     const e = fxSaq.empresa || {};
-    const el = document.createElement("div");
-    el.className = "fxs fx-saq-emp";
+    const el2 = document.createElement("div");
+    el2.className = "fxs fx-saq-emp";
     const campo = (id, r, v, ph, extra = "") => `<label class="fld"><span class="fld-l">${r}</span><span class="inp"><input type="text" id="fx-saq-emp-${id}" value="${fxEsc(v || "")}" placeholder="${ph}" autocomplete="off" ${extra}></span></label>`;
-    el.innerHTML = `<form class="fx-saq-emp-cx" role="dialog" aria-modal="true" aria-label="Quem paga os saques" novalidate>
+    el2.innerHTML = `<form class="fx-saq-emp-cx" role="dialog" aria-modal="true" aria-label="Quem paga os saques" novalidate>
         <header>${FX.tile("wallet", "brand")}<div><h2>Quem paga os saques</h2><p>Dados da conta de onde sai o Pix. Aparecem no comprovante.</p></div><button type="button" class="ab-btn" data-fechar aria-label="Fechar">${FX.ic("x", 18)}</button></header>
         <main>${campo("nome", "Nome ou raz\xE3o social", e.nome, "Como est\xE1 no banco", 'maxlength="80"')}
             <div class="fx-saq-emp-dois">${campo("documento", "CPF ou CNPJ", fxDocMascara(e.documento), "000.000.000-00", 'inputmode="numeric" maxlength="18"')}${campo("banco", "Banco", e.banco, "Ex.: Bradesco", 'maxlength="60"')}</div></main>
         <footer><button type="button" class="btn btn-md btn-line" data-fechar>Cancelar</button><button type="submit" class="btn btn-md btn-primary">Salvar</button></footer>
     </form>`;
-    el.addEventListener("mousedown", (ev) => {
-      if (ev.target === el) fxSaqEmpresaFechar();
+    el2.addEventListener("mousedown", (ev) => {
+      if (ev.target === el2) fxSaqEmpresaFechar();
     });
-    el.querySelectorAll("[data-fechar]").forEach((b) => b.addEventListener("click", fxSaqEmpresaFechar));
-    el.querySelector("form").addEventListener("submit", (ev) => {
+    el2.querySelectorAll("[data-fechar]").forEach((b) => b.addEventListener("click", fxSaqEmpresaFechar));
+    el2.querySelector("form").addEventListener("submit", (ev) => {
       ev.preventDefault();
       fxSaqEmpresaSalvar();
     });
-    el.querySelector("#fx-saq-emp-documento").addEventListener("input", (ev) => {
+    el2.querySelector("#fx-saq-emp-documento").addEventListener("input", (ev) => {
       ev.target.value = fxDocMascara(ev.target.value);
     });
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
     document.addEventListener("keydown", fxSaqEmpresaTecla, true);
-    el.querySelector("#fx-saq-emp-nome").focus({ preventScroll: true });
+    el2.querySelector("#fx-saq-emp-nome").focus({ preventScroll: true });
   }
   async function fxSaqEmpresaSalvar() {
     const v = (id) => document.getElementById("fx-saq-emp-" + id).value.trim();
@@ -17694,8 +17910,8 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
     const mes = v === "mes";
     document.querySelectorAll("#fx-adm-fin-abas button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
     [["fx-adm-fin", !saq && !mes], ["fx-adm-fin-acoes", !saq && !mes], ["fx-adm-mes", mes], ["fx-saq-pagina", saq], ["fx-lst-saq-gaveta", saq]].forEach(([id, on]) => {
-      const el = document.getElementById(id);
-      if (el) el.style.display = on ? "" : "none";
+      const el2 = document.getElementById(id);
+      if (el2) el2.style.display = on ? "" : "none";
     });
     if (mes) fxMesRender();
     if (!saq) return;
@@ -17711,7 +17927,7 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
   }
   function fxAdmPedDetalhe(l) {
     const kv = (a, b) => `<div class="kv"><span>${a}</span><b>${b}</b></div>`;
-    const brl = (v) => v > 0 ? precoParaMoeda(v) : "\u2014";
+    const brl2 = (v) => v > 0 ? precoParaMoeda(v) : "\u2014";
     const ops = [["PACOTE_NOVO", "Novo"], ["BUSCANDO", "Buscando"], ["EM_ROTA", "Em rota"], ["ENTREGUE", "Entregue"], ["CANCELADO", "Cancelado"]].map(([v, r]) => `<option value="${v}"${v === l.status ? " selected" : ""}>${r}</option>`).join("");
     const uid = fxEsc(fxAspas(l.lojistaUid));
     const id = fxEsc(fxAspas(l.id));
@@ -17727,8 +17943,8 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
             ${kv("Servi\xE7o", fxEsc([fxServicoNome(l.servico), l.veiculo].filter(Boolean).join(" \xB7 ") || "\u2014"))}
             ${kv("Tamanho", fxEsc(l.tamanho || "\u2014"))}
             ${kv("Dist\xE2ncia", l.distanciaKm > 0 ? l.distanciaKm.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " km" : "\u2014")}
-            ${kv("Frete", brl(l.valorFrete))}
-            ${kv("Valor do conte\xFAdo", brl(l.valorConteudo))}
+            ${kv("Frete", brl2(l.valorFrete))}
+            ${kv("Valor do conte\xFAdo", brl2(l.valorConteudo))}
             ${l.descricao ? kv("Descri\xE7\xE3o", fxEsc(l.descricao)) : ""}
         </div>
         <div class="fx-adm-rotas-acoes">
@@ -18037,7 +18253,7 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
       const wp = (p) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } });
       fxAdmTrajetos.set(k, fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Goog-Api-Key": GOOGLE_MAPS_KEY, "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline" },
+        headers: { "Content-Type": "application/json", "X-Goog-Api-Key": GOOGLE_MAPS_KEY2, "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline" },
         body: JSON.stringify({ origin: wp(a), destination: wp(b), travelMode: "DRIVE", routingPreference: "TRAFFIC_UNAWARE", languageCode: "pt-BR", units: "METRIC" })
       }).then((r) => r.ok ? r.json() : null).then((j) => {
         const r = j?.routes?.[0];
@@ -18106,10 +18322,10 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
     }, 50);
   }
   function fxAdmMapaInfo(html) {
-    const el = document.getElementById("fx-adm-mapa-info");
-    if (el) {
-      el.innerHTML = html || "";
-      el.hidden = !html;
+    const el2 = document.getElementById("fx-adm-mapa-info");
+    if (el2) {
+      el2.innerHTML = html || "";
+      el2.hidden = !html;
     }
   }
   function fxAdmMapaParar() {
@@ -18263,9 +18479,9 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
   function fxAdmMapaMarcarParada() {
     const r = fxAdmMapa.rota;
     const id = r ? fxAdmRotaDestino(r)?.id : "";
-    document.querySelectorAll("#fx-lst-rot-detmapa [data-parada]").forEach((el) => {
-      el.classList.toggle("on", el.dataset.parada === id);
-      el.setAttribute("aria-pressed", el.dataset.parada === id);
+    document.querySelectorAll("#fx-lst-rot-detmapa [data-parada]").forEach((el2) => {
+      el2.classList.toggle("on", el2.dataset.parada === id);
+      el2.setAttribute("aria-pressed", el2.dataset.parada === id);
     });
   }
   function fxAdmMapaParada(id) {
@@ -18484,8 +18700,8 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
       if (cab) cab.innerHTML = `<div class="flex" style="gap:12px;align-items:center">${FX.tile("x", "danger")}<div class="grow" style="min-width:0"><b style="display:block;font-size:17px">Rota cancelada</b>${[fxDataHoraBr(Number(em) || 0), kmMin, ent ? `Entregador: ${ent}` : ""].filter(Boolean).map((t) => `<small class="tiny muted" style="display:block">${fxEsc(t)}</small>`).join("")}</div></div>`;
     };
     ["fx-rd-problemas", "fx-rd-prog"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.innerHTML = "";
+      const el2 = document.getElementById(id);
+      if (el2) el2.innerHTML = "";
     });
     pintarCab(rota.atualizadoEm);
     if (info) info.innerText = "";
@@ -18532,21 +18748,21 @@ ${x.pago ? "O registro fica travado" : "O valor sai da carteira do usu\xE1rio e 
   function fxRdAlternar(i) {
     const det = document.getElementById("fx-rd-det-" + i);
     if (!det) return;
-    const abrir2 = det.classList.contains("hidden");
-    det.classList.toggle("hidden", !abrir2);
+    const abrir3 = det.classList.contains("hidden");
+    det.classList.toggle("hidden", !abrir3);
     const item = document.getElementById("fx-rd-i-" + i);
     if (item) {
-      item.classList.toggle("aberto", abrir2);
-      item.querySelector("[aria-expanded]")?.setAttribute("aria-expanded", String(abrir2));
+      item.classList.toggle("aberto", abrir3);
+      item.querySelector("[aria-expanded]")?.setAttribute("aria-expanded", String(abrir3));
     }
   }
   function fxRdResumo(forcar) {
     const box = document.getElementById("fx-rd-resumo");
     if (!box) return;
-    const abrir2 = typeof forcar === "boolean" ? forcar : box.classList.contains("hidden");
-    box.classList.toggle("hidden", !abrir2);
-    box.parentElement?.classList.toggle("aberto", abrir2);
-    document.getElementById("fx-rd-resumo-btn")?.setAttribute("aria-expanded", String(abrir2));
+    const abrir3 = typeof forcar === "boolean" ? forcar : box.classList.contains("hidden");
+    box.classList.toggle("hidden", !abrir3);
+    box.parentElement?.classList.toggle("aberto", abrir3);
+    document.getElementById("fx-rd-resumo-btn")?.setAttribute("aria-expanded", String(abrir3));
   }
   function fxRdResumoCab() {
     const t = (id) => (document.getElementById(id)?.innerText || "").trim();
@@ -18795,12 +19011,12 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     container.innerHTML = rotaPendentesCache.map((pacote) => {
       const selecionado = rotaSelecaoIds.has(pacote.id);
       const cidade = pacote.cidade || "Sem cidade";
-      const coleta = pacote.tipoFluxo === "coleta_reversa" ? FX.badge("Coleta", "blue") : "";
+      const coleta2 = pacote.tipoFluxo === "coleta_reversa" ? FX.badge("Coleta", "blue") : "";
       return `
             <button type="button" class="fx-pend row rota-pending-item ${selecionado ? "selected" : ""}" data-nome="${fxEsc(pacote.destinatario)}" data-cidade="${fxEsc(cidade)}" data-frete="${precoParaMoeda(pacote.valorFrete || 0)}" data-veiculo="${fxEsc(pacote.veiculo || "")}" onclick="togglePacoteRota('${fxAspas(pacote.id)}')">
                 <span class="check ${selecionado ? "on" : ""}">${FX.ic("check", 14)}</span>
                 <div class="row-m"><b>${fxEsc(pacote.destinatario)}</b><small>${fxEsc(cidade)} \xB7 <span class="mono" style="font-size:12px">#${fxEsc(pacote.codigo)}</span> \xB7 ${fxEsc(pacote.veiculo || "")}</small></div>
-                <div class="row-r"><span class="num">${precoParaMoeda(pacote.valorFrete || 0)}</span><span class="flex" style="gap:4px">${coleta}${FX.badge(pacote.flash ? "Flash" : "Start", pacote.flash ? "amber" : "brand")}</span></div>
+                <div class="row-r"><span class="num">${precoParaMoeda(pacote.valorFrete || 0)}</span><span class="flex" style="gap:4px">${coleta2}${FX.badge(pacote.flash ? "Flash" : "Start", pacote.flash ? "amber" : "brand")}</span></div>
             </button>
         `;
     }).join("");
@@ -18841,14 +19057,14 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       return;
     }
     const base2 = rotaPendentesCache.find((p) => rotaSelecaoIds.has(p.id)) || rotaPendentesCache[0];
-    const coleta = base2.tipoFluxo === "coleta_reversa";
+    const coleta2 = base2.tipoFluxo === "coleta_reversa";
     const cidades = new Set(rotaPendentesCache.filter((p) => rotaSelecaoIds.has(p.id)).map((p) => normalizarCidadeRota(p.cidade)).filter(Boolean));
     let ficouDeFora = 0;
     let acimaDoMax = 0;
     rotaPendentesCache.forEach((p) => {
       if (rotaSelecaoIds.has(p.id)) return;
       const cid = normalizarCidadeRota(p.cidade);
-      const cabe = p.flash === base2.flash && p.tipoFluxo === "coleta_reversa" === coleta && (!cid || cidades.has(cid) || cidades.size < fxRotaCidadesMax());
+      const cabe = p.flash === base2.flash && p.tipoFluxo === "coleta_reversa" === coleta2 && (!cid || cidades.has(cid) || cidades.size < fxRotaCidadesMax());
       if (!cabe) {
         ficouDeFora++;
         return;
@@ -18924,8 +19140,8 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     step3.classList.toggle("hidden", rotaModalStep !== 3);
     const fxSoSaldo = rotaModalStep === 2 && !!rotaDraftAtual && Number(rotaDraftAtual.totalFrete) > 0 && Number(rotaDraftAtual.valorRestantePix) <= 0;
     ["fx-rota-pix-opt", "fx-rota-pix-box"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.style.display = fxSoSaldo ? "none" : "";
+      const el2 = document.getElementById(id);
+      if (el2) el2.style.display = fxSoSaldo ? "none" : "";
     });
     btn.style.display = fxSoSaldo ? "none" : "";
     fxPintarResumoSaldoRota(fxSoSaldo);
@@ -18955,14 +19171,14 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     }
   }
   async function chamarPaymentsProxy(caminho, payload, conta = auth.currentUser) {
-    if (!FLEXA_PAYMENTS_PROXY_URL) {
+    if (!FLEXA_PAYMENTS_PROXY_URL2) {
       throw new Error("Endpoint de pagamento (FLEXA_PAYMENTS_PROXY_URL) n\xE3o configurado.");
     }
     if (!conta) {
       throw new Error("Sess\xE3o expirada. Fa\xE7a login novamente.");
     }
     const idToken = await conta.getIdToken();
-    const resp = await fetch(FLEXA_PAYMENTS_PROXY_URL + caminho, {
+    const resp = await fetch(FLEXA_PAYMENTS_PROXY_URL2 + caminho, {
       method: "POST",
       headers: {
         "Authorization": "Bearer " + idToken,
@@ -19008,7 +19224,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     const resp = await fetch("https://api.mercadopago.com/v1/payments", {
       method: "POST",
       headers: {
-        "Authorization": "Bearer " + FLEXA_MP_TEST_TOKEN,
+        "Authorization": "Bearer " + FLEXA_MP_TEST_TOKEN2,
         "Content-Type": "application/json",
         "X-Idempotency-Key": gerarIdempotencyKeyTesteLocal()
       },
@@ -19043,7 +19259,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
   }
   async function consultarPagamentoPixTesteClienteLocal(paymentId) {
     const resp = await fetch("https://api.mercadopago.com/v1/payments/" + paymentId, {
-      headers: { "Authorization": "Bearer " + FLEXA_MP_TEST_TOKEN }
+      headers: { "Authorization": "Bearer " + FLEXA_MP_TEST_TOKEN2 }
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
@@ -19063,12 +19279,12 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
       throw new Error("Rota sem pacotes selecionados.");
     }
     let data;
-    if (FLEXA_PAYMENTS_PROXY_URL) {
+    if (FLEXA_PAYMENTS_PROXY_URL2) {
       data = await chamarPaymentsProxy("/create-pix", {
         tenantId: uid,
         ...fxDadosPagarRota(rotaDraft)
       });
-    } else if (FLEXA_MP_TEST_TOKEN) {
+    } else if (FLEXA_MP_TEST_TOKEN2) {
       data = await criarPagamentoPixTesteClienteLocal(rotaDraft);
     } else {
       throw new Error("Pagamento n\xE3o configurado: defina FLEXA_PAYMENTS_PROXY_URL (produ\xE7\xE3o) ou FLEXA_MP_TEST_TOKEN (s\xF3 teste local) no index.html.");
@@ -19090,8 +19306,8 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
   async function consultarPagamentoPixMercadoPago(paymentId, simular = false) {
     const uid = getUsuarioIdAtual();
     if (!uid || !paymentId) return null;
-    if (!FLEXA_PAYMENTS_PROXY_URL && !FLEXA_MP_TEST_TOKEN) return null;
-    const data = FLEXA_PAYMENTS_PROXY_URL ? await chamarPaymentsProxy("/check-pix", { tenantId: uid, paymentId, ...simular ? { simular: true } : {} }) : await consultarPagamentoPixTesteClienteLocal(paymentId);
+    if (!FLEXA_PAYMENTS_PROXY_URL2 && !FLEXA_MP_TEST_TOKEN2) return null;
+    const data = FLEXA_PAYMENTS_PROXY_URL2 ? await chamarPaymentsProxy("/check-pix", { tenantId: uid, paymentId, ...simular ? { simular: true } : {} }) : await consultarPagamentoPixTesteClienteLocal(paymentId);
     return {
       status: data?.status || "pending",
       statusDetail: data?.statusDetail || "",
@@ -19111,7 +19327,7 @@ Quando o entregador chegar, informe este c\xF3digo pra confirmar: ${codigoConfir
     const resp = await fetch("https://api.mercadopago.com/v1/payments", {
       method: "POST",
       headers: {
-        "Authorization": "Bearer " + FLEXA_MP_TEST_TOKEN,
+        "Authorization": "Bearer " + FLEXA_MP_TEST_TOKEN2,
         "Content-Type": "application/json",
         "X-Idempotency-Key": gerarIdempotencyKeyTesteLocal()
       },
@@ -19491,7 +19707,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       }
     }
     rotaDraftAtual.saldoDisponivelNoMomento = saldoAtualLive;
-    const podeAplicarCreditoParcial = !FLEXA_PAYMENTS_PROXY_URL;
+    const podeAplicarCreditoParcial = !FLEXA_PAYMENTS_PROXY_URL2;
     const creditoAplicavel = podeAplicarCreditoParcial ? Math.max(0, Math.min(saldoAtualLive, rotaDraftAtual.totalFrete)) : saldoAtualLive >= rotaDraftAtual.totalFrete ? rotaDraftAtual.totalFrete : 0;
     const valorRestantePix = Number((rotaDraftAtual.totalFrete - creditoAplicavel).toFixed(2));
     rotaDraftAtual.creditoCarteiraAplicado = creditoAplicavel;
@@ -19717,12 +19933,12 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   <path d="M62 250h44l-6-36H68z" fill="#fff"/><path d="M84 214c-4-30-26-36-36-34 2 18 14 34 36 34Zm0 0c0-34 18-48 32-50 4 22-8 46-32 50Zm0 0c-6-26 0-44 4-56 10 16 10 40-4 56Z" fill="#1f8a5b"/></svg>`;
   function fxClaInicioHtml(voltarFecha) {
     const p = fxCla.passo;
-    const ic = FX.ic;
-    const olho = (id) => `<button type="button" class="fx-cla-olho" onclick="fxClaOlho('${id}', this)" aria-label="Mostrar senha">${ic("eye", 20)}</button>`;
+    const ic2 = FX.ic;
+    const olho = (id) => `<button type="button" class="fx-cla-olho" onclick="fxClaOlho('${id}', this)" aria-label="Mostrar senha">${ic2("eye", 20)}</button>`;
     const campo = (rot, id, attrs, extra = "") => `<label class="fx-cla-campo"><span>${rot}</span><div><input id="${id}" ${attrs}>${extra}</div></label>`;
     const fone = campo("WhatsApp com DDD", "fx-cla-fone", `type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 98765-4321" value="${fxEsc(fxClaFoneTxt(fxCla.fone))}" oninput="this.value=fxClaFoneTxt(this.value)"`);
     const botao = (t) => `<button type="submit" class="fx-cla-ir">${t}</button>`;
-    const numero = `<button type="button" class="fx-cla-num" onclick="fxClaVoltar()">${ic("phone", 16)}<b>${fxClaFoneTxt(fxCla.fone)}</b><span>Trocar</span></button>`;
+    const numero = `<button type="button" class="fx-cla-num" onclick="fxClaVoltar()">${ic2("phone", 16)}<b>${fxClaFoneTxt(fxCla.fone)}</b><span>Trocar</span></button>`;
     const passos = {
       fone: () => `<h1>Sua encomenda come\xE7a aqui</h1><p>Digite o WhatsApp que voc\xEA passou para a loja. Ele mostra seus pedidos de todas elas.</p>${fone}${botao("Continuar")}
             <p class="fx-cla-dica">Primeira vez? Sua conta nasce quando uma loja envia um pedido para voc\xEA.</p>`,
@@ -19732,41 +19948,41 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       convite: () => `<h1>Falta s\xF3 criar sua senha</h1><p>Abra o link que a loja mandou no WhatsApp deste n\xFAmero. Ele entra direto e pede a sua senha.</p>${numero}
             <p class="fx-cla-dica">N\xE3o achou ou o link venceu? Pe\xE7a para a loja reenviar o convite. Ele vale 7 dias.</p>`
     };
-    const volta = voltarFecha || p !== "fone" ? `<button type="button" class="fx-cla-volta" onclick="fxClaVoltar()" aria-label="Voltar">${ic("chevL", 22)}</button>` : "";
+    const volta = voltarFecha || p !== "fone" ? `<button type="button" class="fx-cla-volta" onclick="fxClaVoltar()" aria-label="Voltar">${ic2("chevL", 22)}</button>` : "";
     return `<div class="fx-cla" data-passo="${p}"><div class="fx-cla-cena">${FX_CLA_CENA}${volta}</div>
         <form class="fx-cla-folha" novalidate onsubmit="event.preventDefault();fxClaEnviar()">${passos[p]()}
         <div class="fx-cla-erro" id="fx-cla-erro" role="alert">${fxEsc(fxCla.aviso)}</div></form></div>`;
   }
   function fxClaPintar(foco) {
     const pagina = document.querySelector(".fx-cla-pagina");
-    const folha = document.getElementById("fx-cla");
+    const folha2 = document.getElementById("fx-cla");
     if (pagina) {
       pagina.innerHTML = fxClaInicioHtml(false);
-      if (folha) folha.innerHTML = "";
-    } else if (folha) {
-      folha.classList.remove("hidden");
-      folha.innerHTML = fxClaInicioHtml(true);
+      if (folha2) folha2.innerHTML = "";
+    } else if (folha2) {
+      folha2.classList.remove("hidden");
+      folha2.innerHTML = fxClaInicioHtml(true);
     }
     if (foco) document.querySelector(".fx-cla input:not([type=checkbox])")?.focus();
   }
-  function fxClaIr(passo, dados = {}) {
-    Object.assign(fxCla, { aviso: "", ...dados, passo });
+  function fxClaIr(passo, dados2 = {}) {
+    Object.assign(fxCla, { aviso: "", ...dados2, passo });
     fxClaPintar(true);
   }
   function fxClaErro(txt, id, ok = false) {
-    const el = document.getElementById("fx-cla-erro");
-    if (el) {
-      el.textContent = txt;
-      el.classList.toggle("ok", ok);
+    const el2 = document.getElementById("fx-cla-erro");
+    if (el2) {
+      el2.textContent = txt;
+      el2.classList.toggle("ok", ok);
     }
     document.querySelectorAll(".fx-cla-campo").forEach((c) => c.classList.toggle("erro", !!id && !!c.querySelector("#" + id)));
     if (id) document.getElementById(id)?.focus();
   }
   function fxClaOlho(id, btn) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const ver = el.type === "password";
-    el.type = ver ? "text" : "password";
+    const el2 = document.getElementById(id);
+    if (!el2) return;
+    const ver = el2.type === "password";
+    el2.type = ver ? "text" : "password";
     btn.classList.toggle("on", ver);
     btn.setAttribute("aria-label", ver ? "Esconder senha" : "Mostrar senha");
   }
@@ -19822,14 +20038,14 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   async function fxClaEntrar(email, senha) {
     const auth2 = obterClienteAuth();
     const cred = await auth2.signInWithEmailAndPassword(email, senha);
-    const dados = (await obterClienteDb().ref("usuarios/" + cred.user.uid).once("value")).val();
-    if (dados?.tipo !== "cliente") {
+    const dados2 = (await obterClienteDb().ref("usuarios/" + cred.user.uid).once("value")).val();
+    if (dados2?.tipo !== "cliente") {
       await auth2.signOut();
       fxClaIr("fone", { aviso: "Esse n\xFAmero n\xE3o \xE9 de uma conta de cliente. Use outro WhatsApp." });
       return;
     }
-    if (dados.cadastroCompleto === false) {
-      abrirClienteAuthCompletarCadastro(dados.nome);
+    if (dados2.cadastroCompleto === false) {
+      abrirClienteAuthCompletarCadastro(dados2.nome);
       return;
     }
     fxClaPronto();
@@ -19903,8 +20119,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       "cliente-auth-completar-comp": end?.comp
     };
     Object.keys(campos).forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.value = campos[id] || "";
+      const el2 = document.getElementById(id);
+      if (el2) el2.value = campos[id] || "";
     });
     localPor("cliente-auth-completar", end || {});
   }
@@ -19916,8 +20132,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       const r = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
       if (r.erro || campo.value.replace(/\D/g, "") !== cep) return;
       const por2 = (id, v) => {
-        const el = document.getElementById("cliente-auth-completar-" + id);
-        if (el) el.value = v || "";
+        const el2 = document.getElementById("cliente-auth-completar-" + id);
+        if (el2) el2.value = v || "";
       };
       por2("rua", r.logradouro);
       por2("bairro", r.bairro);
@@ -19946,10 +20162,10 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const comp = (document.getElementById("cliente-auth-completar-comp")?.value || "").trim();
     const falta = (campo, texto) => {
       document.querySelectorAll(".fx-cad-corpo .inp.erro").forEach((x) => x.classList.remove("erro"));
-      const el = campo ? document.getElementById("cliente-auth-completar-" + campo) : null;
-      el?.closest(".inp")?.classList.add("erro");
-      el?.scrollIntoView({ block: "center" });
-      el?.focus({ preventScroll: true });
+      const el2 = campo ? document.getElementById("cliente-auth-completar-" + campo) : null;
+      el2?.closest(".inp")?.classList.add("erro");
+      el2?.scrollIntoView({ block: "center" });
+      el2?.focus({ preventScroll: true });
       const aviso2 = document.getElementById("fx-cad-erro");
       if (aviso2) aviso2.textContent = texto;
     };
@@ -20065,18 +20281,18 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       if (!tokenRastreioAtual) renderBemVindoClienteDeslogado();
       return;
     }
-    fxCliLerConta(user.uid).then((dados) => {
+    fxCliLerConta(user.uid).then((dados2) => {
       if (obterClienteAuth().currentUser?.uid !== user.uid) return;
-      if (!dados || dados.tipo !== "cliente" || dados.cadastroCompleto === false) {
+      if (!dados2 || dados2.tipo !== "cliente" || dados2.cadastroCompleto === false) {
         limparEstadoCliente();
-        fxCliPendente = dados?.tipo === "cliente" ? { nome: dados.nome || "", whatsapp: String(dados.whatsapp || "") } : null;
+        fxCliPendente = dados2?.tipo === "cliente" ? { nome: dados2.nome || "", whatsapp: String(dados2.whatsapp || "") } : null;
         fxCliVisitante();
         fxRetomarClienteTela("");
         deslogado.style.display = "flex";
         if (!tokenRastreioAtual) renderBemVindoClienteDeslogado();
         return;
       }
-      clienteDadosAtual = { id: user.uid, ...dados || {} };
+      clienteDadosAtual = { id: user.uid, ...dados2 || {} };
       setTimeout(() => fxRetomarClienteTela(user.uid), 0);
       logado.innerHTML = fxCliEuHtml();
       logado.style.display = "flex";
@@ -20092,7 +20308,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       carregarBadgeNotificacoesCliente(user.uid);
       if (!tokenRastreioAtual) {
         renderTelaCliente();
-        renderMeusPedidosCliente(dados?.whatsapp);
+        renderMeusPedidosCliente(dados2?.whatsapp);
       }
     }).catch((err) => console.warn("Conta do cliente n\xE3o carregada:", err));
   }
@@ -20140,14 +20356,14 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       if (fxCliVivo.rotas[rotaId]) return;
       const vivo = fxCliVivo.rotas[rotaId] = { ref: obterClienteDb().ref("rastreioPublico/" + rotaId), cb: null };
       vivo.cb = async (snap) => {
-        const dados = snap.val();
-        if (!dados) return;
-        const assinatura = JSON.stringify([dados.statusRota, dados.coletaConfirmada, dados.entregadorNome, dados.pacotes]);
+        const dados2 = snap.val();
+        if (!dados2) return;
+        const assinatura = JSON.stringify([dados2.statusRota, dados2.coletaConfirmada, dados2.entregadorNome, dados2.pacotes]);
         const mudou = fxCliVivo.assinatura[rotaId] !== assinatura;
         fxCliVivo.assinatura[rotaId] = assinatura;
         const meus = clientePedidosCache.filter((p) => String(p.tokenInfo?.rotaId || "") === rotaId);
         meus.forEach((p) => {
-          p.rotaPublica = fxComPrivado(dados, p.tokenInfo.pacoteId, p.token);
+          p.rotaPublica = fxComPrivado(dados2, p.tokenInfo.pacoteId, p.token);
           p.pacotePublico = p.rotaPublica.pacotes?.[p.tokenInfo.pacoteId] || {};
         });
         if (!mudou) return;
@@ -20185,8 +20401,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (!tokenRastreioAtual) renderTelaCliente();
     const uidAtual = obterClienteAuth().currentUser?.uid;
     obterClienteDb().ref("pedidosPorCliente/" + whatsapp).once("value").then(async (snap) => {
-      const dados = snap.val() || {};
-      const itensBase = Object.entries(dados).map(([token, info]) => ({ token, ...info || {} })).sort((a, b) => (Number(b?.criadoEm) || 0) - (Number(a?.criadoEm) || 0));
+      const dados2 = snap.val() || {};
+      const itensBase = Object.entries(dados2).map(([token, info]) => ({ token, ...info || {} })).sort((a, b) => (Number(b?.criadoEm) || 0) - (Number(a?.criadoEm) || 0));
       const itens = await Promise.all(itensBase.slice(0, 100).map(async (item) => {
         try {
           const dbCliente = obterClienteDb();
@@ -20334,8 +20550,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       }
     } catch (err) {
     }
-    document.querySelectorAll(".fx-cli-saldo").forEach((el) => {
-      el.textContent = fxCliSaldoTxt();
+    document.querySelectorAll(".fx-cli-saldo").forEach((el2) => {
+      el2.textContent = fxCliSaldoTxt();
     });
     const conteudo = document.getElementById("rastreio-pub-conteudo");
     if (!conteudo || tokenRastreioAtual || clientePedidoSelecionado) return;
@@ -20364,10 +20580,10 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   }
   function fxCliReacPintar(tipo, b, anima) {
     if (fxCliAn?.b !== b) return;
-    const el = document.querySelector(`#fx-cli-an .fx-an-r-${tipo}`);
-    if (!el) return;
-    const foco = document.activeElement === el;
-    el.outerHTML = fxCliReacBotao(tipo);
+    const el2 = document.querySelector(`#fx-cli-an .fx-an-r-${tipo}`);
+    if (!el2) return;
+    const foco = document.activeElement === el2;
+    el2.outerHTML = fxCliReacBotao(tipo);
     const novo = document.querySelector(`#fx-cli-an .fx-an-r-${tipo}`);
     if (anima) novo.classList.add("fx-an-pop");
     if (foco) novo.focus();
@@ -20384,25 +20600,25 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (fxCliReac.indo[chave]) return;
     fxCliReac.indo[chave] = true;
     const antes = Number(b[tipo] || 0);
-    const ligado = !fxCliReac[tipo][b.id];
+    const ligado2 = !fxCliReac[tipo][b.id];
     const marcar2 = (v, total) => {
       if (v) fxCliReac[tipo][b.id] = Date.now();
       else delete fxCliReac[tipo][b.id];
       b[tipo] = Math.max(0, total);
     };
-    marcar2(ligado, antes + (ligado ? 1 : -1));
-    fxCliReacPintar(tipo, b, ligado);
+    marcar2(ligado2, antes + (ligado2 ? 1 : -1));
+    fxCliReacPintar(tipo, b, ligado2);
     try {
-      const r = await chamarPaymentsProxy("/reagir-anuncio", { anuncioId: b.id, tipo, ligado }, conta);
+      const r = await chamarPaymentsProxy("/reagir-anuncio", { anuncioId: b.id, tipo, ligado: ligado2 }, conta);
       const total = Number(r.total || 0);
       if (total !== b[tipo]) {
-        marcar2(ligado, total);
+        marcar2(ligado2, total);
         fxCliReacPintar(tipo, b);
       }
-      if (tipo === "salvos") notificarSucesso(ligado ? "Salvo. Veja em Salvos, no Descobrir." : "Tirado dos salvos.");
+      if (tipo === "salvos") notificarSucesso(ligado2 ? "Salvo. Veja em Salvos, no Descobrir." : "Tirado dos salvos.");
     } catch (err) {
       console.warn("Falha ao reagir ao an\xFAncio:", err);
-      marcar2(!ligado, antes);
+      marcar2(!ligado2, antes);
       fxCliReacPintar(tipo, b);
       alert(err?.motivo === "so_cliente" ? "S\xF3 contas de cliente podem curtir e salvar." : "N\xE3o foi poss\xEDvel salvar agora. Tente de novo.");
     } finally {
@@ -20425,13 +20641,13 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     fxCliAnuncioFechar();
     fxCliAnLista = fxCliVisiveis();
     if (!fxCliAnLista.includes(b)) fxCliAnLista = [b];
-    const el = document.createElement("div");
-    el.id = "fx-cli-an";
-    el.className = "fxs";
-    el.setAttribute("role", "dialog");
-    el.setAttribute("aria-modal", "true");
-    document.body.appendChild(el);
-    fxCliAnGestos(el);
+    const el2 = document.createElement("div");
+    el2.id = "fx-cli-an";
+    el2.className = "fxs";
+    el2.setAttribute("role", "dialog");
+    el2.setAttribute("aria-modal", "true");
+    document.body.appendChild(el2);
+    fxCliAnGestos(el2);
     document.addEventListener("keydown", fxCliAnTecla);
     fxCliAnMostrar(b);
   }
@@ -20511,10 +20727,10 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     });
   }
   function fxCliAnSomPintar() {
-    const el = document.getElementById("fx-an-som-btn");
-    if (el) {
-      el.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/>${fxCliAnSom ? '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="m16 9.5 5 5M21 9.5l-5 5"/>'}</svg>`;
-      el.setAttribute("aria-label", fxCliAnSom ? "Tirar o som" : "Ligar o som");
+    const el2 = document.getElementById("fx-an-som-btn");
+    if (el2) {
+      el2.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/>${fxCliAnSom ? '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="m16 9.5 5 5M21 9.5l-5 5"/>'}</svg>`;
+      el2.setAttribute("aria-label", fxCliAnSom ? "Tirar o som" : "Ligar o som");
     }
   }
   function fxCliAnSomTrocar() {
@@ -20528,13 +20744,13 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   Object.assign(window, { fxCliAnSomTrocar, fxCliAnCarrega });
   function fxCliAnTecla(e) {
     if (!fxCliAn || document.querySelector("#fx-cli-tela, #fx-cli-folha")) return;
-    const folha = document.querySelector("#fx-cli-an .fx-an-sheet");
+    const folha2 = document.querySelector("#fx-cli-an .fx-an-sheet");
     if (e.key === "Escape") {
-      if (folha) fxCliQuizFechar();
+      if (folha2) fxCliQuizFechar();
       else fxCliAnuncioFechar();
       return;
     }
-    if (folha) return;
+    if (folha2) return;
     const dir = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
     if (dir) {
       e.preventDefault();
@@ -20548,17 +20764,17 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   document.addEventListener("visibilitychange", () => {
     if (fxCliAn) fxCliAnPausar(document.hidden);
   });
-  function fxCliAnGestos(el) {
+  function fxCliAnGestos(el2) {
     let ini = null;
     let roda = 0;
-    el.addEventListener("pointerdown", (e) => {
+    el2.addEventListener("pointerdown", (e) => {
       if (!e.isPrimary || e.button || e.target.closest("button, a, .fx-an-sheet, .fx-an-scrim")) return;
       ini = { x: e.clientX, y: e.clientY, t: Date.now() };
       fxCliAnPausar(true);
     });
-    el.addEventListener("pointermove", (e) => {
+    el2.addEventListener("pointermove", (e) => {
       if (!ini || !e.isPrimary) return;
-      const tela = el.querySelector(".fx-an-tela");
+      const tela = el2.querySelector(".fx-an-tela");
       const dy = e.clientY - ini.y;
       if (Math.abs(dy) > 8) tela.style.transform = `translateY(${dy * 0.35}px)`;
     });
@@ -20566,7 +20782,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       if (!ini || !e.isPrimary) return;
       const { x, y, t } = ini;
       ini = null;
-      const tela = el.querySelector(".fx-an-tela");
+      const tela = el2.querySelector(".fx-an-tela");
       tela.style.transform = "";
       fxCliAnPausar(false);
       if (!valeu) return;
@@ -20583,32 +20799,32 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       const r = tela.getBoundingClientRect();
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && Date.now() - t < 300 && x >= r.left && x <= r.right) fxCliAnPasso(x < r.left + r.width * 0.3 ? -1 : 1);
     };
-    el.addEventListener("dragstart", (e) => e.preventDefault());
-    el.addEventListener("pointerup", (e) => soltar2(e, true));
-    el.addEventListener("pointercancel", (e) => soltar2(e, false));
-    el.addEventListener("wheel", (e) => {
+    el2.addEventListener("dragstart", (e) => e.preventDefault());
+    el2.addEventListener("pointerup", (e) => soltar2(e, true));
+    el2.addEventListener("pointercancel", (e) => soltar2(e, false));
+    el2.addEventListener("wheel", (e) => {
       if (e.target.closest(".fx-an-sheet") || Math.abs(e.deltaY) < 15 || Date.now() - roda < 700) return;
       roda = Date.now();
       fxCliAnIr(e.deltaY > 0 ? 1 : -1);
     }, { passive: true });
-    el.addEventListener("animationend", (e) => {
+    el2.addEventListener("animationend", (e) => {
       if (e.animationName === "fx-an-tempo") fxCliAnPasso(1);
     });
   }
   function fxCliAnuncioFechar() {
-    const el = document.getElementById("fx-cli-an");
-    if (!el) return;
-    el.remove();
+    const el2 = document.getElementById("fx-cli-an");
+    if (!el2) return;
+    el2.remove();
     document.removeEventListener("keydown", fxCliAnTecla);
     fxCliAn = null;
     const conteudo = document.getElementById("rastreio-pub-conteudo");
     if (conteudo && !tokenRastreioAtual && clienteAppTabAtual === "publicidades") conteudo.innerHTML = fxCliDescobrirHtml();
   }
   function fxCliAnuncioRender() {
-    const el = document.getElementById("fx-cli-an");
-    if (!el || !fxCliAn) return;
+    const el2 = document.getElementById("fx-cli-an");
+    if (!el2 || !fxCliAn) return;
     const { b, quiz } = fxCliAn;
-    const ic = FX.ic;
+    const ic2 = FX.ic;
     const loja = String(b.lojaNomeAtual || b.loja || "Oferta").trim();
     const sit = fxCliQuizSituacao(b.id);
     const link = /^https?:\/\//i.test(String(b.linkUrl || "").trim());
@@ -20617,24 +20833,24 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const total = fxCliAnLista.length;
     const grupo = Math.floor(pos / 20) * 20;
     const barra = fxCliAnLista.slice(grupo, grupo + 20).map((_, i) => `<i class="${grupo + i < pos ? "on" : grupo + i === pos ? "fx-an-agora" : ""}"></i>`).join("");
-    el.setAttribute("aria-label", `An\xFAncio ${pos + 1} de ${total}`);
+    el2.setAttribute("aria-label", `An\xFAncio ${pos + 1} de ${total}`);
     const fotos = fxCliAnFotos(b);
     const ehVideo = b.midia === "video" && /^https?:\/\//i.test(String(b.videoUrl || ""));
     const ultima = fxCliAn.foto === fotos.length - 1;
     const responde = quiz && !sit;
     const carregou = "fxCliAnCarrega(false)";
     const seg = ehVideo ? Math.max(responde ? 14 : 8, Number(b.duracao) || 0) : fotos.length > 1 ? ultima && responde ? 14 : 6 : 0;
-    const parou = ehVideo ? Number(el.querySelector("video")?.currentTime || 0) : 0;
+    const parou = ehVideo ? Number(el2.querySelector("video")?.currentTime || 0) : 0;
     const midia = ehVideo ? `<video class="fx-an-img" playsinline loop ${fxCliAnSom ? "" : "muted"} preload="auto" draggable="false" src="${fxEsc(b.videoUrl)}" poster="${fxEsc(b.imagemUrl)}" onplaying="${carregou}" onwaiting="fxCliAnCarrega(true)" onerror="${carregou}" aria-label="${fxEsc(b.titulo || "V\xEDdeo do an\xFAncio")}"></video>` : `<img class="fx-an-img" draggable="false" onload="${carregou}" onerror="${carregou}" src="${fxEsc(fotos[fxCliAn.foto])}" alt="${fxEsc(b.titulo || "Publicidade")}">`;
-    el.innerHTML = `<div class="fx-an-tela${responde ? " fx-an-longo" : ""} fx-an-carrega"${seg ? ` data-midia style="--fx-an-t:${seg}s"` : ""}>${midia}<div class="fx-an-som"></div><div class="reel-prog fx-an-prog">${barra}</div>
-      <div class="fx-an-topo">${b.lojaFoto ? `<img src="${fxEsc(b.lojaFoto)}" alt="" class="fx-an-av">` : FX.av(fxIniciais(loja), fxHue(loja), 36)}<div class="grow"><b>${fxEsc(loja)}</b><small>Patrocinado</small></div>${ehVideo ? '<button type="button" class="fx-an-x" id="fx-an-som-btn" onclick="fxCliAnSomTrocar()"></button>' : ""}<button type="button" class="fx-an-x" onclick="fxCliAnuncioFechar()" aria-label="Fechar">${ic("x", 20)}</button></div>
-      <div class="fx-an-lado">${fxCliReacBotao("curtidas")}${fxCliReacBotao("salvos")}<button type="button" class="fx-an-r" onclick="fxCliAnuncioEnviar(this)"><span>${ic("share", 21)}</span>Enviar</button></div>
+    el2.innerHTML = `<div class="fx-an-tela${responde ? " fx-an-longo" : ""} fx-an-carrega"${seg ? ` data-midia style="--fx-an-t:${seg}s"` : ""}>${midia}<div class="fx-an-som"></div><div class="reel-prog fx-an-prog">${barra}</div>
+      <div class="fx-an-topo">${b.lojaFoto ? `<img src="${fxEsc(b.lojaFoto)}" alt="" class="fx-an-av">` : FX.av(fxIniciais(loja), fxHue(loja), 36)}<div class="grow"><b>${fxEsc(loja)}</b><small>Patrocinado</small></div>${ehVideo ? '<button type="button" class="fx-an-x" id="fx-an-som-btn" onclick="fxCliAnSomTrocar()"></button>' : ""}<button type="button" class="fx-an-x" onclick="fxCliAnuncioFechar()" aria-label="Fechar">${ic2("x", 20)}</button></div>
+      <div class="fx-an-lado">${fxCliReacBotao("curtidas")}${fxCliReacBotao("salvos")}<button type="button" class="fx-an-r" onclick="fxCliAnuncioEnviar(this)"><span>${ic2("share", 21)}</span>Enviar</button></div>
       <div class="fx-an-pe">${fotos.length > 1 ? `<div class="fx-an-fotos" role="img" aria-label="Imagem ${fxCliAn.foto + 1} de ${fotos.length}">${fotos.map((_, i) => `<i class="${i === fxCliAn.foto ? "on" : ""}"></i>`).join("")}</div>` : ""}${b.titulo ? `<h2>${fxEsc(b.titulo)}</h2>` : ""}${faixa}
         ${quiz && !sit ? `<button type="button" class="btn btn-primary" onclick="fxCliQuizAbrir()">Responder e ganhar ${quiz.moedas}</button>` : ""}
-        ${link ? `<button type="button" class="btn btn-white" onclick="fxCliDestinoAbrir()">Ver na loja ${ic("arrowR", 18)}</button>` : ""}</div>
-      <div id="fx-an-folha"></div></div>${total > 1 ? `<div class="fx-an-setas"><button type="button" onclick="fxCliAnIr(-1)" aria-label="An\xFAncio anterior" ${pos ? "" : "disabled"}>${ic("chevR", 24)}</button><button type="button" onclick="fxCliAnIr(1)" aria-label="Pr\xF3ximo an\xFAncio" ${pos < total - 1 ? "" : "disabled"}>${ic("chevR", 24)}</button></div>` : ""}`;
+        ${link ? `<button type="button" class="btn btn-white" onclick="fxCliDestinoAbrir()">Ver na loja ${ic2("arrowR", 18)}</button>` : ""}</div>
+      <div id="fx-an-folha"></div></div>${total > 1 ? `<div class="fx-an-setas"><button type="button" onclick="fxCliAnIr(-1)" aria-label="An\xFAncio anterior" ${pos ? "" : "disabled"}>${ic2("chevR", 24)}</button><button type="button" onclick="fxCliAnIr(1)" aria-label="Pr\xF3ximo an\xFAncio" ${pos < total - 1 ? "" : "disabled"}>${ic2("chevR", 24)}</button></div>` : ""}`;
     if (ehVideo) {
-      if (parou) el.querySelector("video").currentTime = parou;
+      if (parou) el2.querySelector("video").currentTime = parou;
       fxCliAnSomPintar();
       fxCliAnVideo();
     } else if (!ultima) new Image().src = fotos[fxCliAn.foto + 1];
@@ -20655,11 +20871,11 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       void btn.offsetWidth;
       btn.classList.add("fx-an-pop");
     }
-    const dados = { title: b.titulo || "Oferta na Flech", url: /^https?:\/\//i.test(b.linkUrl || "") ? b.linkUrl : location.origin };
+    const dados2 = { title: b.titulo || "Oferta na Flech", url: /^https?:\/\//i.test(b.linkUrl || "") ? b.linkUrl : location.origin };
     try {
-      if (navigator.share) await navigator.share(dados);
+      if (navigator.share) await navigator.share(dados2);
       else {
-        await navigator.clipboard.writeText(dados.url);
+        await navigator.clipboard.writeText(dados2.url);
         notificarSucesso("Link copiado.");
       }
     } catch (err) {
@@ -20764,9 +20980,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     return (fxCliDescobrirCache || []).filter((b) => fxCliCat === "Para voc\xEA" || fxCliCat === "Salvos" && fxCliReac.salvos[b.id] || (fxCliCat === "V\xEDdeos" ? b.midia === "video" : b.categoria === fxCliCat));
   }
   function fxCliDescobrirHtml() {
-    const ic = FX.ic;
+    const ic2 = FX.ic;
     const cab = `<div class="flex between" style="margin:2px 0 14px"><div><h1 class="h-lg">Descobrir</h1><p class="tiny muted" style="margin:2px 0 0">Veja ofertas e ganhe moedas</p></div><button type="button" class="coin-pill" onclick="abrirAbaCliente('moedas')">${FX.coin(22)}<span class="fx-cli-saldo">${fxCliSaldoTxt()}</span></button></div>
-        <div class="chips" role="group" aria-label="Filtrar ofertas">${["Para voc\xEA", "Salvos", "V\xEDdeos", ...FX_PUB_CATEGORIAS].map((c) => `<button type="button" class="chip${c === fxCliCat ? " on" : ""}" aria-pressed="${c === fxCliCat}" onclick="fxCliCategoria('${c}')">${c === "V\xEDdeos" ? ic("play", 13) + " " : c === "Salvos" ? ic("bookmark", 13) + " " : ""}${c}</button>`).join("")}</div>
+        <div class="chips" role="group" aria-label="Filtrar ofertas">${["Para voc\xEA", "Salvos", "V\xEDdeos", ...FX_PUB_CATEGORIAS].map((c) => `<button type="button" class="chip${c === fxCliCat ? " on" : ""}" aria-pressed="${c === fxCliCat}" onclick="fxCliCategoria('${c}')">${c === "V\xEDdeos" ? ic2("play", 13) + " " : c === "Salvos" ? ic2("bookmark", 13) + " " : ""}${c}</button>`).join("")}</div>
         <div class="card-flat flex mt12" role="button" tabindex="0" style="background:var(--amber-soft);padding:12px 14px;gap:12px;align-items:center;cursor:pointer" onclick="abrirAbaCliente('moedas')">${FX.coin(30)}<div class="grow"><b style="font-size:14px">Miss\xE3o do dia: acerte 1 quiz</b><div class="prog mt8" style="max-width:150px"><i class="${fxCliMoe.hoje > 0 ? "on" : ""}" style="${fxCliMoe.hoje > 0 ? "background:var(--amber)" : ""}"></i></div></div>${fxCliMoe.hoje > 0 ? `<b style="color:var(--amber-txt);font-size:14px">+${fxCliMoe.hoje}</b>` : ""}</div>`;
     const visiveis = fxCliVisiveis();
     let corpo;
@@ -20776,26 +20992,26 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     else corpo = `<div class="masonry mt16">${visiveis.map((b) => {
       const quiz = fxCliQuizDe(b);
       const sitQuiz = b.quiz ? fxCliQuizSituacao(b.id) : "";
-      const abrir2 = `onclick="fxCliAnuncioAbrir('${fxEsc(fxAspas(b.id))}')"`;
+      const abrir3 = `onclick="fxCliAnuncioAbrir('${fxEsc(fxAspas(b.id))}')"`;
       const formato = ["9/16", "4/5", "1/1"].includes(b.formato) ? b.formato : "4/5";
       const titulo2 = String(b.titulo || "").trim();
       const loja = String(b.lojaNomeAtual || b.loja || "").trim();
-      return `<div class="pin${sitQuiz === "ganhou" ? " seen" : ""}" ${abrir2} style="${abrir2 ? "cursor:pointer" : ""}">
+      return `<div class="pin${sitQuiz === "ganhou" ? " seen" : ""}" ${abrir3} style="${abrir3 ? "cursor:pointer" : ""}">
             <div class="pin-media" style="aspect-ratio:${formato};background:var(--surface-2)"><img src="${fxEsc(b.imagemUrl)}" alt="${fxEsc(titulo2 || "Publicidade")}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
                 ${sitQuiz === "ganhou" ? `<span class="pin-coin">${FX.coin(18)}\u2713 ganho</span>` : quiz && !sitQuiz ? `<span class="pin-coin">${FX.coin(18)}+${quiz.moedas}</span>` : ""}
-                <span class="pin-type">${b.midia === "video" ? `${ic("play", 11)} ${fxMidDur(b.duracao)}` : b.midia === "carrossel" ? `${ic("layers", 12)} 1/${fxCliAnFotos(b).length}` : ic("image", 12)}</span>${b.midia === "video" ? `<span class="pin-play">${ic("play", 20)}</span>` : ""}${b.midia === "carrossel" ? `<span class="pin-dots">${"<i></i>".repeat(fxCliAnFotos(b).length)}</span>` : ""}
-                ${titulo2 ? `<div class="cr-ttl"><b>${fxEsc(titulo2)}</b></div>` : ""}${Number(b.curtidas) > 0 ? `<span class="fx-pin-curt${fxCliReac.curtidas[b.id] ? " on" : ""}" aria-label="${Number(b.curtidas)} curtidas">${ic("heart", 13)}${fxNumCurto(b.curtidas)}</span>` : ""}</div>
+                <span class="pin-type">${b.midia === "video" ? `${ic2("play", 11)} ${fxMidDur(b.duracao)}` : b.midia === "carrossel" ? `${ic2("layers", 12)} 1/${fxCliAnFotos(b).length}` : ic2("image", 12)}</span>${b.midia === "video" ? `<span class="pin-play">${ic2("play", 20)}</span>` : ""}${b.midia === "carrossel" ? `<span class="pin-dots">${"<i></i>".repeat(fxCliAnFotos(b).length)}</span>` : ""}
+                ${titulo2 ? `<div class="cr-ttl"><b>${fxEsc(titulo2)}</b></div>` : ""}${Number(b.curtidas) > 0 ? `<span class="fx-pin-curt${fxCliReac.curtidas[b.id] ? " on" : ""}" aria-label="${Number(b.curtidas)} curtidas">${ic2("heart", 13)}${fxNumCurto(b.curtidas)}</span>` : ""}</div>
             <div class="pin-meta">${b.lojaFoto ? `<img src="${fxEsc(b.lojaFoto)}" alt="" style="width:22px;height:22px;border-radius:7px;object-fit:cover;flex:none"><span class="fx-pin-loja">${fxEsc(loja || "Loja")}</span>` : loja ? FX.av(fxIniciais(loja), fxHue(loja), 22) + `<span class="fx-pin-loja">${fxEsc(loja)}</span>` : FX.ic("store", 16) + "Oferta"}<small>Patrocinado</small></div></div>`;
     }).join("")}</div>`;
     return `<div class="fxs fx-cli-pedidos" style="padding:4px 2px 24px">${cab}${corpo}</div>`;
   }
   function fxCliCarteiraHtml() {
     fxCliFidCarregar();
-    const ic = FX.ic;
+    const ic2 = FX.ic;
     const coin = FX.coin;
     const missao = (icone, cor, titulo2, sub, premio) => `<div class="mission">${FX.tile(icone, cor)}<div class="grow"><b style="font-size:14.5px">${titulo2}</b><div class="tiny muted">${sub}</div></div><span class="tiny muted">${premio}</span></div>`;
     return `<div class="fxs fx-cli-pedidos" style="padding:4px 2px 24px">
-        <div class="flex between" style="margin:2px 0 14px"><h1 class="h-lg">Moedas</h1><button type="button" class="ab-btn" onclick="fxCliMoedasAjuda()" aria-label="Ajuda">${ic("help", 20)}</button></div>
+        <div class="flex between" style="margin:2px 0 14px"><h1 class="h-lg">Moedas</h1><button type="button" class="ab-btn" onclick="fxCliMoedasAjuda()" aria-label="Ajuda">${ic2("help", 20)}</button></div>
         <div class="coin-hero">
             <span class="float-coin" style="right:-14px;top:-10px;rotate:18deg">${coin(110)}</span>
             <span class="float-coin" style="right:84px;top:70px;rotate:-12deg;opacity:.9">${coin(40)}</span>
@@ -20804,18 +21020,18 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
             <small style="font-weight:600;opacity:.8">${fxCliMoe.saldo === null ? "Chega em breve" : "\u2248 " + (fxCliMoe.saldo * (fxCliMoe.valorCentavos || 1) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) + " em recompensas"}</small>
             <div class="flex between mt16" style="font-size:12.5px;font-weight:700"><span>N\xEDvel Bronze</span><span>Em breve</span></div>
             <div class="lvl mt8"><i style="width:0%"></i></div>
-            <button type="button" class="btn btn-md btn-dark mt16" onclick="fxCliRecAbrir()">${ic("gift", 18)} Trocar moedas</button>
+            <button type="button" class="btn btn-md btn-dark mt16" onclick="fxCliRecAbrir()">${ic2("gift", 18)} Trocar moedas</button>
         </div>
         <div class="sec"><h2>Miss\xF5es de hoje</h2><span class="tiny muted">renovam \xE0 meia-noite</span></div>
         <div class="card" style="padding:4px 16px">
-            <div class="mission" role="button" tabindex="0" onclick="abrirAbaCliente('publicidades')" style="cursor:pointer">${FX.tile("help", "amber")}<div class="grow"><b style="font-size:14.5px">Acerte 1 quiz</b><div class="prog mt8"><i class="${fxCliMoe.hoje > 0 ? "on" : ""}"></i></div></div>${fxCliMoe.hoje > 0 ? '<span class="bd bd-ok">Feito</span>' : ic("chevR", 18)}</div>
+            <div class="mission" role="button" tabindex="0" onclick="abrirAbaCliente('publicidades')" style="cursor:pointer">${FX.tile("help", "amber")}<div class="grow"><b style="font-size:14.5px">Acerte 1 quiz</b><div class="prog mt8"><i class="${fxCliMoe.hoje > 0 ? "on" : ""}"></i></div></div>${fxCliMoe.hoje > 0 ? '<span class="bd bd-ok">Feito</span>' : ic2("chevR", 18)}</div>
             ${missao("play", "brand", "Assista 3 v\xEDdeos", '<div class="prog mt8"><i></i><i></i><i></i></div>', "Em breve")}
             ${missao("box", "blue", "Receba um pedido Flech", "Ganha ao confirmar o c\xF3digo", "Em breve")}
         </div>
         <div id="fx-cli-fid">${fxCliFidHtml()}</div>
         <div class="sec"><h2>Extrato</h2>${fxCliMoe.extrato.length > 4 ? `<a role="button" tabindex="0" onclick="fxCliExtratoTudo()">Ver tudo</a>` : ""}</div>
         ${fxCliMoe.extrato.length ? `<div class="list">${fxCliMoe.extrato.slice(0, 4).map(fxCliExtratoLinha).join("")}</div>` : `<div class="card center" style="padding:24px 18px"><b style="display:block">Nenhuma moeda ainda</b><small class="muted">O que voc\xEA ganhar e trocar aparece aqui.</small></div>`}
-        <p class="tiny muted mt12 flex" style="justify-content:center;align-items:center;gap:6px">${ic("clock", 13)} Suas moedas n\xE3o t\xEAm data para vencer</p>
+        <p class="tiny muted mt12 flex" style="justify-content:center;align-items:center;gap:6px">${ic2("clock", 13)} Suas moedas n\xE3o t\xEAm data para vencer</p>
     </div>`;
   }
   var fxCliFid = { uid: "", em: 0, lojas: [] };
@@ -20829,8 +21045,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     } catch (err) {
       return;
     }
-    const el = document.getElementById("fx-cli-fid");
-    if (el && fxCliFid.uid === conta.uid) el.innerHTML = fxCliFidHtml();
+    const el2 = document.getElementById("fx-cli-fid");
+    if (el2 && fxCliFid.uid === conta.uid) el2.innerHTML = fxCliFidHtml();
   }
   function fxCliFidHtml() {
     if (!fxCliFid.lojas.length || fxCliFid.uid !== (obterClienteAuth().currentUser?.uid || "")) return "";
@@ -20851,7 +21067,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     fxCliFolha("Extrato de moedas", `<div class="list">${fxCliMoe.extrato.map(fxCliExtratoLinha).join("")}</div>`);
   }
   function fxCliMoedasAjuda() {
-    const li = (ic, cor, b, t) => `<div class="row">${FX.tile(ic, cor)}<div class="row-m"><b>${b}</b><small style="white-space:normal">${t}</small></div></div>`;
+    const li = (ic2, cor, b, t) => `<div class="row">${FX.tile(ic2, cor)}<div class="row-m"><b>${b}</b><small style="white-space:normal">${t}</small></div></div>`;
     fxCliFolha("Como funcionam as moedas", `<div class="list">
       ${li("help", "amber", "Ganhe", "Acerte o quiz dos an\xFAncios com moeda no Descobrir. Voc\xEA tem 2 tentativas em cada um.")}
       ${li("clock", "blue", "Limite do dia", `At\xE9 ${Number(fxCliMoe.limiteDiario || 100).toLocaleString("pt-BR")} moedas por dia.`)}
@@ -20859,13 +21075,13 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   }
   function fxCliTela(html) {
     fxCliTelaFechar();
-    const el = document.createElement("div");
-    el.id = "fx-cli-tela";
-    el.className = "fxs";
-    el.setAttribute("role", "dialog");
-    el.setAttribute("aria-modal", "true");
-    el.innerHTML = html;
-    document.body.appendChild(el);
+    const el2 = document.createElement("div");
+    el2.id = "fx-cli-tela";
+    el2.className = "fxs";
+    el2.setAttribute("role", "dialog");
+    el2.setAttribute("aria-modal", "true");
+    el2.innerHTML = html;
+    document.body.appendChild(el2);
     fxCliAnVideo();
   }
   function fxCliTelaFechar() {
@@ -20876,21 +21092,21 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const b = fxCliAn?.b;
     if (!b) return;
     fxMedir(b.id, "c");
-    const ic = FX.ic;
+    const ic2 = FX.ic;
     const loja = String(b.lojaNomeAtual || b.loja || "Loja").trim();
     let site = "";
     try {
       site = new URL(b.linkUrl).hostname.replace(/^www\./, "");
     } catch (e) {
     }
-    fxCliTela(`<div class="ab"><button type="button" class="ab-btn" onclick="fxCliTelaFechar()" aria-label="Fechar">${ic("x", 20)}</button><div class="ab-t"><h1>${fxEsc(site || loja)}</h1><small>Aberto pela Flech</small></div><button type="button" class="ab-btn" onclick="fxCliAnuncioEnviar()" aria-label="Compartilhar">${ic("share", 20)}</button></div>
+    fxCliTela(`<div class="ab"><button type="button" class="ab-btn" onclick="fxCliTelaFechar()" aria-label="Fechar">${ic2("x", 20)}</button><div class="ab-t"><h1>${fxEsc(site || loja)}</h1><small>Aberto pela Flech</small></div><button type="button" class="ab-btn" onclick="fxCliAnuncioEnviar()" aria-label="Compartilhar">${ic2("share", 20)}</button></div>
       <div class="body no-tab">
         <div class="fx-dest-capa"><img src="${fxEsc(b.imagemUrl)}" alt=""><div class="cr-ttl" style="padding:16px"><b style="font-size:22px">${fxEsc(b.titulo || loja)}</b><small>${fxEsc(loja)}</small></div></div>
-        ${b.cupom?.codigo ? `<div class="card mt12 flex" style="gap:12px;align-items:center;border:1.5px dashed var(--amber);background:var(--amber-soft)">${FX.tile("ticket", "amber")}<div class="grow"><b>${fxEsc(b.cupom.codigo)}</b><div class="tiny muted">${fxEsc(b.cupom.texto || "Cupom de quem veio pela Flech")}</div></div><button type="button" class="btn btn-sm btn-dark" onclick="fxCliCupomCopiar(this)">${ic("copy", 15)} Copiar</button></div>` : ""}
+        ${b.cupom?.codigo ? `<div class="card mt12 flex" style="gap:12px;align-items:center;border:1.5px dashed var(--amber);background:var(--amber-soft)">${FX.tile("ticket", "amber")}<div class="grow"><b>${fxEsc(b.cupom.codigo)}</b><div class="tiny muted">${fxEsc(b.cupom.texto || "Cupom de quem veio pela Flech")}</div></div><button type="button" class="btn btn-sm btn-dark" onclick="fxCliCupomCopiar(this)">${ic2("copy", 15)} Copiar</button></div>` : ""}
         <div class="sec"><h2>Mais vendidos</h2></div>
         <div class="card center" style="padding:24px 18px"><div class="flex" style="justify-content:center">${FX.tile("store", "brand")}</div><b style="display:block;margin-top:12px">Produtos em breve</b><small class="muted">Por enquanto, veja tudo no site da loja.</small></div>
       </div>
-      ${site ? `<div class="foot"><button type="button" class="btn btn-primary" onclick="fxCliAnuncioLoja()">Comprar no site da loja ${ic("arrowR", 18)}</button></div>` : ""}`);
+      ${site ? `<div class="foot"><button type="button" class="btn btn-primary" onclick="fxCliAnuncioLoja()">Comprar no site da loja ${ic2("arrowR", 18)}</button></div>` : ""}`);
   }
   async function fxCliCupomCopiar(btn) {
     try {
@@ -20916,7 +21132,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (document.querySelector("#fx-cli-tela .fx-rec")) fxCliRecRender();
   }
   function fxCliRecRender() {
-    const ic = FX.ic, saldo = Number(fxCliMoe.saldo || 0), n = (v) => Number(v).toLocaleString("pt-BR");
+    const ic2 = FX.ic, saldo = Number(fxCliMoe.saldo || 0), n = (v) => Number(v).toLocaleString("pt-BR");
     const itens = fxCliRec.itens || [];
     const vis = itens.filter((x) => fxCliRec.tipo === "Tudo" || x.tipo === fxCliRec.tipo);
     const visual = (x) => FX_MOE_TIPOS[x.tipo] || FX_MOE_TIPOS.Brinde;
@@ -20925,13 +21141,13 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const cartao2 = (x) => {
       const falta = Number(x.custo) - saldo, pode = falta <= 0 && !acabou(x), [icone, cor] = visual(x);
       return `<div class="rw${pode ? "" : " lock"}" role="button" tabindex="0" aria-disabled="${!pode}" ${pode ? `onclick="fxCliRecPedir('${fxEsc(fxAspas(x.id))}')"` : ""} style="${pode ? "" : "cursor:default"}">
-          <div class="rw-img" style="background:linear-gradient(150deg,${cor})"><span class="bd bd-glass lbl">${fxEsc(x.tipo || "Brinde")}</span><span class="shape" style="width:120px;height:120px;border-radius:50%;right:-30px;top:-30px;background:#ffffff26"></span>${ic(icone, 52)}</div>
+          <div class="rw-img" style="background:linear-gradient(150deg,${cor})"><span class="bd bd-glass lbl">${fxEsc(x.tipo || "Brinde")}</span><span class="shape" style="width:120px;height:120px;border-radius:50%;right:-30px;top:-30px;background:#ffffff26"></span>${ic2(icone, 52)}</div>
           <div class="rw-b"><b>${fxEsc(x.nome)}</b>${x.loja ? `<small class="tiny muted">${fxEsc(x.loja)}</small>` : ""}${acabou(x) ? '<small class="tiny muted">esgotado</small>' : pode ? "" : `<div class="prog"><i class="on" style="flex:${Math.max(saldo, 1)}"></i><i style="flex:${falta}"></i></div><small class="tiny muted">faltam ${n(falta)}</small>`}<span class="rw-cost">${FX.coin(17)}${n(x.custo)}</span></div></div>`;
     };
-    fxCliTela(`<div class="ab fx-rec"><button type="button" class="ab-btn" onclick="fxCliTelaFechar()" aria-label="Voltar">${ic("chevL", 22)}</button><div class="ab-t"><h1>Recompensas</h1></div><span class="coin-pill">${FX.coin(20)}<span class="fx-cli-saldo">${fxCliSaldoTxt()}</span></span></div>
+    fxCliTela(`<div class="ab fx-rec"><button type="button" class="ab-btn" onclick="fxCliTelaFechar()" aria-label="Voltar">${ic2("chevL", 22)}</button><div class="ab-t"><h1>Recompensas</h1></div><span class="coin-pill">${FX.coin(20)}<span class="fx-cli-saldo">${fxCliSaldoTxt()}</span></span></div>
       <div class="body no-tab">
-        <div class="chips">${FX_CLI_REC_CHIPS.map(([v, r]) => `<button type="button" class="chip${v === fxCliRec.tipo ? " on" : ""}" aria-pressed="${v === fxCliRec.tipo}" onclick="fxCliRecTipo('${v}')">${v === "Pix" ? ic("zap", 14) + " " : ""}${r}</button>`).join("")}</div>
-        ${top ? `<div class="hero mt16 pressable" onclick="fxCliRecPedir('${fxEsc(fxAspas(top.id))}')" style="display:flex;gap:14px;align-items:center;background:radial-gradient(120% 90% at 100% 0%,#34d399,transparent 55%),#0f2b20"><span class="tile" style="width:56px;height:56px;border-radius:18px;background:#34d399;color:#063">${ic(visual(top)[0], 28)}</span><div class="grow"><small>Mais trocado</small><b style="display:block;font-size:20px;letter-spacing:-.02em">${fxEsc(top.nome)}</b><span class="flex" style="gap:5px;font-weight:700;margin-top:2px">${FX.coin(16)}${n(top.custo)} moedas</span></div>${ic("chevR", 20)}</div>` : ""}
+        <div class="chips">${FX_CLI_REC_CHIPS.map(([v, r]) => `<button type="button" class="chip${v === fxCliRec.tipo ? " on" : ""}" aria-pressed="${v === fxCliRec.tipo}" onclick="fxCliRecTipo('${v}')">${v === "Pix" ? ic2("zap", 14) + " " : ""}${r}</button>`).join("")}</div>
+        ${top ? `<div class="hero mt16 pressable" onclick="fxCliRecPedir('${fxEsc(fxAspas(top.id))}')" style="display:flex;gap:14px;align-items:center;background:radial-gradient(120% 90% at 100% 0%,#34d399,transparent 55%),#0f2b20"><span class="tile" style="width:56px;height:56px;border-radius:18px;background:#34d399;color:#063">${ic2(visual(top)[0], 28)}</span><div class="grow"><small>Mais trocado</small><b style="display:block;font-size:20px;letter-spacing:-.02em">${fxEsc(top.nome)}</b><span class="flex" style="gap:5px;font-weight:700;margin-top:2px">${FX.coin(16)}${n(top.custo)} moedas</span></div>${ic2("chevR", 20)}</div>` : ""}
         ${fxCliRec.itens === null ? '<div class="card center muted mt16">Carregando recompensas...</div>' : vis.length ? `<div class="sec"><h2>Para voc\xEA</h2></div><div class="g2">${vis.map(cartao2).join("")}</div>` : `<div class="card center mt16" style="padding:28px 18px"><div class="flex" style="justify-content:center">${FX.tile("gift", "amber")}</div><b style="display:block;margin-top:12px">${fxCliRec.erro ? "N\xE3o foi poss\xEDvel carregar agora" : "Nenhuma recompensa aqui ainda"}</b><small class="muted">${fxCliRec.erro ? "Confira a internet e tente de novo." : "Continue juntando moedas: novas recompensas aparecem nesta tela."}</small></div>`}
       </div>`);
   }
@@ -20962,8 +21178,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const x = fxCliRec.atual;
     if (!x || fxCliRec.enviando) return;
     const aviso2 = (t) => {
-      const el = document.getElementById("fx-cli-rec-aviso");
-      if (el) el.textContent = t;
+      const el2 = document.getElementById("fx-cli-rec-aviso");
+      if (el2) el2.textContent = t;
     };
     const chavePix = (document.getElementById("fx-cli-rec-pix")?.value || "").trim();
     if (x.tipo === "Pix" && chavePix.length < 8) {
@@ -21002,8 +21218,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (fxCliDescobrirCarregando) return;
     fxCliDescobrirCarregando = true;
     db.ref("banners").once("value").then((snap) => {
-      const dados = snap.val() || {};
-      fxCliDescobrirCache = Object.entries(dados).map(([id, b]) => ({ ...b, id })).filter((b) => fxPubNoAr(b) && b?.imagemUrl && (b?.publico === "pubflex" || b?.publico === "descobrir")).sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0));
+      const dados2 = snap.val() || {};
+      fxCliDescobrirCache = Object.entries(dados2).map(([id, b]) => ({ ...b, id })).filter((b) => fxPubNoAr(b) && b?.imagemUrl && (b?.publico === "pubflex" || b?.publico === "descobrir")).sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0));
     }).then(async () => {
       const uids = [...new Set((fxCliDescobrirCache || []).map((b) => b.lojistaUid).filter(Boolean))];
       await Promise.all(uids.map(async (uid) => {
@@ -21127,13 +21343,13 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     clienteHomeTrackingRouteId = rotaId;
     clienteHomeTrackingListenerRef = obterClienteDb().ref("rastreioPublico/" + rotaId);
     clienteHomeTrackingCb = (snap) => {
-      const dados = snap.val();
-      if (!dados) return;
+      const dados2 = snap.val();
+      if (!dados2) return;
       const daRota = clientePedidosCache.filter((pedido) => String(pedido.tokenInfo?.rotaId || "") === rotaId);
       const atual = daRota.find((pedido) => pedido.token === clienteHomeTokenExibidoAtual);
       const statusAnterior = atual ? statusPedidoCliente(atual).classe : "";
       daRota.forEach((pedido) => {
-        pedido.rotaPublica = fxComPrivado(dados, pedido.tokenInfo.pacoteId, pedido.token);
+        pedido.rotaPublica = fxComPrivado(dados2, pedido.tokenInfo.pacoteId, pedido.token);
         pedido.pacotePublico = pedido.rotaPublica?.pacotes?.[pedido.tokenInfo.pacoteId] || {};
       });
       if (!atual) return;
@@ -21143,7 +21359,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
           return;
         }
         const rastreioHome = document.getElementById("rastreio-pub-conteudo");
-        if (rastreioHome) renderConteudoRastreioPublico(dados, atual.tokenInfo.pacoteId, rotaId, rastreioHome, atual.token);
+        if (rastreioHome) renderConteudoRastreioPublico(dados2, atual.tokenInfo.pacoteId, rotaId, rastreioHome, atual.token);
       }
     };
     clienteHomeTrackingListenerRef.on("value", clienteHomeTrackingCb);
@@ -21167,11 +21383,11 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   }
   function fxCliFolha(titulo2, corpo) {
     fxCliFolhaFechar();
-    const el = document.createElement("div");
-    el.id = "fx-cli-folha";
-    el.className = "fxs";
-    el.innerHTML = `<div class="scrim" onclick="fxCliFolhaFechar()"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${fxEsc(titulo2)}"><div class="grab"></div><div class="sheet-h"><h2 class="h-md">${fxEsc(titulo2)}</h2><button type="button" class="ab-btn" onclick="fxCliFolhaFechar()" aria-label="Fechar">${FX.ic("x", 18)}</button></div>${corpo}</div>`;
-    document.body.appendChild(el);
+    const el2 = document.createElement("div");
+    el2.id = "fx-cli-folha";
+    el2.className = "fxs";
+    el2.innerHTML = `<div class="scrim" onclick="fxCliFolhaFechar()"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${fxEsc(titulo2)}"><div class="grab"></div><div class="sheet-h"><h2 class="h-md">${fxEsc(titulo2)}</h2><button type="button" class="ab-btn" onclick="fxCliFolhaFechar()" aria-label="Fechar">${FX.ic("x", 18)}</button></div>${corpo}</div>`;
+    document.body.appendChild(el2);
   }
   function fxCliFolhaFechar() {
     document.getElementById("fx-cli-folha")?.remove();
@@ -21215,13 +21431,13 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     return `${fxCliFotoHtml(44)}<span><small>${h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite"},</small><b>${fxEsc(nome)}</b></span>`;
   }
   function fxCliPedidosHtml() {
-    const ic = FX.ic;
+    const ic2 = FX.ic;
     const dotLigado = document.getElementById("cliente-bell-dot")?.style.display === "block";
     if (fxCliMoe.uid !== (obterClienteAuth().currentUser?.uid || "")) fxCliCarregarMoedas();
     const topo = `<div class="flex between fx-cli-topo"><button type="button" class="fx-cli-eu" onclick="abrirAbaCliente('perfil')" aria-label="Abrir meu perfil">${fxCliEuHtml()}</button>
       <div class="flex" style="gap:8px">
         <button type="button" class="coin-pill" onclick="abrirAbaCliente('moedas')" aria-label="Minhas moedas">${FX.coin(20)}<span class="fx-cli-saldo">${fxCliSaldoTxt()}</span></button>
-        <button type="button" class="ab-btn fx-cli-sino" onclick="abrirNotificacoesCliente()" aria-label="Notifica\xE7\xF5es">${ic("bell", 20)}${dotLigado ? '<i class="fx-cli-sino-dot"></i>' : ""}</button>
+        <button type="button" class="ab-btn fx-cli-sino" onclick="abrirNotificacoesCliente()" aria-label="Notifica\xE7\xF5es">${ic2("bell", 20)}${dotLigado ? '<i class="fx-cli-sino-dot"></i>' : ""}</button>
       </div></div>`;
     if (clientePedidosCarregando) return `<div class="fxs fx-cli-pedidos">${topo}<div class="card center muted mt16">Carregando suas encomendas...</div></div>`;
     if (clientePedidosErro) return `<div class="fxs fx-cli-pedidos">${topo}<div class="card center mt16" style="color:var(--danger)">N\xE3o foi poss\xEDvel carregar suas encomendas agora.</div></div>`;
@@ -21316,7 +21532,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const token = item.token || "";
     const naPorta = fxCliNaPorta(item);
     const mostrarAcompanhar = token && status.classe !== "concluido" && status.classe !== "cancelado";
-    const ic = FX.ic;
+    const ic2 = FX.ic;
     const loja = item.lojistaNome || item.rotaPublica?.lojaNome || "Loja";
     const destino = pacote.destinoEndereco || pacote.destinoCompleto || pacote.enderecoDestino?.rua || "Endere\xE7o do pedido";
     const valorConteudo = Number(pacote.valorConteudo);
@@ -21327,9 +21543,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const passo = (n, titulo2, sub) => {
       const feito = status.classe !== "cancelado" && etapa >= n;
       const atual = status.classe !== "cancelado" && etapa === n && n < 3;
-      return `<div class="fx-cpd-passo ${feito ? "feito" : ""} ${atual ? "atual" : ""}"><i>${feito && !atual ? ic("check", 13) : ""}</i><div><b>${titulo2}</b>${sub ? `<small>${sub}</small>` : ""}</div></div>`;
+      return `<div class="fx-cpd-passo ${feito ? "feito" : ""} ${atual ? "atual" : ""}"><i>${feito && !atual ? ic2("check", 13) : ""}</i><div><b>${titulo2}</b>${sub ? `<small>${sub}</small>` : ""}</div></div>`;
     };
-    const linhaTempo = status.classe === "cancelado" ? `<div class="note mt12" style="background:var(--danger-soft,#fdecec)"><span>${ic("alert", 18)}</span><span>${status.naoEntregue ? "O entregador n\xE3o conseguiu entregar. O pedido volta para a loja; fale com ela para combinar uma nova entrega." : "Este pedido foi cancelado pela loja."}</span></div>` : `<div class="fx-cpd-tempo mt16">
+    const linhaTempo = status.classe === "cancelado" ? `<div class="note mt12" style="background:var(--danger-soft,#fdecec)"><span>${ic2("alert", 18)}</span><span>${status.naoEntregue ? "O entregador n\xE3o conseguiu entregar. O pedido volta para a loja; fale com ela para combinar uma nova entrega." : "Este pedido foi cancelado pela loja."}</span></div>` : `<div class="fx-cpd-tempo mt16">
             ${passo(1, "Pedido criado", dataTxt)}
             ${passo(2, status.classe === "buscando" ? "Procurando entregador" : naPorta ? "Na sua porta" : naLoja ? "Coleta na loja" : "A caminho", naPorta ? "O entregador chegou e est\xE1 esperando" : status.classe === "em-rota" ? naLoja ? "O entregador est\xE1 indo buscar seu pedido" : "O entregador est\xE1 levando seu pedido" : status.classe === "buscando" ? "Logo um entregador aceita a rota" : "")}
             ${passo(3, "Entregue", entregueEm ? new Date(entregueEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "")}
@@ -21337,7 +21553,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     conteudo.innerHTML = `
         <div class="fxs fx-cli-pedidos fx-cpd" style="padding:2px 2px 24px">
             <div class="flex between" style="margin:0 0 14px;align-items:center">
-                <button type="button" class="ab-btn" onclick="voltarParaListaPedidosCliente()" aria-label="Voltar">${ic("chevL", 22)}</button>
+                <button type="button" class="ab-btn" onclick="voltarParaListaPedidosCliente()" aria-label="Voltar">${ic2("chevL", 22)}</button>
                 <div class="center" style="flex:1;min-width:0"><b style="font-size:15px">Detalhes do pedido</b><small class="tiny muted" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">#${escaparHtmlMarketplace(String(codigo))}</small></div>
                 <span class="ab-sp" style="width:42px"></span>
             </div>
@@ -21359,8 +21575,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
             <div class="card" style="padding:6px 16px">
                 ${pagamentoLinhas.join("")}
             </div>
-            ${totalPendente > 0 && token ? `<button type="button" class="btn btn-primary mt12" onclick="abrirRastreioPedidoCliente('${escaparHtmlMarketplace(token)}')">${ic("wallet", 18)} Pagar agora \xB7 ${precoParaMoeda(totalPendente)}</button>` : ""}
-            ${mostrarAcompanhar ? `<button type="button" class="btn ${totalPendente > 0 ? "btn-line" : "btn-primary"} mt12" onclick="abrirRastreioPedidoCliente('${escaparHtmlMarketplace(token)}')">${ic("nav", 18)} Acompanhar ao vivo</button>` : ""}
+            ${totalPendente > 0 && token ? `<button type="button" class="btn btn-primary mt12" onclick="abrirRastreioPedidoCliente('${escaparHtmlMarketplace(token)}')">${ic2("wallet", 18)} Pagar agora \xB7 ${precoParaMoeda(totalPendente)}</button>` : ""}
+            ${mostrarAcompanhar ? `<button type="button" class="btn ${totalPendente > 0 ? "btn-line" : "btn-primary"} mt12" onclick="abrirRastreioPedidoCliente('${escaparHtmlMarketplace(token)}')">${ic2("nav", 18)} Acompanhar ao vivo</button>` : ""}
         </div>`;
     if (typeof lucide !== "undefined") lucide.createIcons();
   }
@@ -21393,14 +21609,14 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       });
       return;
     }
-    const ic = FX.ic;
+    const ic2 = FX.ic;
     const d = clienteDadosAtual || {};
     const e = clienteEnderecoAtual || {};
     const nome = d.nome || "Cliente";
     const credRaw = Number(d.creditos ?? d.financeiro?.creditos ?? 0);
     const cred = Math.max(0, Math.floor(Number.isFinite(credRaw) ? credRaw : 0));
     const endTxt = [e.rua && `${e.rua}${e.num ? ", " + e.num : ""}`, e.bairro, e.cidade].filter(Boolean).join(" \xB7 ") || "Cadastre onde voc\xEA recebe";
-    const linha = (secao, icone, cor, titulo2, sub) => `<div class="row fx-acc" role="button" tabindex="0" onclick="abrirSheetPerfilCliente('${secao}')">${FX.tile(icone, cor)}<div class="row-m"><b>${titulo2}</b><small>${sub}</small></div>${ic("chevR", 18)}</div>`;
+    const linha = (secao, icone, cor, titulo2, sub) => `<div class="row fx-acc" role="button" tabindex="0" onclick="abrirSheetPerfilCliente('${secao}')">${FX.tile(icone, cor)}<div class="row-m"><b>${titulo2}</b><small>${sub}</small></div>${ic2("chevR", 18)}</div>`;
     conteudo.innerHTML = `
         <div class="fxs fx-cli-pedidos" style="padding:4px 2px 24px">
             <div class="center" style="padding:6px 0 8px">
@@ -21412,16 +21628,16 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
             <div class="list mt16">
                 ${linha("dados", "user", "brand", "Dados da conta", "Nome, WhatsApp e e-mail")}
                 ${linha("endereco", "pin", "amber", "Endere\xE7o", fxEsc(endTxt))}
-                <div class="row fx-acc" role="button" tabindex="0" onclick="abrirAbaCliente('moedas')">${FX.tile("gift", "amber")}<div class="row-m"><b>Moedas</b><small>Saldo e recompensas</small></div>${ic("chevR", 18)}</div>
+                <div class="row fx-acc" role="button" tabindex="0" onclick="abrirAbaCliente('moedas')">${FX.tile("gift", "amber")}<div class="row-m"><b>Moedas</b><small>Saldo e recompensas</small></div>${ic2("chevR", 18)}</div>
             </div>
             <div class="list mt12">
-                <div class="row fx-acc" role="button" tabindex="0" onclick="abrirNotificacoesCliente()">${FX.tile("bell", "brand")}<div class="row-m"><b>Notifica\xE7\xF5es</b><small>Avisos das suas entregas</small></div>${ic("chevR", 18)}</div>
+                <div class="row fx-acc" role="button" tabindex="0" onclick="abrirNotificacoesCliente()">${FX.tile("bell", "brand")}<div class="row-m"><b>Notifica\xE7\xF5es</b><small>Avisos das suas entregas</small></div>${ic2("chevR", 18)}</div>
                 ${linha("ajuda", "help", "blue", "Central de ajuda", "D\xFAvidas frequentes")}
                 ${linha("suporte", "chat", "brand", "Fale conosco", "Abra um chamado")}
                 ${linha("privacidade", "shield", "ok", "Privacidade e LGPD", "Seus dados")}
                 ${linha("sobre", "info", "amber", "Sobre a Flech", "Quem somos")}
             </div>
-            <button type="button" class="btn btn-line mt16" style="color:var(--danger,#e5484d)" onclick="sairClienteRastreio()">${ic("logout", 18)} Sair da conta</button>
+            <button type="button" class="btn btn-line mt16" style="color:var(--danger,#e5484d)" onclick="sairClienteRastreio()">${ic2("logout", 18)} Sair da conta</button>
         </div>`;
     if (typeof lucide !== "undefined") lucide.createIcons();
   }
@@ -21475,8 +21691,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     }
     fxCliEndCepDe = cep;
     const por2 = (id, t) => {
-      const el = document.getElementById("cliente-perfil-" + id);
-      if (el) el.value = t || "";
+      const el2 = document.getElementById("cliente-perfil-" + id);
+      if (el2) el2.value = t || "";
     };
     ["rua", "bairro", "cidade", "uf", "num", "comp"].forEach((id) => por2(id, ""));
     try {
@@ -21493,9 +21709,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   }
   Object.assign(window, { fxCliEndResumo, fxCliEndCep });
   function abrirSheetPerfilCliente(secao) {
-    const dados = clienteDadosAtual || {};
+    const dados2 = clienteDadosAtual || {};
     const endereco2 = clienteEnderecoAtual || {};
-    const creditosRaw = Number(dados.creditos ?? dados.financeiro?.creditos ?? 0);
+    const creditosRaw = Number(dados2.creditos ?? dados2.financeiro?.creditos ?? 0);
     const creditosValor = Math.max(0, Math.floor(Number.isFinite(creditosRaw) ? creditosRaw : 0));
     const creditos = `${new Intl.NumberFormat("pt-BR").format(creditosValor)} ${creditosValor === 1 ? "Ponto" : "Pontos"}`;
     const campo = (label, id, value = "", type = "text", extra = "") => `<label>${label}<input id="${id}" type="${type}" value="${escaparHtmlMarketplace(value || "")}" ${extra}></label>`;
@@ -21612,9 +21828,12 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const overlay = document.getElementById("cliente-notificacoes-overlay");
     const lista = document.getElementById("cliente-notificacoes-lista");
     if (!user || !overlay || !lista) return;
-    overlay.style.display = "flex";
+    overlay.style.display = "block";
+    fxCliNotifFiltro = "todas";
+    fxCliNotifNovas = /* @__PURE__ */ new Set();
+    document.querySelectorAll("#fx-cli-notif-filtro button").forEach((b) => b.classList.toggle("active", b.dataset.k === "todas"));
     fxAvisosPintar();
-    lista.innerHTML = clienteNotificacoesResolvido ? clienteNotificacoesCache.length ? renderNotificacoesClienteHtml() : '<div class="cliente-empty-card">Voc\xEA n\xE3o tem notifica\xE7\xF5es por enquanto.</div>' : '<div class="cliente-empty-card">Carregando notifica\xE7\xF5es...</div>';
+    lista.innerHTML = clienteNotificacoesResolvido ? renderNotificacoesClienteHtml() : fxCliNotifVazio("Carregando\u2026");
     carregarBadgeNotificacoesCliente(user.uid);
     try {
       const updates = {};
@@ -21652,7 +21871,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       });
       const overlay = document.getElementById("cliente-notificacoes-overlay");
       const lista = document.getElementById("cliente-notificacoes-lista");
-      if (overlay?.style.display === "flex" && lista) lista.innerHTML = clienteNotificacoesCache.length ? renderNotificacoesClienteHtml() : '<div class="cliente-empty-card">Voc\xEA n\xE3o tem notifica\xE7\xF5es por enquanto.</div>';
+      if (overlay?.style.display === "block" && lista) lista.innerHTML = renderNotificacoesClienteHtml();
     }, () => {
       clienteNotificacoesResolvido = true;
       dot.style.display = "none";
@@ -21666,13 +21885,30 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     clienteNotificacoesCache = [];
     clienteNotificacoesResolvido = false;
   }
+  var fxCliNotifFiltro = "todas";
+  var fxCliNotifNovas = /* @__PURE__ */ new Set();
+  function fxCliNotifFiltrar(k) {
+    fxCliNotifFiltro = k;
+    document.querySelectorAll("#fx-cli-notif-filtro button").forEach((b) => b.classList.toggle("active", b.dataset.k === k));
+    const lista = document.getElementById("cliente-notificacoes-lista");
+    if (lista) lista.innerHTML = renderNotificacoesClienteHtml();
+  }
+  window.fxCliNotifFiltrar = fxCliNotifFiltrar;
+  var fxCliNotifVazio = (t = "Nenhuma notifica\xE7\xE3o por enquanto") => `<div class="center" style="padding:40px 12px">${FX.tile("bell", "brand")}<b style="display:block;font-size:15px;margin-top:12px">${t}</b></div>`;
   function renderNotificacoesClienteHtml() {
-    return clienteNotificacoesCache.map((item) => {
-      const pedido = fxCliPedidoDoAviso(item);
-      const miolo = `<strong>${escapeHtmlChat(item.titulo || "Notifica\xE7\xE3o")}</strong><p>${escapeHtmlChat(item.mensagem || "")}</p><small>${formatarHoraNotificacao(item.criadoEm)}</small>`;
-      const classe = `cliente-notificacao-item ${item.lida ? "" : "nao-lida"}`;
-      return pedido ? `<button type="button" class="${classe} fx-cli-aviso" onclick="fxCliAbrirAviso('${fxEsc(fxAspas(item.id))}')">${miolo}</button>` : `<article class="${classe}">${miolo}</article>`;
-    }).join("");
+    const moedas = (n) => n.tipo === "recompensa" || /moeda/i.test(`${n.tipo || ""} ${n.titulo || ""}`);
+    clienteNotificacoesCache.forEach((n) => {
+      if (!n.lida) fxCliNotifNovas.add(n.id);
+    });
+    const vis = clienteNotificacoesCache.filter((n) => fxCliNotifFiltro === "todas" || moedas(n) === (fxCliNotifFiltro === "moedas"));
+    if (!vis.length) return fxCliNotifVazio(fxCliNotifFiltro === "moedas" ? "Nenhum aviso de moedas" : fxCliNotifFiltro === "pedidos" ? "Nenhum aviso de pedidos" : void 0);
+    return fxNotifGrupos(vis).map((g3) => `<div class="sec fx-notif-sec"><h2>${g3.r}</h2></div><div class="list">${g3.itens.map((n) => {
+      const [, icone, tom] = moedas(n) ? ["", "gift", "amber"] : /entregue/i.test(n.titulo || "") ? ["", "check", "ok"] : /chegou/i.test(n.titulo || "") ? ["", "pin", "brand"] : fxNotifCategoria(n);
+      const pedido = fxCliPedidoDoAviso(n);
+      const miolo = `${FX.tile(icone, tom)}<div class="row-m"><b>${escapeHtmlChat(n.titulo || "Notifica\xE7\xE3o")}</b><small>${escapeHtmlChat(n.mensagem || "")}${n.mensagem ? " \xB7 " : ""}${formatarHoraNotificacao(n.criadoEm)}</small></div>${fxCliNotifNovas.has(n.id) ? '<span class="live"></span>' : ""}`;
+      const classe = `row fx-notif${fxCliNotifNovas.has(n.id) ? " nao-lida" : ""}`;
+      return pedido ? `<button type="button" class="${classe}" onclick="fxCliAbrirAviso('${fxEsc(fxAspas(n.id))}')">${miolo}</button>` : `<div class="${classe}" style="cursor:default">${miolo}</div>`;
+    }).join("")}</div>`).join("");
   }
   function fxCliPedidoDoAviso(item) {
     if (!item?.pacoteId) return null;
@@ -21734,8 +21970,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     pararCronometroEsperaCliente();
     const faseNoInicio = fxEspera(espera2).fase;
     cronometroEsperaClienteTimer = setInterval(() => {
-      const el = document.getElementById("rastreio-pub-cronometro-texto");
-      if (!el) {
+      const el2 = document.getElementById("rastreio-pub-cronometro-texto");
+      if (!el2) {
         pararCronometroEsperaCliente();
         return;
       }
@@ -21744,37 +21980,37 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         aoVirar();
         return;
       }
-      if (el.textContent !== x.texto) el.textContent = x.texto;
+      if (el2.textContent !== x.texto) el2.textContent = x.texto;
     }, 1e3);
   }
   var FX_ETA_TOLERA_MS = 18e4;
   setInterval(() => {
-    const el = document.querySelector(".fx-rastreio-grande[data-chega]");
-    if (!el || document.hidden) return;
-    const falta = Number(el.dataset.chega) - Date.now();
+    const el2 = document.querySelector(".fx-rastreio-grande[data-chega]");
+    if (!el2 || document.hidden) return;
+    const falta = Number(el2.dataset.chega) - Date.now();
     const txt = falta < -FX_ETA_TOLERA_MS ? "A caminho" : formatarDuracao(Math.max(1, Math.round(falta / 6e4)));
-    if (el.textContent !== txt) el.textContent = txt;
+    if (el2.textContent !== txt) el2.textContent = txt;
   }, 15e3);
-  function fxRastreioEta(dados, pacoteId) {
+  function fxRastreioEta(dados2, pacoteId) {
     const nada = { min: null, antes: 0 };
-    const pac = dados?.pacotes?.[pacoteId];
-    if (!pac || normalizarStatusRotaFiltro(dados.statusRota || "") !== "EM_ROTA" || ["ENTREGUE", "DEVOLVIDO"].includes(pac.status)) return nada;
-    const paradas = agruparParadasPorEndereco(Object.entries(dados.pacotes).map(([id, p]) => ({ pacoteId: id, ...p })).sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0)));
+    const pac = dados2?.pacotes?.[pacoteId];
+    if (!pac || normalizarStatusRotaFiltro(dados2.statusRota || "") !== "EM_ROTA" || ["ENTREGUE", "DEVOLVIDO"].includes(pac.status)) return nada;
+    const paradas = agruparParadasPorEndereco(Object.entries(dados2.pacotes).map(([id, p]) => ({ pacoteId: id, ...p })).sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0)));
     const minha = paradas.findIndex((g4) => g4.pacoteIds.some((id) => String(id) === String(pacoteId)));
     const prox = paradas.findIndex((g4) => g4.status !== "ENTREGUE" && g4.status !== "DEVOLVIDO");
     const antes = minha >= 0 && prox >= 0 ? Math.max(0, minha - prox) : 0;
-    if (!dados.coletaConfirmada && dados.tipoFluxo !== "coleta_reversa") return { min: null, antes };
-    const g3 = dados.entregadorGeo;
+    if (!dados2.coletaConfirmada && dados2.tipoFluxo !== "coleta_reversa") return { min: null, antes };
+    const g3 = dados2.entregadorGeo;
     if (minha === prox && g3 && Number.isFinite(Number(pac.geo?.lat)) && Number.isFinite(Number(pac.geo?.lon))) {
       const km = distanciaHaversineKm({ lat: g3.lat, lon: g3.lng }, pac.geo);
       const fim = (ms) => ({ min: Date.now() > ms + FX_ETA_TOLERA_MS ? null : Math.max(1, Math.round((ms - Date.now()) / 6e4)), antes });
       if (Number(g3.chegaEm) > 0 && String(g3.para) === String(pacoteId)) return fim(Number(g3.chegaEm));
       if (Number.isFinite(km)) return fim((Number(g3.atualizadoEm) || Date.now()) + km / 22 * 36e5);
     }
-    if (antes > 0 && Number(g3?.chegaEm) > 0 && Number(dados.duracaoMin) > 0 && dados.pacotes[g3.para] && !["ENTREGUE", "DEVOLVIDO"].includes(dados.pacotes[g3.para].status)) {
-      return { min: Math.max(1, Math.round(Math.max(0, Number(g3.chegaEm) - Date.now()) / 6e4 + antes * Number(dados.duracaoMin) / paradas.length)), antes };
+    if (antes > 0 && Number(g3?.chegaEm) > 0 && Number(dados2.duracaoMin) > 0 && dados2.pacotes[g3.para] && !["ENTREGUE", "DEVOLVIDO"].includes(dados2.pacotes[g3.para].status)) {
+      return { min: Math.max(1, Math.round(Math.max(0, Number(g3.chegaEm) - Date.now()) / 6e4 + antes * Number(dados2.duracaoMin) / paradas.length)), antes };
     }
-    if (minha >= 0 && Number(dados.duracaoMin) > 0) return { min: Math.max(1, Math.round((minha + 1) / paradas.length * Number(dados.duracaoMin))), antes };
+    if (minha >= 0 && Number(dados2.duracaoMin) > 0) return { min: Math.max(1, Math.round((minha + 1) / paradas.length * Number(dados2.duracaoMin))), antes };
     return { min: null, antes };
   }
   var fxHora = (ts) => Number(ts) > 0 ? new Date(Number(ts)).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -21788,18 +22024,18 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     fxDialogo({ titulo: "J\xE1 est\xE1 com o pacote?", texto: `Falta o entregador ${fxRec.codigoEntrega ? "digitar seu c\xF3digo" : "confirmar no app dele"}.`, botaoOk: "Entendi", tom: "brand", icone: "box" });
   }
   function fxRastreioMapa(conteudo, antigo, geo, destino, veiculo, chave, aviso2) {
-    let el = conteudo.querySelector(".fx-rastreio-mapa[data-vivo]");
-    if (!el) return;
+    let el2 = conteudo.querySelector(".fx-rastreio-mapa[data-vivo]");
+    if (!el2) return;
     if (antigo) {
-      el.replaceWith(antigo);
-      el = antigo;
+      el2.replaceWith(antigo);
+      el2 = antigo;
     }
-    fxMapaFrescor(el, geo, {
+    fxMapaFrescor(el2, geo, {
       chave,
       destino: () => destino,
       texto: () => aviso2,
       pintar: (velho, txt) => {
-        let n = el.querySelector(":scope > .fx-mapa-aviso");
+        let n = el2.querySelector(":scope > .fx-mapa-aviso");
         if (!velho) {
           n?.remove();
           return;
@@ -21808,7 +22044,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
           n = document.createElement("span");
           n.className = "fx-mapa-aviso";
           n.setAttribute("role", "status");
-          el.appendChild(n);
+          el2.appendChild(n);
         }
         const html = `<b>${fxEsc(txt.t)}</b>${txt.s ? `<small>${fxEsc(txt.s)}</small>` : ""}`;
         if (n.dataset.html !== html) {
@@ -21817,14 +22053,14 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         }
       }
     });
-    window.fxMapaRealEm(el, { geo, zoom: 15, moto: true, destino, veiculo }).then((ok) => {
-      if (ok || !el.isConnected) return;
+    window.fxMapaRealEm(el2, { geo, zoom: 15, moto: true, destino, veiculo }).then((ok) => {
+      if (ok || !el2.isConnected) return;
       const src = `https://www.google.com/maps?q=${Number(geo.lat)},${Number(geo.lng)}&z=15&output=embed`;
-      let f = el.querySelector("iframe");
+      let f = el2.querySelector("iframe");
       if (!f) {
         f = document.createElement("iframe");
         f.referrerPolicy = "no-referrer-when-downgrade";
-        el.appendChild(f);
+        el2.appendChild(f);
       }
       if (f.src !== src) f.src = src;
     });
@@ -21880,9 +22116,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   }
   function fxCeContador() {
     const t = fxContadorTexto(fxCeNaoLidasCli());
-    document.querySelectorAll(".fx-ce-cli .fx-sino-n").forEach((el) => {
-      el.textContent = t;
-      el.classList.toggle("hidden", !t);
+    document.querySelectorAll(".fx-ce-cli .fx-sino-n").forEach((el2) => {
+      el2.textContent = t;
+      el2.classList.toggle("hidden", !t);
     });
   }
   function fxCeBotoesCli(d) {
@@ -21973,16 +22209,16 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     fxCeFechar();
     fxCe = { msgs: [], aberto: null, enviando: false, ...c };
     const eu = fxCe;
-    const el = document.createElement("div");
-    el.id = "fx-ce";
-    el.className = "fxs";
-    el.setAttribute("role", "dialog");
-    el.setAttribute("aria-modal", "true");
-    el.setAttribute("aria-label", "Conversa com " + c.quem);
-    el.innerHTML = `<div class="ab"><button type="button" class="ab-btn" onclick="fxCeFechar()" aria-label="Voltar">${FX.ic("chevL", 22)}</button><div class="ab-t"><h1>${fxEsc(c.quem)}</h1><small>${fxEsc(c.sub)}</small></div><div class="ab-r">${c.lado === "cliente" || c.tel ? `<button type="button" class="ab-btn" onclick="fxCeLigar()" aria-label="Ligar">${FX.ic("phone", 19)}</button>` : '<span class="ab-sp"></span>'}</div></div>
+    const el2 = document.createElement("div");
+    el2.id = "fx-ce";
+    el2.className = "fxs";
+    el2.setAttribute("role", "dialog");
+    el2.setAttribute("aria-modal", "true");
+    el2.setAttribute("aria-label", "Conversa com " + c.quem);
+    el2.innerHTML = `<div class="ab"><button type="button" class="ab-btn" onclick="fxCeFechar()" aria-label="Voltar">${FX.ic("chevL", 22)}</button><div class="ab-t"><h1>${fxEsc(c.quem)}</h1><small>${fxEsc(c.sub)}</small></div><div class="ab-r">${c.lado === "cliente" || c.tel ? `<button type="button" class="ab-btn" onclick="fxCeLigar()" aria-label="Ligar">${FX.ic("phone", 19)}</button>` : '<span class="ab-sp"></span>'}</div></div>
       <div class="body no-tab msgs" id="fx-ce-msgs" aria-live="polite"></div>
       <div id="fx-ce-pe"></div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
     fxCePe();
     fxCePintar(fxCe.msgs);
     try {
@@ -22019,8 +22255,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         <div class="composer"><label class="inp"><input id="fx-ce-texto" type="text" maxlength="500" placeholder="Mensagem" aria-label="Mensagem" autocomplete="off" enterkeyhint="send" onkeydown="if(event.key==='Enter'){fxCeEnviar();}"></label><button type="button" class="ab-btn" style="background:var(--brand);color:#fff;border:0" onclick="fxCeEnviar()" aria-label="Enviar">${FX.ic("send", 18)}</button></div>`;
   }
   function fxCeErro(t) {
-    const el = document.getElementById("fx-ce-erro");
-    if (el) el.textContent = t || "";
+    const el2 = document.getElementById("fx-ce-erro");
+    if (el2) el2.textContent = t || "";
   }
   function fxCePintar(msgs) {
     const box = document.getElementById("fx-ce-msgs");
@@ -22067,11 +22303,11 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   Object.assign(window, { fxCeAbrirCliente, fxCeLigar, fxCeDaParada, fxCeDaLista, fxCeFechar, fxCeEnviar });
   var fxParadasAte = (n) => `${n} ${n === 1 ? "parada" : "paradas"} at\xE9 voc\xEA`;
   function fxRastreioHtml(d) {
-    const ic = FX.ic;
+    const ic2 = FX.ic;
     const loja = d.lojaNome || "Loja";
     if (d.concluido) {
       return `<div class="fxs fx-rastreio fx-rastreio-fim">
-          <div class="big-check">${ic("check", 60)}</div>
+          <div class="big-check">${ic2("check", 60)}</div>
           <h1 class="h-lg center mt20">${d.ehColeta ? "Pedido recebido!" : "Pedido entregue!"}</h1>
           <p class="lead center">${[d.entregueEm ? "Recebido \xE0s " + fxHora(d.entregueEm) : fxEsc(loja), fxEsc(d.endereco || "")].filter(Boolean).join(" \xB7 ")}</p>
           ${d.recebidoPor?.nome ? `<div class="card mt16 center"><b>Recebido por ${fxEsc(d.recebidoPor.nome)}</b><div class="tiny muted" style="margin-top:4px">Portaria \xB7 ${fxHora(d.recebidoPor.em)}</div></div>` : ""}
@@ -22081,10 +22317,10 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     }
     if (d.naoEntregueEm && !d.cancelado) {
       return `<div class="fxs fx-rastreio fx-rastreio-fim">
-          <span class="tile tile-amber" style="width:84px;height:84px;border-radius:28px;margin:0 auto">${ic("box", 38)}</span>
+          <span class="tile tile-amber" style="width:84px;height:84px;border-radius:28px;margin:0 auto">${ic2("box", 38)}</span>
           <h1 class="h-lg center mt20">Entrega n\xE3o realizada</h1>
           <p class="lead center">O entregador foi at\xE9 o endere\xE7o \xE0s ${fxHora(d.chegouEm) || fxHora(d.naoEntregueEm)}, mas n\xE3o conseguiu entregar. O pedido volta para ${fxEsc(loja)}.</p>
-          <div class="note mt20"><span>${ic("info", 18)}</span><span>Fale com a loja para combinar uma nova entrega.</span></div>
+          <div class="note mt20"><span>${ic2("info", 18)}</span><span>Fale com a loja para combinar uma nova entrega.</span></div>
         </div>`;
     }
     const mapa = d.geo ? '<div class="fx-rastreio-mapa" data-vivo></div>' : `<div class="fx-rastreio-mapa">${FX.mapSVG({ h: 300, ahead: "M60 240 C 100 200, 150 180, 200 170 C 250 150, 290 110, 310 80", pts: [{ x: 60, y: 240, t: "store" }, { x: 310, y: 80, t: "dest" }], seed: 13 })}</div>`;
@@ -22092,7 +22328,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const grande = d.etaMin ? formatarDuracao(d.etaMin) : d.cancelado ? "Cancelado" : d.buscando ? "Procurando entregador" : !d.coletado ? "Indo \xE0 loja" : d.aCaminho ? "A caminho" : "Em rota";
     const sub = [previsao ? "Previs\xE3o " + previsao : "", d.paradasAntes > 0 ? fxParadasAte(d.paradasAntes) : ""].filter(Boolean).join(" \xB7 ");
     const chegou = d.chegou && !d.ehColeta;
-    const tl = (feito, agora, icone, titulo2, texto, hora) => `<div class="tl-i${feito ? " done" : ""}${agora ? " now" : ""}"><span class="tl-d">${feito ? ic("check", 13) : agora ? ic(icone, 13) : ""}</span><div><b>${titulo2}</b><small>${texto}</small></div><time>${hora || ""}</time></div>`;
+    const tl = (feito, agora, icone, titulo2, texto, hora) => `<div class="tl-i${feito ? " done" : ""}${agora ? " now" : ""}"><span class="tl-d">${feito ? ic2("check", 13) : agora ? ic2(icone, 13) : ""}</span><div><b>${titulo2}</b><small>${texto}</small></div><time>${hora || ""}</time></div>`;
     const v = d.veiculo;
     const quem = d.entregador && (d.emRota || chegou) ? fxQuemHtml({ nome: d.entregador, foto: v.foto, nota: d.nota, entregas: d.entregas, tipo: v.tipo || d.veiculoTipo, marca: v.marca, modelo: v.modelo, cor: v.cor, placa: v.placa, botoes: d.aCaminho || chegou ? fxCeBotoesCli(d) : "" }) : "";
     return `<div class="fxs fx-rastreio${chegou ? " fx-rastreio-chegou" : ""}">
@@ -22101,7 +22337,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         ${chegou ? "" : '<div class="grab"></div>'}
         <div class="flex" style="gap:12px">${FX.av(fxIniciais(loja), fxHue(loja), 44)}<div class="grow"><small class="tiny muted">Pedido de ${fxEsc(loja)}</small><b style="display:block;font-size:15px">${d.codigoPedido ? `<span class="mono">#${fxEsc(d.codigoPedido)}</span> \xB7 ` : ""}Ol\xE1, ${fxEsc(String(d.destinatario).split(" ")[0])}!</b></div></div>
         ${chegou ? `<div class="center mt16"><h1 class="h-lg">${fxEsc(d.entregador ? d.entregador.split(" ")[0] : "O entregador")} chegou!</h1><p class="lead" style="margin-top:4px">${d.endereco ? "Ele est\xE1 em " + fxEsc(d.endereco) + "." : "Ele est\xE1 no seu endere\xE7o."}</p></div>${quem}` : `<div class="card-flat mt16 fx-rastreio-eta"><small class="muted">${d.etaMin ? d.ehColeta ? "Busca em" : "Chega em" : "Status"}</small><div class="fx-rastreio-grande"${d.etaMin ? ` data-chega="${Date.now() + d.etaMin * 6e4}"` : ""}>${fxEsc(grande)}</div><small class="muted">${fxEsc(sub || d.statusTexto || "")}</small></div>`}
-        ${chegou && !d.cancelado && !d.naPortaria ? `<div class="fx-aqui mt16">${d.aquiEm ? `<span>${ic("check", 18)}</span><p><b>Voc\xEA avisou \xE0s ${fxHora(d.aquiEm)}.</b> ${d.taxaPendente ? "Pague a taxa para ver o c\xF3digo novo." : "V\xE1 at\xE9 a porta e passe o c\xF3digo."}</p>${d.tempoParado ? "" : '<button type="button" class="link" onclick="fxEstouAqui(this)">Avisar de novo</button>'}` : `<p>${d.tempoParado ? "<b>O entregador j\xE1 viu voc\xEA.</b> O tempo de espera parou. " + (d.taxaPendente ? "Pague a taxa para ver o c\xF3digo novo." : "Passe o c\xF3digo para receber.") + "</p>" : d.tempoGratis ? "<b>O entregador chegou.</b><br>C\xF3digo para receber seu pedido.</p>" : '<b>O entregador chegou.</b> Avise que voc\xEA j\xE1 est\xE1 indo.</p><button type="button" class="btn btn-md btn-ok" onclick="fxEstouAqui(this)">Estou aqui</button>'}`}</div>` : ""}
+        ${chegou && !d.cancelado && !d.naPortaria ? `<div class="fx-aqui mt16">${d.aquiEm ? `<span>${ic2("check", 18)}</span><p><b>Voc\xEA avisou \xE0s ${fxHora(d.aquiEm)}.</b> ${d.taxaPendente ? "Pague a taxa para ver o c\xF3digo novo." : "V\xE1 at\xE9 a porta e passe o c\xF3digo."}</p>${d.tempoParado ? "" : '<button type="button" class="link" onclick="fxEstouAqui(this)">Avisar de novo</button>'}` : `<p>${d.tempoParado ? "<b>O entregador j\xE1 viu voc\xEA.</b> O tempo de espera parou. " + (d.taxaPendente ? "Pague a taxa para ver o c\xF3digo novo." : "Passe o c\xF3digo para receber.") + "</p>" : d.tempoGratis ? "<b>O entregador chegou.</b><br>C\xF3digo para receber seu pedido.</p>" : '<b>O entregador chegou.</b> Avise que voc\xEA j\xE1 est\xE1 indo.</p><button type="button" class="btn btn-md btn-ok" onclick="fxEstouAqui(this)">Estou aqui</button>'}`}</div>` : ""}
         ${d.naoReconhecidoEm && !d.cancelado ? `<div class="note amber mt12"><span>Voc\xEA avisou a loja que n\xE3o fez este pedido.</span></div>` : ""}
         ${d.legado ? `<div class="fx-rastreio-legado mt12">${d.legado}</div>` : ""}
         ${d.dadosPortaria || ""}
@@ -22125,8 +22361,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       fxCnhPortaria[token] = "";
       chamarPaymentsProxy("/dados-portaria", { rastreioToken: token }, conta).then((r) => {
         fxCnhPortaria[token] = r.cnh || "";
-        const el = document.getElementById("fx-dados-port");
-        if (r.cnh && el?.dataset.token === token) el.outerHTML = fxDadosPortariaHtml(token, nome, veiculo);
+        const el2 = document.getElementById("fx-dados-port");
+        if (r.cnh && el2?.dataset.token === token) el2.outerHTML = fxDadosPortariaHtml(token, nome, veiculo);
       }).catch(() => {
       });
     }
@@ -22171,13 +22407,13 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   function fxAvalHtml(chave) {
     const a = fxAval[chave];
     if (!a) return "";
-    const ic = FX.ic, k = fxEsc(fxAspas(chave));
-    if (a.enviada) return `<div class="card mt24 center" style="padding:20px"><div class="stars fx-estrelas" style="cursor:default" role="img" aria-label="Sua nota: ${a.enviada} de 5">${[1, 2, 3, 4, 5].map((n) => ic("star", 30, n <= a.enviada ? "on" : "")).join("")}</div><b style="display:block;margin-top:12px">Obrigado pela avalia\xE7\xE3o!</b><small class="muted">Ela ajuda a manter os bons entregadores na Flech.</small></div>`;
+    const ic2 = FX.ic, k = fxEsc(fxAspas(chave));
+    if (a.enviada) return `<div class="card mt24 center" style="padding:20px"><div class="stars fx-estrelas" style="cursor:default" role="img" aria-label="Sua nota: ${a.enviada} de 5">${[1, 2, 3, 4, 5].map((n) => ic2("star", 30, n <= a.enviada ? "on" : "")).join("")}</div><b style="display:block;margin-top:12px">Obrigado pela avalia\xE7\xE3o!</b><small class="muted">Ela ajuda a manter os bons entregadores na Flech.</small></div>`;
     const nome = String(a.nome || "").split(" ")[0];
     return `<div class="card mt24 center" style="padding:20px">
         <div class="flex" style="justify-content:center">${FX.av(fxIniciais(a.nome || "E"), fxHue(a.nome || "E"), 52)}</div>
         <b style="display:block;margin-top:10px">Como foi a entrega${nome ? " de " + fxEsc(nome) : ""}?</b>
-        <div class="stars mt12 fx-estrelas">${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="${n <= a.nota ? "on" : ""}" aria-label="${n} ${n === 1 ? "estrela" : "estrelas"}" aria-pressed="${n === a.nota}" onclick="fxAvalNota('${k}', ${n})">${ic("star", 34, n <= a.nota ? "on" : "")}</button>`).join("")}</div>
+        <div class="stars mt12 fx-estrelas">${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="${n <= a.nota ? "on" : ""}" aria-label="${n} ${n === 1 ? "estrela" : "estrelas"}" aria-pressed="${n === a.nota}" onclick="fxAvalNota('${k}', ${n})">${ic2("star", 34, n <= a.nota ? "on" : "")}</button>`).join("")}</div>
         <div class="flex mt16" style="flex-wrap:wrap;justify-content:center;gap:8px">${FX_ELOGIOS.map((c, i) => `<button type="button" class="chip${a.elogios.includes(c) ? " on" : ""}" aria-pressed="${a.elogios.includes(c)}" onclick="fxAvalElogio('${k}', ${i})">${c}</button>`).join("")}</div>
         <textarea class="fx-comentario mt16" maxlength="300" placeholder="Deixe um coment\xE1rio (opcional)" oninput="fxAvalTexto('${k}', this.value)">${fxEsc(a.comentario)}</textarea>
         <button type="button" class="btn btn-primary mt16" onclick="fxAvalEnviar('${k}', this)">Enviar avalia\xE7\xE3o</button>
@@ -22188,10 +22424,10 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     return Boolean(fxRec.avaliacaoObrigatoria && a?.token && !a.enviada && !a.falhou);
   };
   function fxAvalPintar(chave) {
-    document.querySelectorAll("[data-aval]").forEach((el) => {
-      if (el.dataset.aval === chave) {
-        el.innerHTML = fxAvalHtml(chave);
-        el.classList.toggle("fx-aval-obrig", fxAvalObrig(chave));
+    document.querySelectorAll("[data-aval]").forEach((el2) => {
+      if (el2.dataset.aval === chave) {
+        el2.innerHTML = fxAvalHtml(chave);
+        el2.classList.toggle("fx-aval-obrig", fxAvalObrig(chave));
       }
     });
   }
@@ -22248,17 +22484,17 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   }
   var fxPortariaLojaEnvio = (id) => window.pacotesRaizCache?.[getUsuarioIdAtual()]?.[id] || null;
   function fxPortariaLojaPor(alvo2, ids) {
-    const el = document.getElementById(alvo2);
-    if (!el) return;
-    el.dataset.ids = ids.map(String).join(",");
-    fxPortariaLojaPintar(el);
+    const el2 = document.getElementById(alvo2);
+    if (!el2) return;
+    el2.dataset.ids = ids.map(String).join(",");
+    fxPortariaLojaPintar(el2);
   }
   function fxPortariaLojaPintar(so2) {
-    (so2 ? [so2] : [...document.querySelectorAll("[data-portaria-loja][data-ids]")]).forEach((el) => {
-      const html = el.dataset.ids.split(",").filter(Boolean).map(fxPortariaLojaHtml).join("");
-      if (el.dataset.h !== html) {
-        el.dataset.h = html;
-        el.innerHTML = html;
+    (so2 ? [so2] : [...document.querySelectorAll("[data-portaria-loja][data-ids]")]).forEach((el2) => {
+      const html = el2.dataset.ids.split(",").filter(Boolean).map(fxPortariaLojaHtml).join("");
+      if (el2.dataset.h !== html) {
+        el2.dataset.h = html;
+        el2.innerHTML = html;
       }
     });
   }
@@ -22304,9 +22540,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (!envio?.id || !uid) return;
     const ler = (c) => db.ref(`usuarios/${uid}/${c}`).once("value").then((s) => s.val()).catch(() => null);
     const rotaId = envio.rotaId || (rotasHomeCache || []).find((r) => Object.values(r?.pacoteIds || r?.pacotes || {}).map(String).includes(String(envio.id)))?.id;
-    const [coleta, retirada, entrega, devolucao] = await Promise.all([rotaId ? ler(`rotas/${rotaId}/fotoColeta`) : null, ...["fotoRetirada", "fotoEntrega", "fotoDevolucao"].map((c) => ler(`pacotes/${envio.id}/${c}`))]);
+    const [coleta2, retirada, entrega, devolucao] = await Promise.all([rotaId ? ler(`rotas/${rotaId}/fotoColeta`) : null, ...["fotoRetirada", "fotoEntrega", "fotoDevolucao"].map((c) => ler(`pacotes/${envio.id}/${c}`))]);
     if (box.dataset.id !== String(envio.id)) return;
-    const lista = [["Coleta", coleta], ["Retirada", retirada], ["Entrega", entrega], ["Devolu\xE7\xE3o", devolucao]].filter(([, f]) => /^https:\/\//.test(f?.url || ""));
+    const lista = [["Coleta", coleta2], ["Retirada", retirada], ["Entrega", entrega], ["Devolu\xE7\xE3o", devolucao]].filter(([, f]) => /^https:\/\//.test(f?.url || ""));
     box.style.display = lista.length ? "" : "none";
     document.getElementById("fx-detalhe-fotos-in").innerHTML = lista.map(([n, f]) => `<a href="${fxEsc(f.url)}" target="_blank" rel="noopener noreferrer"><img src="${fxEsc(f.url)}" alt="Foto da ${n.toLowerCase()}" loading="lazy"><b>${n}</b><small>${fxHora(f.em)}</small></a>`).join("");
   }
@@ -22342,10 +22578,10 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     } catch (_) {
     }
   }
-  function fxComPrivado(dados, pacoteId, token) {
+  function fxComPrivado(dados2, pacoteId, token) {
     const meu = fxPrivado[token];
-    if (!meu || !dados?.pacotes?.[pacoteId]) return dados;
-    return { ...dados, pacotes: { ...dados.pacotes, [pacoteId]: { ...dados.pacotes[pacoteId], ...meu } } };
+    if (!meu || !dados2?.pacotes?.[pacoteId]) return dados2;
+    return { ...dados2, pacotes: { ...dados2.pacotes, [pacoteId]: { ...dados2.pacotes[pacoteId], ...meu } } };
   }
   function fxOuvirPrivado(token, tela) {
     fxPrivadoEsc.tela = tela;
@@ -22363,37 +22599,37 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     }, () => {
     });
   }
-  function renderConteudoRastreioPublico(dados, pacoteId, rotaId, conteudoOverride = null, tokenOverride = tokenRastreioAtual) {
+  function renderConteudoRastreioPublico(dados2, pacoteId, rotaId, conteudoOverride = null, tokenOverride = tokenRastreioAtual) {
     const conteudo = conteudoOverride || document.getElementById("rastreio-pub-conteudo");
     if (!conteudo) return;
-    if (dados) {
-      fxOuvirPrivado(tokenOverride, [dados, pacoteId, rotaId, conteudoOverride]);
-      dados = fxComPrivado(dados, pacoteId, tokenOverride);
+    if (dados2) {
+      fxOuvirPrivado(tokenOverride, [dados2, pacoteId, rotaId, conteudoOverride]);
+      dados2 = fxComPrivado(dados2, pacoteId, tokenOverride);
     }
-    if (!dados) {
+    if (!dados2) {
       conteudo.innerHTML = '<div class="rastreio-pub-erro">Rastreio n\xE3o encontrado.</div>';
       return;
     }
-    const pacotesMapa = dados.pacotes || {};
+    const pacotesMapa = dados2.pacotes || {};
     const pacoteInfo = pacotesMapa[pacoteId] || {};
     const destinatario = pacoteInfo.destinatario || "Cliente";
     if (!conteudoOverride) {
       fxCliNomeLink = pacoteInfo.destinatario || "";
       fxCliVisitante();
     }
-    const statusNorm = normalizarStatusRotaFiltro(dados.statusRota || "BUSCANDO");
+    const statusNorm = normalizarStatusRotaFiltro(dados2.statusRota || "BUSCANDO");
     if (pacoteInfo.enderecoDestino) enderecoDestinoRastreioAtual = pacoteInfo.enderecoDestino;
     const paradasBrutas = Object.entries(pacotesMapa).map(([id, p]) => ({ pacoteId: id, ...p })).sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0));
     const paradas = agruparParadasPorEndereco(paradasBrutas);
     const totalParadas = paradas.length;
     const minhaParadaIdx = paradas.findIndex((grupo) => grupo.pacoteIds.some((id) => String(id) === String(pacoteId)));
     const minhaOrdem = minhaParadaIdx >= 0 ? minhaParadaIdx + 1 : 0;
-    const timelineHtml = montarTimelineParadasRastreio(dados, paradas, pacoteId, statusNorm);
+    const timelineHtml = montarTimelineParadasRastreio(dados2, paradas, pacoteId, statusNorm);
     const idxProximaParadaPendente = paradas.findIndex((grupo) => grupo.status !== "ENTREGUE" && grupo.status !== "DEVOLVIDO");
     const souAProximaParada = idxProximaParadaPendente >= 0 && idxProximaParadaPendente === minhaParadaIdx;
-    const ehColetaReversaTexto = dados.tipoFluxo === "coleta_reversa";
-    const nomeEnt = dados.entregadorNome || "O entregador";
-    const etaMin = fxRastreioEta(dados, pacoteId).min;
+    const ehColetaReversaTexto = dados2.tipoFluxo === "coleta_reversa";
+    const nomeEnt = dados2.entregadorNome || "O entregador";
+    const etaMin = fxRastreioEta(dados2, pacoteId).min;
     let statusTexto;
     if (pacoteInfo.canceladoEm) {
       statusTexto = "Esse pedido foi cancelado pela loja.";
@@ -22420,7 +22656,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     } else if (pacoteInfo.status === "DEVOLVIDO") {
       statusTexto = "Esse pedido foi devolvido para a loja.";
     } else if (statusNorm === "EM_ROTA") {
-      if (!dados.coletaConfirmada) {
+      if (!dados2.coletaConfirmada) {
         statusTexto = `${nomeEnt} vai buscar seu pedido na loja.`;
       } else if (!souAProximaParada && paradas.length > 1) {
         statusTexto = `${nomeEnt} est\xE1 em outras entregas.`;
@@ -22442,15 +22678,15 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       const etaTxt = formatarDuracao(etaMin);
       etaHtml = ehColetaReversaTexto ? `<p class="rastreio-pub-eta"><i data-lucide="clock" size="14"></i> Previs\xE3o de coleta em <strong>${escaparHtmlMarketplace(etaTxt)}</strong></p>` : `<p class="rastreio-pub-eta"><i data-lucide="clock" size="14"></i> Seu pedido chega em <strong>${escaparHtmlMarketplace(etaTxt)}</strong></p>`;
     }
-    const geo = dados.entregadorGeo;
+    const geo = dados2.entregadorGeo;
     const mapaHtml = geo && geo.lat && geo.lng ? `<div class="rastreio-pub-mapa"><iframe src="https://www.google.com/maps?q=${geo.lat},${geo.lng}&z=15&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>` : "";
     const pedidoConcluidoParaCliente = ehColetaReversaTexto ? pacoteInfo.retiradaConfirmada === true : pacoteInfo.status === "ENTREGUE";
     const sucessoHtml = pedidoConcluidoParaCliente ? `<div class="rastreio-pub-sucesso">
                 <div class="rastreio-pub-sucesso-check"><i data-lucide="check-circle-2"></i></div>
                 <h3>${ehColetaReversaTexto ? "Pedido recebido com sucesso!" : "Pedido entregue com sucesso!"}</h3>
             </div>` : "";
-    const distTxt = dados.distanciaKm ? formatarDistancia(Number(dados.distanciaKm)) : "";
-    const durTxt = dados.duracaoMin ? formatarDuracao(Number(dados.duracaoMin)) : "";
+    const distTxt = dados2.distanciaKm ? formatarDistancia(Number(dados2.distanciaKm)) : "";
+    const durTxt = dados2.duracaoMin ? formatarDuracao(Number(dados2.duracaoMin)) : "";
     const entregadorPresenteParaTaxas = pacoteInfo.entregadorChegou && pacoteInfo.status !== "ENTREGUE" && pacoteInfo.status !== "DEVOLVIDO";
     const jaPagouAlgo = pacoteInfo.subirStatus === "pago" || pacoteInfo.esperaStatus === "pago" || !!pacoteInfo.cobrancaAtiva && pacoteInfo.cobrancaStatus === "pago";
     const esperaAvisoHtml = entregadorPresenteParaTaxas && !jaPagouAlgo && fxEspera(pacoteInfo).livreMs ? `<div class="rastreio-pub-subir"><p><i data-lucide="clock" size="16"></i> ${esperaLivreMin(pacoteInfo)} minutos gr\xE1tis. Depois, ${precoParaMoeda(TAXA_ESPERA_POR_MIN)} por minuto.</p></div>` : "";
@@ -22472,9 +22708,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const cronometroClienteHtml = entregadorPresenteParaTaxas && !entregaQuitada && !(pacoteInfo.portariaOk && !valorEsperaEstimado) ? pendenciaCongeladaCliente ? `<div class="rastreio-pub-cronometro"><i data-lucide="clock" size="14"></i> <span>Aguardando confirma\xE7\xE3o do pagamento</span></div>` : `<div class="rastreio-pub-cronometro"><i data-lucide="clock" size="14"></i> <span id="rastreio-pub-cronometro-texto">${esperaCli.texto}</span></div>` : "";
     const subidaComprometida = subirStatus === "pendente" || subirStatus === "aceito";
     const semPorta = !subirStatus && (!!pacoteInfo.paradaEm || entregaQuitada);
-    const lugar = lugarEntrega(pacoteInfo);
-    const entregarNoLugar = `${ehColetaReversaTexto ? "Retirar" : "Entregar"} ${fxEsc(lugar || "no local")}`;
-    const semOpcoes = !lugar && !(pacoteInfo.portaria === true && !valorCobrancaPendente);
+    const lugar2 = lugarEntrega(pacoteInfo);
+    const entregarNoLugar = `${ehColetaReversaTexto ? "Retirar" : "Entregar"} ${fxEsc(lugar2 || "no local")}`;
+    const semOpcoes = !lugar2 && !(pacoteInfo.portaria === true && !valorCobrancaPendente);
     const subidaResolvida = semPorta || semOpcoes || pacoteInfo.codigoLiberado || !!subirStatus && subirStatus !== "pendente";
     const portariaOk = pacoteInfo.portariaOk || "";
     const podePortaria = pacoteInfo.portaria === true && !valorCobrancaPendente;
@@ -22504,7 +22740,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       if (perguntaPorta) {
         const ligada = fxPortaLigada?.token === fxTokenNaTela ? fxPortaLigada.k : "";
         const chave = (k, nome) => `<div class="fx-porta-l"><b>${nome}</b><button type="button" class="fx-porta-tg" role="switch" data-k="${k}" aria-checked="${ligada === k}" aria-label="${nome}" onclick="fxPortaLigar(this)"><span class="tg${ligada === k ? " on" : ""}"><i></i></span></button></div>`;
-        const naPorta = !lugar ? "" : `${chave("porta", entregarNoLugar)}<div class="fx-porta-taxa" aria-live="polite"><small>Taxa de ${precoParaMoeda(TAXA_SUBIR_FIXA)}</small></div>`;
+        const naPorta = !lugar2 ? "" : `${chave("porta", entregarNoLugar)}<div class="fx-porta-taxa" aria-live="polite"><small>Taxa de ${precoParaMoeda(TAXA_SUBIR_FIXA)}</small></div>`;
         subirHtml += `<div class="card fx-porta${ligada === "porta" ? " on" : ""}">${naPorta}${podePortaria ? chave("portaria", "Deixar na portaria") : ""}<button type="button" class="btn btn-primary" onclick="fxPortaContinuar(this)">Continuar</button></div>`;
       } else if (portariaOk) {
         subirHtml += '<div class="card mt12 center"><b>Vai ficar na portaria</b></div>';
@@ -22518,7 +22754,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (cobrancaAtivaInfo && !entregadorPresenteParaTaxas && !cobrancaJaPaga) {
       pagamentoPendenciasHtml = `<div class="rastreio-pub-subir"><p><i data-lucide="wallet" size="16"></i> Este pedido tem ${precoParaMoeda(valorCobrancaPendente)} a pagar na entrega (dinheiro ou Pix).</p></div>`;
     } else if (rotaId && pacoteInfo.entregadorChegou && subidaResolvida) {
-      const escolha = pacoteInfo.cobrancaEscolha || null;
+      const escolha2 = pacoteInfo.cobrancaEscolha || null;
       const pixAtivo = pagamentoPendenciasClienteAtual && pagamentoPendenciasClienteAtual.pacoteId === pacoteId && pagamentoPendenciasClienteAtual.token === tokenOverride;
       const btnCancelar = `<button type="button" class="flex-btn flex-btn-secondary cinza" onclick="cancelarPagamentoPendenciasCliente('${escaparHtmlMarketplace(rotaId)}', '${escaparHtmlMarketplace(pacoteId)}', this, '${escaparHtmlMarketplace(tokenOverride)}')">Cancelar</button>`;
       if (valorTotalEstimado <= 0) {
@@ -22527,7 +22763,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         if (subirStatus === "pago" || esperaStatus === "pago" || cobrancaJaPaga) {
           pagamentoPendenciasHtml = `<div class="rastreio-pub-subir rastreio-pub-subir-ok"><i data-lucide="check-circle-2" size="16"></i> Pagamento confirmado! Obrigado.</div>`;
         }
-      } else if (escolha === "dinheiro") {
+      } else if (escolha2 === "dinheiro") {
         pagamentoPendenciasHtml = `
                 <div class="rastreio-pub-subir">
                     <p><i data-lucide="banknote" size="16"></i> Voc\xEA escolheu pagar ${precoParaMoeda(valorExibidoPendencia)} em dinheiro \u2014 entregue o valor direto ao entregador.</p>
@@ -22543,7 +22779,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
                     <div id="rastreio-pub-pagamento-pix-status" class="ent-sheet-pix-status">Aguardando confirma\xE7\xE3o do pagamento...</div>
                     <div class="flex-btn-row">${btnCancelar}</div>
                 </div>`;
-      } else if (escolha === "pix") {
+      } else if (escolha2 === "pix") {
         pagamentoPendenciasHtml = `
                 <div class="rastreio-pub-subir rastreio-pub-subir-aguardando">
                     <p><i data-lucide="clock" size="16"></i> Voc\xEA j\xE1 escolheu pagar ${precoParaMoeda(valorExibidoPendencia)} via Pix. Se perdeu o c\xF3digo, cancele e gere um novo.</p>
@@ -22570,14 +22806,14 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     }
     const avalChave = "cli:" + tokenOverride;
     const formaMarcada = conteudo.querySelector(".rastreio-pub-forma-opcao input:checked")?.value || "";
-    if (pedidoConcluidoParaCliente && window.FX) fxAvalAbrir(avalChave, { token: tokenOverride, nome: dados.entregadorNome || "", enviada: pacoteInfo.avaliacaoNota });
-    const avalNaTela = pedidoConcluidoParaCliente && [...conteudo.querySelectorAll(".fx-rastreio-fim [data-aval]")].some((el) => el.dataset.aval === avalChave);
+    if (pedidoConcluidoParaCliente && window.FX) fxAvalAbrir(avalChave, { token: tokenOverride, nome: dados2.entregadorNome || "", enviada: pacoteInfo.avaliacaoNota });
+    const avalNaTela = pedidoConcluidoParaCliente && [...conteudo.querySelectorAll(".fx-rastreio-fim [data-aval]")].some((el2) => el2.dataset.aval === avalChave);
     if (window.FX && avalNaTela) {
       if (fxAval[avalChave].enviada) fxAvalPintar(avalChave);
     } else if (window.FX) {
       const mapaAntigo = conteudo.querySelector(".fx-rastreio-mapa[data-vivo]");
       const codigoPronto = codigoHtml.includes("data-codigo");
-      if (statusNorm === "EM_ROTA" && dados.entregadorNome && !pedidoConcluidoParaCliente) fxCeOuvirCliente(tokenOverride);
+      if (statusNorm === "EM_ROTA" && dados2.entregadorNome && !pedidoConcluidoParaCliente) fxCeOuvirCliente(tokenOverride);
       else if (fxCeCli.token === tokenOverride) fxCeParar();
       fxTokenNaTela = tokenOverride;
       conteudo.innerHTML = fxRastreioHtml({
@@ -22590,21 +22826,21 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         naoReconhecidoEm: Number(pacoteInfo.naoReconhecidoEm || 0),
         codigoPedido: fxNumPedido(pacoteId),
         criadoEm: pacoteInfo.criadoEm,
-        coletadoEm: dados.coletaConfirmadaEm,
+        coletadoEm: dados2.coletaConfirmadaEm,
         chegouEm: pacoteInfo.chegouEm,
         entregueEm: pacoteInfo.entregueEm,
         codigoPronto: codigoPronto || !fxRec.codigoEntrega,
         avalChave,
-        nota: dados.entregadorNota,
-        entregas: dados.entregadorEntregas,
+        nota: dados2.entregadorNota,
+        entregas: dados2.entregadorEntregas,
         concluido: pedidoConcluidoParaCliente,
         ehColeta: ehColetaReversaTexto,
-        lojaNome: dados.lojaNome,
+        lojaNome: dados2.lojaNome,
         destinatario,
         // CORRIGIDO 2026-12-22: enderecoDestino às vezes é objeto ({rua, numero...}) e aparecia "[object Object]".
         endereco: typeof pacoteInfo.enderecoDestino === "object" && pacoteInfo.enderecoDestino ? [pacoteInfo.enderecoDestino.rua, pacoteInfo.enderecoDestino.numero, pacoteInfo.enderecoDestino.bairro].filter(Boolean).join(", ") : String(pacoteInfo.enderecoDestino || ""),
-        entregador: dados.entregadorNome || "",
-        veiculoTipo: dados.veiculoTipo || "",
+        entregador: dados2.entregadorNome || "",
+        veiculoTipo: dados2.veiculoTipo || "",
         veiculo: pacoteInfo.entregadorVeiculo || {},
         // da coleta até a entrega, só neste link
         statusTexto,
@@ -22612,35 +22848,35 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         emRota: statusNorm === "EM_ROTA",
         buscando: statusNorm === "BUSCANDO",
         cancelado: statusNorm === "CANCELADO" || pacoteInfo.status === "DEVOLVIDO",
-        coletado: !!dados.coletaConfirmada || ehColetaReversaTexto,
+        coletado: !!dados2.coletaConfirmada || ehColetaReversaTexto,
         chegou: !!pacoteInfo.entregadorChegou && pacoteInfo.status !== "ENTREGUE",
         aCaminho: Number(pacoteInfo.aCaminhoEm) > 0,
         paradasAntes: Math.max(0, minhaParadaIdx >= 0 && idxProximaParadaPendente >= 0 ? minhaParadaIdx - idxProximaParadaPendente : 0),
         geo: geo && geo.lat && geo.lng ? geo : null,
         recebidoPor: pacoteInfo.recebidoPor || null,
         naPortaria: !!portariaOk,
-        dadosPortaria: !ehColetaReversaTexto && pacoteInfo.portaria === true && dados.coletaConfirmada && dados.entregadorNome && !["DEVOLVIDO", "CANCELADO"].includes(pacoteInfo.status) ? fxDadosPortariaHtml(tokenOverride, dados.entregadorNome, pacoteInfo.entregadorVeiculo) : "",
+        dadosPortaria: !ehColetaReversaTexto && pacoteInfo.portaria === true && dados2.coletaConfirmada && dados2.entregadorNome && !["DEVOLVIDO", "CANCELADO"].includes(pacoteInfo.status) ? fxDadosPortariaHtml(tokenOverride, dados2.entregadorNome, pacoteInfo.entregadorVeiculo) : "",
         legado: (codigoPronto ? [codigoHtml, esperaAvisoHtml, cronometroClienteHtml, subirHtml, pagamentoPendenciasHtml] : [esperaAvisoHtml, cronometroClienteHtml, subirHtml, pagamentoPendenciasHtml, codigoHtml]).join(""),
         logado: !!clienteDadosAtual
       });
       const antes = minhaParadaIdx >= 0 && idxProximaParadaPendente >= 0 ? minhaParadaIdx - idxProximaParadaPendente : 0;
-      const aviso2 = !dados.coletaConfirmada && !ehColetaReversaTexto ? { t: "Entregador indo \xE0 loja" } : Number(pacoteInfo.aCaminhoEm) > 0 ? { t: "Entregador a caminho" } : { t: "Entregador em rota", s: antes > 0 ? fxParadasAte(antes) : "Voc\xEA \xE9 o pr\xF3ximo" };
-      if (geo && geo.lat && geo.lng) fxRastreioMapa(conteudo, mapaAntigo, geo, pacoteInfo.geo, dados.veiculoTipo, `${rotaId}|${pacoteId}`, aviso2);
+      const aviso2 = !dados2.coletaConfirmada && !ehColetaReversaTexto ? { t: "Entregador indo \xE0 loja" } : Number(pacoteInfo.aCaminhoEm) > 0 ? { t: "Entregador a caminho" } : { t: "Entregador em rota", s: antes > 0 ? fxParadasAte(antes) : "Voc\xEA \xE9 o pr\xF3ximo" };
+      if (geo && geo.lat && geo.lng) fxRastreioMapa(conteudo, mapaAntigo, geo, pacoteInfo.geo, dados2.veiculoTipo, `${rotaId}|${pacoteId}`, aviso2);
       else if (statusNorm === "EM_ROTA") {
         const naVez = Number(pacoteInfo.aCaminhoEm) > 0;
-        const indo = !dados.coletaConfirmada && !ehColetaReversaTexto;
-        fxMotoNaLinha(conteudo.querySelector(".fx-rastreio-mapa"), tokenOverride, indo ? 0.17 : naVez ? 0.68 : 0.32, fxVeicTopo(dados.veiculoTipo), indo);
+        const indo = !dados2.coletaConfirmada && !ehColetaReversaTexto;
+        fxMotoNaLinha(conteudo.querySelector(".fx-rastreio-mapa"), tokenOverride, indo ? 0.17 : naVez ? 0.68 : 0.32, fxVeicTopo(dados2.veiculoTipo), indo);
       }
     } else {
       conteudo.innerHTML = pedidoConcluidoParaCliente ? `
         <div class="rastreio-pub-card">
-            <span class="rastreio-pub-loja">${escaparHtmlMarketplace(dados.lojaNome || "Loja")}</span>
+            <span class="rastreio-pub-loja">${escaparHtmlMarketplace(dados2.lojaNome || "Loja")}</span>
             <h2 class="rastreio-pub-titulo">Ol\xE1, ${escaparHtmlMarketplace(destinatario)}!</h2>
             ${sucessoHtml}
         </div>
     ` : `
         <div class="rastreio-pub-card">
-            <span class="rastreio-pub-loja">${escaparHtmlMarketplace(dados.lojaNome || "Loja")}</span>
+            <span class="rastreio-pub-loja">${escaparHtmlMarketplace(dados2.lojaNome || "Loja")}</span>
             <h2 class="rastreio-pub-titulo">Ol\xE1, ${escaparHtmlMarketplace(destinatario)}!</h2>
             <p class="rastreio-pub-status">${escaparHtmlMarketplace(statusTexto)}</p>
             ${etaHtml}
@@ -22662,7 +22898,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       if (f) f.checked = true;
     }
     if (entregadorPresenteParaTaxas && pacoteInfo.chegouEm && !pendenciaCongeladaCliente && !entregaQuitada) {
-      iniciarCronometroEsperaCliente(pacoteInfo, () => renderConteudoRastreioPublico(dados, pacoteId, rotaId, conteudoOverride, tokenOverride));
+      iniciarCronometroEsperaCliente(pacoteInfo, () => renderConteudoRastreioPublico(dados2, pacoteId, rotaId, conteudoOverride, tokenOverride));
     } else {
       pararCronometroEsperaCliente();
     }
@@ -22693,10 +22929,10 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   var pagamentoPendenciasClienteExpiraTimer = null;
   var PIX_PENDENCIAS_VALIDADE_MS = 30 * 60 * 1e3;
   async function chamarPaymentsProxyPublico(caminho, payload) {
-    if (!FLEXA_PAYMENTS_PROXY_URL) {
+    if (!FLEXA_PAYMENTS_PROXY_URL2) {
       throw new Error("Endpoint de pagamento (FLEXA_PAYMENTS_PROXY_URL) n\xE3o configurado.");
     }
-    const resp = await fetch(FLEXA_PAYMENTS_PROXY_URL + caminho, {
+    const resp = await fetch(FLEXA_PAYMENTS_PROXY_URL2 + caminho, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
@@ -22720,11 +22956,11 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     }
     try {
       let data;
-      if (FLEXA_PAYMENTS_PROXY_URL) {
+      if (FLEXA_PAYMENTS_PROXY_URL2) {
         data = await chamarPaymentsProxyPublico("/criar-pagamento-pendencias-cliente", { rastreioToken: tokenOverride, forma });
       } else if (forma === "dinheiro") {
         data = { forma: "dinheiro" };
-      } else if (FLEXA_MP_TEST_TOKEN) {
+      } else if (FLEXA_MP_TEST_TOKEN2) {
         const snapAtual = await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).once("value");
         const pacoteAtual = snapAtual.val() || {};
         const valorEspera = pacoteAtual.esperaStatus === "pago" ? 0 : fxEspera(pacoteAtual).valor;
@@ -22777,7 +23013,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       btn.innerText = "Cancelando...";
     }
     try {
-      if (FLEXA_PAYMENTS_PROXY_URL) {
+      if (FLEXA_PAYMENTS_PROXY_URL2) {
         await chamarPaymentsProxyPublico("/cancelar-escolha-pagamento-cliente", { rastreioToken: tokenOverride });
       }
       pagamentoPendenciasClienteAtual = null;
@@ -22831,7 +23067,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         return;
       }
       try {
-        const data = FLEXA_PAYMENTS_PROXY_URL ? await chamarPaymentsProxyPublico("/checar-pagamento-pendencias-cliente", { rastreioToken: tokenOverride, paymentId: pagamentoPendenciasClienteAtual.paymentId }) : await consultarPagamentoPixTesteClienteLocal(pagamentoPendenciasClienteAtual.paymentId);
+        const data = FLEXA_PAYMENTS_PROXY_URL2 ? await chamarPaymentsProxyPublico("/checar-pagamento-pendencias-cliente", { rastreioToken: tokenOverride, paymentId: pagamentoPendenciasClienteAtual.paymentId }) : await consultarPagamentoPixTesteClienteLocal(pagamentoPendenciasClienteAtual.paymentId);
         if (data?.status === "approved") {
           pararPollingPagamentoPendenciasCliente();
           pararExpiracaoPagamentoPendenciasCliente();
@@ -22875,9 +23111,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       };
     });
   }
-  function montarTimelineParadasRastreio(dados, paradas, pacoteId, statusNorm) {
+  function montarTimelineParadasRastreio(dados2, paradas, pacoteId, statusNorm) {
     const idxAtual = paradas.findIndex((grupo) => grupo.status !== "ENTREGUE" && grupo.status !== "DEVOLVIDO");
-    const ehColetaReversa = dados.tipoFluxo === "coleta_reversa";
+    const ehColetaReversa = dados2.tipoFluxo === "coleta_reversa";
     let pontos;
     if (ehColetaReversa) {
       pontos = [
@@ -22900,7 +23136,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         }),
         {
           origem: true,
-          label: dados.lojaNome || "Loja",
+          label: dados2.lojaNome || "Loja",
           sub: "Entrega na loja",
           done: statusNorm === "CONCLUIDO",
           atual: statusNorm === "EM_ROTA" && idxAtual === -1,
@@ -22909,11 +23145,11 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         }
       ];
     } else {
-      const origemConcluida = dados.coletaConfirmada === true;
+      const origemConcluida = dados2.coletaConfirmada === true;
       pontos = [
         {
           origem: true,
-          label: dados.lojaNome || "Loja",
+          label: dados2.lojaNome || "Loja",
           sub: "Retirada do pedido",
           done: origemConcluida,
           atual: !origemConcluida,
@@ -22986,9 +23222,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   }
   function fxMedEnviar() {
     clearTimeout(fxMedTimer);
-    if (!fxMedFila.length || !FLEXA_PAYMENTS_PROXY_URL) return;
+    if (!fxMedFila.length || !FLEXA_PAYMENTS_PROXY_URL2) return;
     const eventos = fxMedFila.splice(0, 40);
-    fetch(FLEXA_PAYMENTS_PROXY_URL + "/contar-anuncio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventos }), keepalive: true }).catch(() => {
+    fetch(FLEXA_PAYMENTS_PROXY_URL2 + "/contar-anuncio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventos }), keepalive: true }).catch(() => {
     });
   }
   document.addEventListener("visibilitychange", () => {
@@ -23004,13 +23240,13 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       const itens = [...wrap.querySelectorAll("[data-banner]")];
       if (document.hidden || !wrap.offsetParent) return;
       const w = wrap.getBoundingClientRect();
-      itens.forEach((el) => {
-        const r = el.getBoundingClientRect();
+      itens.forEach((el2) => {
+        const r = el2.getBoundingClientRect();
         const meio = r.left + r.width / 2;
         const alto = r.top + r.height / 2;
-        if (r.width && meio > w.left && meio < w.right && alto > 0 && alto < innerHeight && Number(getComputedStyle(el).opacity) > 0.5) fxMedir(el.dataset.banner, "v");
+        if (r.width && meio > w.left && meio < w.right && alto > 0 && alto < innerHeight && Number(getComputedStyle(el2).opacity) > 0.5) fxMedir(el2.dataset.banner, "v");
       });
-      if (itens.every((el) => fxMedVistos.has(`${el.dataset.banner}|v`))) clearInterval(wrap.fxMed);
+      if (itens.every((el2) => fxMedVistos.has(`${el2.dataset.banner}|v`))) clearInterval(wrap.fxMed);
     }, 1200);
   }
   window.fxMedir = fxMedir;
@@ -23018,8 +23254,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const wrap = document.getElementById(containerId);
     if (!wrap) return;
     db.ref("banners").once("value").then((snap) => {
-      const dados = snap.val() || {};
-      const ativos = Object.entries(dados).map(([id, b]) => ({ ...b, id })).filter((b) => fxPubNoAr(b) && b?.imagemUrl && [].concat(publico).includes(b?.publico || "cliente")).sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0));
+      const dados2 = snap.val() || {};
+      const ativos = Object.entries(dados2).map(([id, b]) => ({ ...b, id })).filter((b) => fxPubNoAr(b) && b?.imagemUrl && [].concat(publico).includes(b?.publico || "cliente")).sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0));
       if (!ativos.length) {
         const casa = publico === "entregador";
         wrap.classList.toggle("hidden", !casa);
@@ -23041,7 +23277,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const itens = wrap.querySelectorAll(".rastreio-pub-banner-item");
     const timerAntigo = bannerRotacaoTimers.get(wrap);
     if (timerAntigo) clearInterval(timerAntigo);
-    itens.forEach((el, i) => el.classList.toggle("is-active", i === 0));
+    itens.forEach((el2, i) => el2.classList.toggle("is-active", i === 0));
     if (itens.length <= 1) return;
     let idx = 0;
     const timer = setInterval(() => {
@@ -23082,7 +23318,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   function fxMoeRender() {
     const box = document.getElementById("fx-moe");
     if (!box || !window.FX) return;
-    const ic = FX.ic;
+    const ic2 = FX.ic;
     const sub = document.getElementById("fx-moe-sub");
     const limite = Number(fxMoe.cfg.limiteDiario || FX_MOE_PADRAO.limiteDiario);
     if (sub) sub.textContent = fxMoe.erro ? "Ainda n\xE3o liberado: falta publicar as regras do banco" : `1 moeda = ${fxMoeReais(1)} \xB7 at\xE9 ${fxMoeNum(limite)} moedas por cliente por dia`;
@@ -23123,10 +23359,10 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       const [icone, cor] = FX_MOE_TIPOS[x.tipo] || FX_MOE_TIPOS.Brinde;
       const id = fxEsc(fxAspas(x.id));
       const semLimite = x.estoque === void 0 || x.estoque === null;
-      return `<tr><td><div class="who"><span class="tile" style="width:36px;height:36px;border-radius:11px;background:linear-gradient(150deg,${cor});color:#fff">${ic(icone, 18)}</span><div><b>${fxEsc(x.nome)}</b><small>${fxEsc(x.tipo)} \xB7 ${fxEsc(x.loja || "Flech")}</small></div></div></td>
+      return `<tr><td><div class="who"><span class="tile" style="width:36px;height:36px;border-radius:11px;background:linear-gradient(150deg,${cor});color:#fff">${ic2(icone, 18)}</span><div><b>${fxEsc(x.nome)}</b><small>${fxEsc(x.tipo)} \xB7 ${fxEsc(x.loja || "Flech")}</small></div></div></td>
           <td class="num r"><span class="flex" style="justify-content:flex-end;gap:4px">${FX.coin(15)}${fxMoeNum(x.custo)}</span></td>
           <td class="r muted">${semLimite ? "ilimitado" : Number(x.estoque) > 0 ? fxMoeNum(x.estoque) : FX.badge("Esgotado", "danger")}</td><td class="num r">${fxMoeNum(x.trocas)}</td>
-          <td><span class="flex" style="gap:8px"><button type="button" class="fx-moe-tg" role="switch" aria-checked="${Boolean(x.ativo)}" aria-label="Ativar ${fxEsc(x.nome)}" onclick="fxMoeAtivar('${id}', ${!x.ativo})">${FX.toggle(Boolean(x.ativo))}</button><button type="button" class="ab-btn fx-moe-x" onclick="fxMoeExcluir('${id}')" title="Excluir" aria-label="Excluir ${fxEsc(x.nome)}">${ic("trash", 15)}</button></span></td></tr>`;
+          <td><span class="flex" style="gap:8px"><button type="button" class="fx-moe-tg" role="switch" aria-checked="${Boolean(x.ativo)}" aria-label="Ativar ${fxEsc(x.nome)}" onclick="fxMoeAtivar('${id}', ${!x.ativo})">${FX.toggle(Boolean(x.ativo))}</button><button type="button" class="ab-btn fx-moe-x" onclick="fxMoeExcluir('${id}')" title="Excluir" aria-label="Excluir ${fxEsc(x.nome)}">${ic2("trash", 15)}</button></span></td></tr>`;
     }).join("");
     box.innerHTML = `
       <div class="adm-kpis" style="grid-template-columns:repeat(4,1fr)">
@@ -23225,8 +23461,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   }
   async function fxMoeSalvarNova(btn) {
     const aviso2 = (t) => {
-      const el = document.getElementById("fx-moe-status");
-      if (el) el.textContent = t;
+      const el2 = document.getElementById("fx-moe-status");
+      if (el2) el2.textContent = t;
     };
     const nome = fxPubVal("fx-moe-nome").slice(0, 40);
     const custo = Number(fxPubVal("fx-moe-custo"));
@@ -23243,11 +23479,11 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
       aviso2("O estoque precisa ser um n\xFAmero inteiro.");
       return;
     }
-    const dados = { nome, custo, tipo: document.querySelector("#fx-moe-tipo .chip.on")?.dataset.v || "Brinde", ativo: true, criadoEm: Date.now() };
-    if (est) dados.estoque = Number(est);
+    const dados2 = { nome, custo, tipo: document.querySelector("#fx-moe-tipo .chip.on")?.dataset.v || "Brinde", ativo: true, criadoEm: Date.now() };
+    if (est) dados2.estoque = Number(est);
     btn.disabled = true;
     try {
-      await db.ref("recompensas").push(dados);
+      await db.ref("recompensas").push(dados2);
       fxMoeFechar();
       notificarSucesso("Recompensa adicionada.");
       renderMoedasAdmin();
@@ -23262,8 +23498,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
   }
   async function fxMoeSalvarRegras(btn) {
     const aviso2 = (t) => {
-      const el = document.getElementById("fx-moe-status");
-      if (el) el.textContent = t;
+      const el2 = document.getElementById("fx-moe-status");
+      if (el2) el2.textContent = t;
     };
     const valorCentavos = Number(fxPubVal("fx-moe-valor").replace(",", "."));
     const limiteDiario = Number(fxPubVal("fx-moe-dia"));
@@ -23334,9 +23570,9 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (mais) mais.style.display = ps.length >= 3 ? "none" : "";
   }
   function fxQuizCusto() {
-    const el = document.getElementById("fx-quiz-custo");
+    const el2 = document.getElementById("fx-quiz-custo");
     const total = Number(fxPubVal("fx-quiz-moedas")) * Number(fxPubVal("fx-quiz-limite"));
-    if (el) el.textContent = total > 0 ? `Distribui no m\xE1ximo ${fxMoeNum(total)} moedas (\u2248 ${fxMoeReais(total)}). Depois disso o an\xFAncio continua, sem moedas.` : "";
+    if (el2) el2.textContent = total > 0 ? `Distribui no m\xE1ximo ${fxMoeNum(total)} moedas (\u2248 ${fxMoeReais(total)}). Depois disso o an\xFAncio continua, sem moedas.` : "";
   }
   function fxQuizLerPerguntas() {
     const perguntas = [];
@@ -23409,8 +23645,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     if (!document.getElementById("fx-pub-grade")) return;
     fxPubRender();
     try {
-      const dados = (await db.ref("banners").once("value")).val() || {};
-      fxPub.lista = Object.entries(dados).map(([id, b]) => ({ ...b, id })).sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0));
+      const dados2 = (await db.ref("banners").once("value")).val() || {};
+      fxPub.lista = Object.entries(dados2).map(([id, b]) => ({ ...b, id })).sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0));
       fxPub.pedidos = await db.ref("anunciosPedidos").once("value").then((s) => Object.entries(s.val() || {}).map(([id, x]) => ({ ...x, id })).sort((a, b) => Number(b.criadoEm || 0) - Number(a.criadoEm || 0))).catch(() => []);
       fxPub.carregado = true;
       fxPub.erro = false;
@@ -23712,8 +23948,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     const guardado = ids.map(fxPubVal);
     fxPubNovo(tipo);
     ids.forEach((id, i) => {
-      const el = document.getElementById(id);
-      if (el) el.value = guardado[i];
+      const el2 = document.getElementById(id);
+      if (el2) el2.value = guardado[i];
     });
     fxPubPrevia();
   }
@@ -23781,8 +24017,8 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
     img.src = url;
   }
   function fxPubAviso(texto) {
-    const el = document.getElementById("fx-pub-status");
-    if (el) el.textContent = texto || "";
+    const el2 = document.getElementById("fx-pub-status");
+    if (el2) el2.textContent = texto || "";
   }
   function fxPubPrevia() {
     const box = document.getElementById("fx-pub-previa");
@@ -23911,7 +24147,7 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         midia = { imagemUrl: await ref.getDownloadURL() };
       }
       const todos = (await db.ref("banners").once("value")).val() || {};
-      const dados = {
+      const dados2 = {
         ...midia,
         linkUrl: link,
         titulo: titulo2,
@@ -23920,20 +24156,20 @@ As taxas de espera e entrega na porta (${precoParaMoeda(valorEspera + valorSubid
         ordem: Object.values(todos).filter((b) => b.publico === publico).length,
         criadoEm: Date.now()
       };
-      if (rascunho) dados.rascunho = true;
-      if (inicioTs) dados.inicio = inicioTs;
-      if (fimTs) dados.fim = fimTs;
-      if (pe) Object.assign(dados, { lojistaUid, loja: (fxPubLojistas.find((l) => l.uid === lojistaUid)?.nome || "").slice(0, 40), formato });
-      else if (subtitulo) dados.subtitulo = subtitulo;
-      if (pe && fxPubEscolha("categoria")) dados.categoria = fxPubEscolha("categoria");
-      if (pe && fxPubVal("fx-pub-cupom")) dados.cupom = { codigo: fxPubVal("fx-pub-cupom").toUpperCase().slice(0, 20), texto: fxPubVal("fx-pub-cupom-txt").slice(0, 60) };
-      if (quiz) dados.quiz = quiz.publico;
-      if (esperaLoja) dados.aguardandoQuiz = true;
-      await db.ref("banners/" + id).set(dados);
-      if (esperaLoja) fxPubAvisarQuiz(dados);
+      if (rascunho) dados2.rascunho = true;
+      if (inicioTs) dados2.inicio = inicioTs;
+      if (fimTs) dados2.fim = fimTs;
+      if (pe) Object.assign(dados2, { lojistaUid, loja: (fxPubLojistas.find((l) => l.uid === lojistaUid)?.nome || "").slice(0, 40), formato });
+      else if (subtitulo) dados2.subtitulo = subtitulo;
+      if (pe && fxPubEscolha("categoria")) dados2.categoria = fxPubEscolha("categoria");
+      if (pe && fxPubVal("fx-pub-cupom")) dados2.cupom = { codigo: fxPubVal("fx-pub-cupom").toUpperCase().slice(0, 20), texto: fxPubVal("fx-pub-cupom-txt").slice(0, 60) };
+      if (quiz) dados2.quiz = quiz.publico;
+      if (esperaLoja) dados2.aguardandoQuiz = true;
+      await db.ref("banners/" + id).set(dados2);
+      if (esperaLoja) fxPubAvisarQuiz(dados2);
       fxPub.enviando = false;
       fxPubFechar(true);
-      fxPub.aba = fxPubAbaDe(dados);
+      fxPub.aba = fxPubAbaDe(dados2);
       if (fxPub.tipo !== "todos") fxPub.tipo = pe ? "pubflex" : "banners";
       notificarSucesso(rascunho ? "Rascunho salvo." : esperaLoja ? "A loja recebeu o pedido do quiz." : inicioTs > Date.now() ? "Publicidade agendada." : "Publicidade no ar.");
       renderBannersAdmin();
@@ -24230,7 +24466,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     const conv = document.getElementById("fx-adm-ch-conversa");
     const ctx = document.getElementById("fx-adm-ch-contexto");
     if (!conv || !ctx) return;
-    const { ic } = FX;
+    const { ic: ic2 } = FX;
     const c = fxAdmCh.lista.find((x) => x.k === fxAdmCh.sel);
     if (!c) {
       conv.innerHTML = '<div class="fx-adm-vazio" style="margin:auto">Escolha um chamado na lista para ver a conversa.</div>';
@@ -24248,16 +24484,16 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     };
     const anexos = Object.values(c.anexos || {}).filter((a) => /^https:\/\//i.test(String(a?.url || ""))).map((a) => {
       const nome = String(a.nome || "anexo");
-      return /\.(jpe?g|png|webp|gif)$/i.test(nome) ? `<a class="msg fx-adm-ch-foto" href="${fxEsc(a.url)}" target="_blank" rel="noopener noreferrer"><img src="${fxEsc(a.url)}" alt="${fxEsc(nome)}"></a>` : `<a class="msg fx-adm-ch-arq" href="${fxEsc(a.url)}" target="_blank" rel="noopener noreferrer">${ic("paperclip", 15)} ${fxEsc(nome)}</a>`;
+      return /\.(jpe?g|png|webp|gif)$/i.test(nome) ? `<a class="msg fx-adm-ch-foto" href="${fxEsc(a.url)}" target="_blank" rel="noopener noreferrer"><img src="${fxEsc(a.url)}" alt="${fxEsc(nome)}"></a>` : `<a class="msg fx-adm-ch-arq" href="${fxEsc(a.url)}" target="_blank" rel="noopener noreferrer">${ic2("paperclip", 15)} ${fxEsc(nome)}</a>`;
     }).join("");
     const respostas = Object.values(c.respostas || {}).filter((r) => r?.texto).sort((a, b) => Number(a.em || 0) - Number(b.em || 0));
     if (!respostas.length && c.resposta) respostas.push({ texto: c.resposta, em: c.respondidoEm });
-    const acao = st === "fechado" ? `<button type="button" class="btn btn-sm btn-line" onclick="fxAdmChReabrir('${uid}','${id}')">${ic("refresh", 15)} Reabrir</button>` : `<button type="button" class="btn btn-sm btn-ok" onclick="fecharChamadoAdmin('${uid}','${id}')">${ic("check", 15)} Resolver</button>`;
+    const acao = st === "fechado" ? `<button type="button" class="btn btn-sm btn-line" onclick="fxAdmChReabrir('${uid}','${id}')">${ic2("refresh", 15)} Reabrir</button>` : `<button type="button" class="btn btn-sm btn-ok" onclick="fecharChamadoAdmin('${uid}','${id}')">${ic2("check", 15)} Resolver</button>`;
     conv.innerHTML = `<div class="flex between fx-adm-ch-topo"><div class="grow"><b>${fxEsc(fxAdmChNum(c))} \xB7 ${fxEsc(c.assunto)}</b><div class="tiny muted">${fxEsc(c.quem)} \xB7 ${fxEsc(CHAMADO_CATEGORIA_LABEL[c.categoria] || "Suporte")}</div></div>${acao}</div>
       <div class="msgs">${c.criadoEm ? `<span class="msg-day">${dia(c.criadoEm)}</span>` : ""}
         <div class="msg">${fxEsc(c.mensagem || "Sem mensagem")}<time>${hora(c.criadoEm)}</time></div>${anexos}
         ${respostas.map((r) => `<div class="msg me">${fxEsc(r.texto)}<time>${dia(r.em)}</time></div>`).join("")}</div>
-      ${st === "fechado" ? '<div class="fx-adm-ch-fim tiny muted">Chamado resolvido. Reabra para responder de novo.</div>' : `<form class="composer" onsubmit="event.preventDefault();responderChamadoAdmin('${uid}','${id}')"><span class="inp"><input id="fx-adm-ch-txt" maxlength="1000" autocomplete="off" placeholder="Responder\u2026" aria-label="Responder" value="${fxEsc(fxAdmCh.rascunho[c.k] || "")}" oninput="fxAdmChRascunho(this.value)"></span><button type="submit" class="ab-btn" aria-label="Enviar resposta">${ic("send", 18)}</button></form>`}`;
+      ${st === "fechado" ? '<div class="fx-adm-ch-fim tiny muted">Chamado resolvido. Reabra para responder de novo.</div>' : `<form class="composer" onsubmit="event.preventDefault();responderChamadoAdmin('${uid}','${id}')"><span class="inp"><input id="fx-adm-ch-txt" maxlength="1000" autocomplete="off" placeholder="Responder\u2026" aria-label="Responder" value="${fxEsc(fxAdmCh.rascunho[c.k] || "")}" oninput="fxAdmChRascunho(this.value)"></span><button type="submit" class="ab-btn" aria-label="Enviar resposta">${ic2("send", 18)}</button></form>`}`;
     const msgs = conv.querySelector(".msgs");
     msgs.scrollTop = msgs.scrollHeight;
     const kv = (a, b) => `<div class="kv"><span>${a}</span><b>${b}</b></div>`;
@@ -24266,9 +24502,9 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
       <div class="flex">${fxAdmChAvatar(c, 38)}<div class="grow"><b style="font-size:14px">${fxEsc(c.quem)}</b><div class="tiny muted">${c.tipoNome}</div></div></div>
       <div class="mt12">${kv("WhatsApp", dig ? fxEsc(fxAdmFone(dig)) : "\u2014")}${c.rota ? `${kv("Rota", fxEsc(c.rota.id))}${kv("Entregador", fxEsc(c.rota.entregador || "Sem entregador"))}${kv("Pacotes", String(c.rota.pacotes || "\u2014"))}${kv("Valor", c.rota.valor > 0 ? precoParaMoeda(c.rota.valor) : "\u2014")}` : kv("Rota", "N\xE3o informada")}</div>
       <h3 style="margin-top:16px">A\xE7\xF5es r\xE1pidas</h3>
-      <div class="fx-adm-ch-acoes"><button type="button" class="btn btn-sm btn-line" onclick="fxAdmReembolsar('${fxAspas(c.k)}')">${ic("refresh", 15)} Reembolsar frete</button>
-        ${dig.length >= 10 ? `<a class="btn btn-sm btn-line" href="https://wa.me/55${dig}" target="_blank" rel="noopener noreferrer">${ic("chat", 15)} Falar no WhatsApp</a>` : `<button type="button" class="btn btn-sm btn-line" disabled>${ic("chat", 15)} Sem WhatsApp</button>`}
-        <button type="button" class="btn btn-sm btn-line" onclick="fxAdmChVerRotas()">${ic("route", 15)} Ver rotas</button></div>`;
+      <div class="fx-adm-ch-acoes"><button type="button" class="btn btn-sm btn-line" onclick="fxAdmReembolsar('${fxAspas(c.k)}')">${ic2("refresh", 15)} Reembolsar frete</button>
+        ${dig.length >= 10 ? `<a class="btn btn-sm btn-line" href="https://wa.me/55${dig}" target="_blank" rel="noopener noreferrer">${ic2("chat", 15)} Falar no WhatsApp</a>` : `<button type="button" class="btn btn-sm btn-line" disabled>${ic2("chat", 15)} Sem WhatsApp</button>`}
+        <button type="button" class="btn btn-sm btn-line" onclick="fxAdmChVerRotas()">${ic2("route", 15)} Ver rotas</button></div>`;
   }
   function fxAdmChRascunho(v) {
     fxAdmCh.rascunho[fxAdmCh.sel] = v;
@@ -24488,7 +24724,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
   function renderConfigAdmin() {
     const box = document.getElementById("fx-adm-cfg");
     if (!box || !window.FX) return;
-    const { ic, tile, toggle, row } = FX;
+    const { ic: ic2, tile, toggle, row } = FX;
     const n = (v) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const campo = (id, rotulo, valor, { pre = "", suf = "", dica = "" } = {}) => `<label class="fld"><span class="fld-l">${rotulo}</span><span class="inp">${pre ? `<em class="pre">${pre}</em>` : ""}<input value="${valor}" readonly style="cursor:pointer" onclick="fxRegraEditar('${id}')">${suf ? `<span class="tiny">${suf}</span>` : ""}</span>${dica ? `<span class="fld-h">${dica}</span>` : ""}</label>`;
     const faixas = [0, 1, 2, 3].map((i) => fxRegraVal(`comissao${i}`));
@@ -24511,7 +24747,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
       <div class="card"><div class="card-h"><h3>Regras de rota</h3>${tile("route", "amber")}</div>
         <div class="fld-2">${campo("prazoColeta", "Prazo para coletar", fxRegraVal("prazoColeta"), { suf: "min" })}${campo("ofertaSeg", "Tempo para aceitar", fxRegraVal("ofertaSeg"), { suf: "seg" })}</div>
         <div class="fld-2">${campo("cidadesMax", "M\xE1x. cidades por rota", fxRec.variasCidades ? fxRegraVal("cidadesMax") : 1)}${campo("pacotesMax", "M\xE1x. pacotes por rota", fxRegraVal("pacotesMax"))}</div>
-        <span class="fld-l">Cidades atendidas</span><div class="flex mt8" style="flex-wrap:wrap;gap:8px">${cidades.length ? cidades.map((c, i) => `<button type="button" class="chip" onclick="fxCidadeTirar(${i})" aria-label="Tirar ${fxEsc(c)}">${fxEsc(c)} ${ic("x", 13)}</button>`).join("") : '<span class="chip">Todas</span>'}<button type="button" class="chip" style="color:var(--brand)" onclick="fxCidadeAdicionar()">${ic("plus", 14)} Adicionar</button></div></div>
+        <span class="fld-l">Cidades atendidas</span><div class="flex mt8" style="flex-wrap:wrap;gap:8px">${cidades.length ? cidades.map((c, i) => `<button type="button" class="chip" onclick="fxCidadeTirar(${i})" aria-label="Tirar ${fxEsc(c)}">${fxEsc(c)} ${ic2("x", 13)}</button>`).join("") : '<span class="chip">Todas</span>'}<button type="button" class="chip" style="color:var(--brand)" onclick="fxCidadeAdicionar()">${ic2("plus", 14)} Adicionar</button></div></div>
       <div class="card fx-adm-cfg-rec"><div class="card-h"><h3>Recursos</h3></div><div class="fx-adm-cfg-lista">
         ${recursos.map(([k, a, b]) => row("", a, b, chave(a, fxRec[k], `fxRecMudar('${k}')`))).join("")}
         ${row("", "Tema escuro do console", "Vale s\xF3 neste navegador", chave("Tema escuro do console", Boolean(escuro), "toggleAdminTheme();renderConfigAdmin()"))}</div></div>
@@ -24521,12 +24757,13 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
   }
   Object.assign(window, { renderConfigAdmin });
   var adminDocumentosFiltroStatus = "pendente";
-  var fxAdmDoc = { lista: [], sel: "", giro: 0, zoom: 1 };
+  var fxAdmDoc = { lista: [], uid: "", avancar: false, sel: "", giro: 0, zoom: 1 };
   window.fxAdmDocEstado = fxAdmDoc;
   function filtrarDocumentosAdminPorStatus(status) {
     adminDocumentosFiltroStatus = status;
     document.querySelectorAll("#admin-documentos-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.status === status));
     fxAdmDoc.sel = "";
+    fxAdmDoc.uid = "";
     fxAdmDocRender();
   }
   async function renderDocumentosAdmin() {
@@ -24565,7 +24802,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
           whatsapp: u.whatsapp || "",
           cpf: String(u.cpf || "").replace(/\D/g, ""),
           analisadoEm: Number(d.analisadoEm || 0),
-          veiculo: [u.veiculoModelo, u.veiculoPlaca].filter(Boolean).join(" \xB7 "),
+          veiculo: [u.veiculoModelo || u.veiculoTipo, u.veiculoPlaca].filter(Boolean).join(" \xB7 "),
           // só aceita endereço https: o campo é gravado pelo próprio entregador
           url: /^https:\/\//i.test(String(d.url || "")) ? String(d.url) : "",
           arquivo: String(d.nomeArquivo || ""),
@@ -24585,21 +24822,57 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     return t.length ? fxAdmChDuracao(t.reduce((a, b) => a + b, 0) / t.length) : "\u2014";
   }
   var fxCpfTxt = (c) => c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : "";
+  function fxAdmDocPessoas() {
+    const por2 = {};
+    fxAdmDoc.lista.forEach((d) => {
+      (por2[d.uid] = por2[d.uid] || { uid: d.uid, d, docs: {} }).docs[d.chave] = d;
+    });
+    return Object.values(por2).map((p) => {
+      const l = Object.values(p.docs);
+      const pend = l.filter((d) => d.status === "pendente");
+      p.status = pend.length ? "pendente" : l.some((d) => d.status === "rejeitado") ? "rejeitado" : "aprovado";
+      p.em = pend.length ? Math.min(...pend.map((d) => d.enviadoEm)) : Math.max(...l.map((d) => d.enviadoEm));
+      return p;
+    });
+  }
   function fxAdmDocRender() {
     const wrap = document.getElementById("admin-documentos-lista");
     if (!wrap || !window.FX) return;
-    const pend = fxAdmDoc.lista.filter((d) => d.status === "pendente").length;
+    const pessoas = fxAdmDocPessoas();
+    const pend = pessoas.filter((p) => p.status === "pendente").length;
     const res = document.getElementById("fx-adm-doc-resumo");
-    if (res) res.textContent = `${pend} aguardando an\xE1lise \xB7 tempo m\xE9dio ${fxAdmDocTempo()}`;
-    const vis = fxAdmDoc.lista.filter((d) => d.status === adminDocumentosFiltroStatus).sort((a, b) => adminDocumentosFiltroStatus === "pendente" ? a.enviadoEm - b.enviadoEm : b.enviadoEm - a.enviadoEm);
-    if (!vis.some((d) => d.k === fxAdmDoc.sel)) {
-      fxAdmDoc.sel = vis[0]?.k || "";
-      fxAdmDoc.giro = 0;
-      fxAdmDoc.zoom = 1;
+    if (res) res.textContent = `${pend} ${pend === 1 ? "entregador" : "entregadores"} para analisar \xB7 tempo m\xE9dio ${fxAdmDocTempo()}`;
+    const aberta = pessoas.find((p) => p.uid === fxAdmDoc.uid);
+    if (!aberta) fxAdmDoc.uid = "";
+    wrap.hidden = !!aberta;
+    document.getElementById("fx-adm-doc-ver").hidden = !aberta;
+    if (aberta) {
+      const ordem = DOCUMENTOS_ENTREGADOR_TIPOS.map((t) => aberta.docs[t.chave]).filter(Boolean);
+      const atual = ordem.find((d) => d.k === fxAdmDoc.sel);
+      if (!atual || fxAdmDoc.avancar && atual.status !== "pendente") {
+        const prox = ordem.find((d) => d.status === "pendente") || atual || ordem[0];
+        if (prox.k !== fxAdmDoc.sel) {
+          fxAdmDoc.sel = prox.k;
+          fxAdmDoc.giro = 0;
+          fxAdmDoc.zoom = 1;
+        }
+      }
+      fxAdmDoc.avancar = false;
+      fxAdmDocVer(aberta);
+      return;
     }
-    const vazio = { pendente: "Nenhum documento esperando an\xE1lise.", aprovado: "Nenhum documento aprovado.", rejeitado: "Nenhum documento reprovado." }[adminDocumentosFiltroStatus];
-    wrap.innerHTML = vis.length ? vis.map((d) => `<button type="button" class="fx-adm-doc-i${d.k === fxAdmDoc.sel ? " on" : ""}" onclick="fxAdmDocAbrir('${fxEsc(fxAspas(d.k))}')">${fxAdmDocAvatar(d, 38)}<span class="grow"><b>${fxEsc(d.nome)}</b><small>${fxEsc(d.label)}${d.enviadoEm ? " \xB7 " + fxAdmTempoRel(d.enviadoEm) : ""}</small></span>${FX.ic("chevR", 16)}</button>`).join("") : `<div class="fx-adm-vazio">${vazio}</div>`;
-    fxAdmDocVer();
+    const vis = pessoas.filter((p) => p.status === adminDocumentosFiltroStatus).sort((x, y) => adminDocumentosFiltroStatus === "pendente" ? x.em - y.em : y.em - x.em);
+    const vazio = { pendente: "Ningu\xE9m esperando an\xE1lise.", aprovado: "Nenhum entregador aprovado.", rejeitado: "Nenhum entregador reprovado." }[adminDocumentosFiltroStatus];
+    wrap.innerHTML = vis.length ? vis.map((p) => `<button type="button" class="card fx-adm-doc-p" onclick="fxAdmDocPessoa('${fxEsc(fxAspas(p.uid))}')"><span class="flex">${fxAdmDocAvatar(p.d, 46)}<span class="grow"><b>${fxEsc(p.d.nome)}</b><small>${fxEsc([p.d.veiculo, p.em ? fxAdmTempoRel(p.em) : ""].filter(Boolean).join(" \xB7 ") || "\u2014")}</small></span>${FX.ic("chevR", 18)}</span>
+        <span class="pz">${DOCUMENTOS_ENTREGADOR_TIPOS.map((t) => `<span class="${fxEsc(p.docs[t.chave]?.status || "")}">${FX_ADM_DOC_CURTO[t.chave]}</span>`).join("")}</span></button>`).join("") : `<div class="card fx-adm-vazio">${vazio}</div>`;
+  }
+  var FX_ADM_DOC_CURTO = { comprovanteEndereco: "Endere\xE7o", cnh: "CNH", docVeiculo: "Ve\xEDculo", selfie: "Selfie" };
+  var FX_ADM_DOC_ST = { pendente: ["Em an\xE1lise", "amber"], aprovado: ["Aprovado", "ok"], rejeitado: ["Reprovado", "danger"] };
+  function fxAdmDocPessoa(uid) {
+    fxAdmDoc.uid = uid;
+    fxAdmDoc.sel = "";
+    fxAdmDoc.avancar = true;
+    fxAdmDocRender();
   }
   function fxAdmDocAbrir(k) {
     fxAdmDoc.sel = k;
@@ -24607,12 +24880,12 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     fxAdmDoc.zoom = 1;
     fxAdmDocRender();
   }
-  function fxAdmDocVer() {
+  function fxAdmDocVer(pessoa) {
     const box = document.getElementById("fx-adm-doc-ver");
     if (!box) return;
     const d = fxAdmDoc.lista.find((x) => x.k === fxAdmDoc.sel);
-    if (!d) {
-      box.innerHTML = '<div class="fx-adm-vazio" style="min-height:320px;display:grid;place-items:center">Escolha um documento na fila para conferir.</div>';
+    if (!d || !pessoa) {
+      box.innerHTML = "";
       return;
     }
     const pdf = /\.pdf$/i.test(d.arquivo) || /\.pdf(\?|$)/i.test(d.url);
@@ -24629,7 +24902,12 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     const btnNao = `<button type="button" class="btn btn-md btn-danger" onclick="fxAdmDocReprovar('${uid}', '${d.chave}')">${FX.ic("x", 18)} Reprovar</button>`;
     const btnSim = `<button type="button" class="btn btn-md btn-ok" onclick="aprovarDocumentoEntregadorAdmin('${uid}', '${d.chave}')">${FX.ic("check", 18)} Aprovar</button>`;
     box.innerHTML = `
-      <div class="flex between fx-adm-doc-topo"><div class="flex">${fxAdmDocAvatar(d, 44)}<div><h3>${fxEsc(d.nome)} \xB7 ${fxEsc(d.label)}</h3><div class="tiny muted">${enviado}entregador</div></div></div>
+      <div class="flex fx-adm-doc-dono"><button type="button" class="ab-btn" onclick="fxAdmDocPessoa('')" aria-label="Voltar">${FX.ic("chevL", 20)}</button>${fxAdmDocAvatar(d, 48)}<div class="grow"><h3>${fxEsc(d.nome)}</h3><div class="tiny muted">${fxEsc(d.veiculo || "Ve\xEDculo n\xE3o informado")}</div></div>${FX.badge(...FX_ADM_DOC_ST[pessoa.status])}</div>
+      <div class="fx-adm-doc-abas">${DOCUMENTOS_ENTREGADOR_TIPOS.map((t) => {
+      const x = pessoa.docs[t.chave];
+      return `<button type="button" class="chip ${x ? fxEsc(x.status) : ""}${x?.k === d.k ? " sel" : ""}"${x ? ` onclick="fxAdmDocAbrir('${fxEsc(fxAspas(x.k))}')"` : " disabled"}>${fxEsc(t.label)}</button>`;
+    }).join("")}</div>
+      <div class="flex between fx-adm-doc-topo"><div class="flex"><h3>${fxEsc(d.label)}</h3>${FX.badge(...FX_ADM_DOC_ST[d.status] || [d.status, ""])}<span class="tiny muted">${enviado.replace(" \xB7 ", "")}</span></div>
         <div class="flex" style="gap:8px">${d.url && !pdf ? `<button type="button" class="btn btn-sm btn-line" onclick="fxAdmDocGirar()">${FX.ic("refresh", 15)} Girar</button><button type="button" class="btn btn-sm btn-line" onclick="fxAdmDocZoom()">${FX.ic("search", 15)} Zoom</button>` : ""}${d.url ? `<a class="btn btn-sm btn-line" href="${fxEsc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir</a>` : ""}</div></div>
       ${d.reanalise && d.status !== "aprovado" ? `<div class="note amber mt12"><span>${FX.ic("info", 18)}</span><span><b>Dados alterados pelo entregador.</b> ${fxEsc(d.reanalise)}</span></div>` : ""}
       <div class="fx-adm-doc-corpo">
@@ -24667,7 +24945,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     }
     rejeitarDocumentoEntregadorAdmin(uid, chave, motivo);
   }
-  Object.assign(window, { fxAdmDocAbrir, fxAdmDocGirar, fxAdmDocZoom, fxAdmDocReprovar, fxAdmDocRender, fxAdmDocMontar });
+  Object.assign(window, { fxAdmDocPessoa, fxAdmDocAbrir, fxAdmDocGirar, fxAdmDocZoom, fxAdmDocReprovar, fxAdmDocRender, fxAdmDocMontar });
   function fxAdmDocHora(uid, chave) {
     db.ref(`usuarios/${uid}/documentos/${chave}/analisadoEm`).set(Date.now()).catch((err) => console.warn("Hora da an\xE1lise:", err));
   }
@@ -24675,6 +24953,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     try {
       await db.ref(`usuarios/${uid}/documentos/${chave}`).update({ status: "aprovado", motivoRejeicao: null });
       fxAdmDocHora(uid, chave);
+      fxAdmDoc.avancar = true;
       if (adminUsersCache?.[uid]) {
         adminUsersCache[uid].documentos = { ...adminUsersCache[uid].documentos || {}, [chave]: { ...adminUsersCache[uid].documentos?.[chave] || {}, status: "aprovado", motivoRejeicao: null } };
       }
@@ -24691,6 +24970,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     try {
       await db.ref(`usuarios/${uid}/documentos/${chave}`).update({ status: "rejeitado", motivoRejeicao: motivo });
       fxAdmDocHora(uid, chave);
+      fxAdmDoc.avancar = true;
       if (adminUsersCache?.[uid]) {
         adminUsersCache[uid].documentos = { ...adminUsersCache[uid].documentos || {}, [chave]: { ...adminUsersCache[uid].documentos?.[chave] || {}, status: "rejeitado", motivoRejeicao: motivo } };
       }
@@ -24886,6 +25166,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
   }
   lucide.createIcons();
   function abrirModalPerfil() {
+    fxVeiculoSo(false);
     const user = window.usuarioLogado;
     const ehEntregador = usuarioEhEntregador();
     if (user) {
@@ -24924,6 +25205,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     });
   }
   function fecharModalPerfil() {
+    setTimeout(() => fxVeiculoSo(false), 350);
     const overlay = document.getElementById("overlay-perfil");
     const sheet = document.getElementById("sheet-perfil");
     if (!overlay || !sheet) return;
@@ -24979,6 +25261,23 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     if (!texto) return "";
     return texto.charAt(0).toUpperCase() + texto.slice(1);
   }
+  function fxVeiculoFalta(u) {
+    const semPlaca = ["Bicicleta", "Patinete"].includes(u?.veiculoTipo);
+    const pede = [["veiculoTipo", "o tipo"], ...semPlaca ? [] : [["veiculoMarca", "a marca"], ["veiculoModelo", "o modelo"], ["veiculoAno", "o ano"], ["veiculoCor", "a cor"], ["veiculoPlaca", "a placa"]]];
+    return pede.find(([c]) => !String(u?.[c] || "").trim())?.[1] || "";
+  }
+  function fxVeiculoAbrir() {
+    fecharModalDocumentosEntregador();
+    abrirModalPerfil();
+    fxVeiculoSo(true);
+  }
+  function fxVeiculoSo(on) {
+    const s = document.getElementById("sheet-perfil");
+    if (!s) return;
+    s.classList.toggle("fx-so-veiculo", on);
+    s.querySelector(".sheet-h h2").textContent = on ? "Seu ve\xEDculo" : "Dados da conta";
+  }
+  window.fxVeiculoAbrir = fxVeiculoAbrir;
   var FX_REANALISE = {
     cnh: [["cnh", "CNH"]],
     docVeiculo: [["veiculoTipo", "Tipo"], ["veiculoMarca", "Marca"], ["veiculoModelo", "Modelo"], ["veiculoAno", "Ano"], ["veiculoCor", "Cor"], ["veiculoPlaca", "Placa"]]
@@ -24988,7 +25287,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     const out = {};
     Object.entries(FX_REANALISE).forEach(([doc, campos]) => {
       if (!antes?.documentos?.[doc]?.status) return;
-      const mudou = campos.filter(([c]) => igual(antes[c]) !== igual(novos[c])).map(([c, l]) => `${l}: ${String(antes[c] || "vazio")} \u2192 ${String(novos[c] || "vazio")}`);
+      const mudou = campos.filter(([c]) => igual(antes[c]) !== igual(novos[c])).map(([c, l]) => `${l}: ${antes[c] ? `${antes[c]} \u2192 ` : ""}${String(novos[c] || "vazio")}`);
       if (mudou.length) out[doc] = mudou.join(" \xB7 ").slice(0, 300);
     });
     return out;
@@ -25014,6 +25313,11 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
       novosDados.veiculoAno = document.getElementById("edit-veiculo-ano").value;
       novosDados.veiculoCor = document.getElementById("edit-veiculo-cor").value;
       novosDados.veiculoPlaca = document.getElementById("edit-veiculo-placa").value;
+    }
+    const soVeiculo = document.getElementById("sheet-perfil")?.classList.contains("fx-so-veiculo");
+    if (soVeiculo) {
+      const falta = fxVeiculoFalta(novosDados);
+      if (falta) return alert(`Informe ${falta}.`);
     }
     const reanalise = usuarioEhEntregador() ? fxReanalise(window.usuarioLogado, novosDados) : {};
     const docsMudar = Object.keys(reanalise);
@@ -25047,6 +25351,10 @@ Voc\xEA volta a aceitar rotas ap\xF3s a aprova\xE7\xE3o. As atuais continuam.`, 
         fxDocSel = docsMudar[0];
         abrirModalDocumentosEntregador();
         alert("Dados salvos. Agora envie a foto do documento atualizado.");
+      } else if (soVeiculo) {
+        fxDocSel = "";
+        abrirModalDocumentosEntregador();
+        notificarSucesso("Ve\xEDculo salvo.");
       } else alert("Perfil atualizado com sucesso!");
     }).catch((error) => {
       console.error("Erro ao salvar:", error);
@@ -25104,22 +25412,22 @@ Voc\xEA volta a aceitar rotas ap\xF3s a aprova\xE7\xE3o. As atuais continuam.`, 
     if (cep.length !== 8) return null;
     if (cep === ultimoCepLojaConsultado && document.getElementById(ids.rua)?.value) return null;
     if (ultimoCepLojaConsultado && cep !== ultimoCepLojaConsultado) [ids.rua, ids.bairro, ids.cidade, ids.uf].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.value = "";
+      const el2 = document.getElementById(id);
+      if (el2) el2.value = "";
     });
     ultimoCepLojaConsultado = cep;
     const campoRua = document.getElementById(ids.rua);
     campoRua.placeholder = "Buscando endere\xE7o...";
     try {
       const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-      const dados = await res.json();
-      if (!dados.erro) {
-        document.getElementById(ids.rua).value = dados.logradouro || "";
-        document.getElementById(ids.bairro).value = dados.bairro || "";
-        document.getElementById(ids.cidade).value = dados.localidade || "";
-        document.getElementById(ids.uf).value = dados.uf || "";
+      const dados2 = await res.json();
+      if (!dados2.erro) {
+        document.getElementById(ids.rua).value = dados2.logradouro || "";
+        document.getElementById(ids.bairro).value = dados2.bairro || "";
+        document.getElementById(ids.cidade).value = dados2.localidade || "";
+        document.getElementById(ids.uf).value = dados2.uf || "";
         document.getElementById(ids.num).focus();
-        return dados;
+        return dados2;
       }
       if (!silencioso) alert("CEP n\xE3o encontrado.");
     } catch (_) {
@@ -25331,8 +25639,8 @@ Voc\xEA volta a aceitar rotas ap\xF3s a aprova\xE7\xE3o. As atuais continuam.`, 
     if (!uid) return null;
     try {
       const snap = await db.ref(`usuarios/${uid}/dividasEntregador`).once("value");
-      const dados = snap.val() || {};
-      return Object.values(dados).find((d) => d?.status === "pendente") || null;
+      const dados2 = snap.val() || {};
+      return Object.values(dados2).find((d) => d?.status === "pendente") || null;
     } catch (err) {
       console.warn("Falha ao checar d\xEDvidas com entregadores:", err);
       return null;
@@ -25344,8 +25652,8 @@ Voc\xEA volta a aceitar rotas ap\xF3s a aprova\xE7\xE3o. As atuais continuam.`, 
     if (!uid || !container) return;
     try {
       const snap = await db.ref(`usuarios/${uid}/dividasEntregador`).once("value");
-      const dados = snap.val() || {};
-      const pendentes = Object.values(dados).filter((d) => d?.status === "pendente");
+      const dados2 = snap.val() || {};
+      const pendentes = Object.values(dados2).filter((d) => d?.status === "pendente");
       if (!pendentes.length) {
         container.classList.add("hidden");
         container.innerHTML = "";
@@ -25378,8 +25686,8 @@ Voc\xEA volta a aceitar rotas ap\xF3s a aprova\xE7\xE3o. As atuais continuam.`, 
     if (!uid || !container) return;
     try {
       const snap = await db.ref(`usuarios/${uid}/taxasAReceber`).once("value");
-      const dados = snap.val() || {};
-      const pendentes = Object.entries(dados).filter(([, d]) => d?.status === "pendente");
+      const dados2 = snap.val() || {};
+      const pendentes = Object.entries(dados2).filter(([, d]) => d?.status === "pendente");
       if (!pendentes.length) {
         container.classList.add("hidden");
         container.innerHTML = "";
@@ -25584,11 +25892,11 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
         db.ref("clientesGlobais/" + whatsapp).once("value"),
         db.ref("clientesGlobaisPerfil/" + whatsapp).once("value")
       ]);
-      const dados = snapBasico.val();
+      const dados2 = snapBasico.val();
       const perfil = snapPerfil.val();
       const filtroAtual = (document.getElementById("buscar-cliente")?.value || "").replace(/\D/g, "");
       if (filtroAtual !== whatsapp) return;
-      if (!dados) {
+      if (!dados2) {
         container.innerHTML = `
                 <p class="selector-global-hint">Esse contato n\xE3o est\xE1 cadastrado em nenhuma loja.</p>
                 <button type="button" class="selector-global-cta-cadastrar" onclick="abrirNovoClienteComTelefone('${whatsapp}')">Deseja cadastrar?</button>
@@ -25596,7 +25904,7 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
         return;
       }
       clienteGlobalEncontradoCache = {
-        nome: dados.nome,
+        nome: dados2.nome,
         whatsapp,
         cep: perfil?.cep || "",
         rua: perfil?.rua || "",
@@ -25608,9 +25916,9 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
         tipoLocal: perfil?.tipoLocal || "",
         portaria: perfil?.portaria === true
       };
-      const nomeEsc = escaparHtmlMarketplace(dados.nome || "Contato sem nome salvo");
+      const nomeEsc = escaparHtmlMarketplace(dados2.nome || "Contato sem nome salvo");
       const enderecoResumo = perfil?.rua ? escaparHtmlMarketplace(`${perfil.rua}, ${perfil.num || "s/n"}${perfil.bairro ? " - " + perfil.bairro : ""}`) : "";
-      const iniciais = (dados.nome || "C").split(" ").filter(Boolean).map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+      const iniciais = (dados2.nome || "C").split(" ").filter(Boolean).map((n) => n[0]).join("").slice(0, 2).toUpperCase();
       container.innerHTML = `
             <p class="selector-global-hint">N\xE3o \xE9 cliente dessa loja ainda, mas encontramos esse contato:</p>
             <div class="selector-global-card" onclick="usarClienteGlobalEncontrado()">
@@ -25628,25 +25936,25 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
       container.innerHTML = '<div class="selector-empty">Nenhum cliente encontrado.</div>';
     }
   }
-  function fxCliPreencherGlobal(dados) {
+  function fxCliPreencherGlobal(dados2) {
     const set = (id, v) => {
-      const el = document.getElementById(id);
-      if (el) el.value = v || "";
+      const el2 = document.getElementById(id);
+      if (el2) el2.value = v || "";
     };
-    fxCliAchado.usado = normalizarWhatsapp(dados.whatsapp);
-    if (dados.nome) set("new-cli-nome", dados.nome);
-    set("new-cli-tel", dados.whatsapp);
+    fxCliAchado.usado = normalizarWhatsapp(dados2.whatsapp);
+    if (dados2.nome) set("new-cli-nome", dados2.nome);
+    set("new-cli-tel", dados2.whatsapp);
     document.getElementById("new-cli-tel")?.dispatchEvent(new Event("input", { bubbles: true }));
-    if (!dados.rua && !dados.cep) return;
-    set("new-cli-cep", formatarCep(dados.cep));
-    set("new-cli-rua", dados.rua);
-    set("new-cli-num", dados.num);
-    set("new-cli-bairro", dados.bairro);
-    set("new-cli-cidade", dados.cidade);
-    set("new-cli-estado", dados.uf);
-    set("new-cli-comp", dados.comp);
-    localPor("new-cli", dados);
-    liberarCidadeEstadoManual(!dados.cidade || !dados.uf);
+    if (!dados2.rua && !dados2.cep) return;
+    set("new-cli-cep", formatarCep(dados2.cep));
+    set("new-cli-rua", dados2.rua);
+    set("new-cli-num", dados2.num);
+    set("new-cli-bairro", dados2.bairro);
+    set("new-cli-cidade", dados2.cidade);
+    set("new-cli-estado", dados2.uf);
+    set("new-cli-comp", dados2.comp);
+    localPor("new-cli", dados2);
+    liberarCidadeEstadoManual(!dados2.cidade || !dados2.uf);
     window.fxCepClienteSincronizar?.();
     window.fxBadgeCepCliente?.(null);
     window.fxCardCepCliente?.(null);
@@ -25655,12 +25963,12 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
   function fxCliAchadoLimpar() {
     clearTimeout(fxCliAchado.timer);
     Object.assign(fxCliAchado, { fone: "", usado: "", dados: null });
-    const el = document.getElementById("fx-cli-achado");
-    if (el) el.innerHTML = "";
+    const el2 = document.getElementById("fx-cli-achado");
+    if (el2) el2.innerHTML = "";
   }
   function fxCliAchadoCartao(titulo2, nome, endereco2, acao, botao) {
-    const el = document.getElementById("fx-cli-achado");
-    if (el) el.innerHTML = `<div class="note ok" role="status" style="align-items:center;margin:-4px 0 14px"><span>${FX.ic("user", 18)}</span><span class="grow" style="min-width:0"><small class="tiny" style="display:block">${titulo2}</small><b style="display:block;overflow-wrap:anywhere">${fxEsc(nome || "Contato sem nome salvo")}</b>${endereco2 ? `<small class="tiny" style="display:block">${fxEsc(endereco2)}</small>` : ""}</span><button type="button" class="btn btn-sm btn-primary" style="width:auto;flex:none" onclick="${acao}">${botao}</button></div>`;
+    const el2 = document.getElementById("fx-cli-achado");
+    if (el2) el2.innerHTML = `<div class="note ok" role="status" style="align-items:center;margin:-4px 0 14px"><span>${FX.ic("user", 18)}</span><span class="grow" style="min-width:0"><small class="tiny" style="display:block">${titulo2}</small><b style="display:block;overflow-wrap:anywhere">${fxEsc(nome || "Contato sem nome salvo")}</b>${endereco2 ? `<small class="tiny" style="display:block">${fxEsc(endereco2)}</small>` : ""}</span><button type="button" class="btn btn-sm btn-primary" style="width:auto;flex:none" onclick="${acao}">${botao}</button></div>`;
   }
   function fxCliAchadoDigitado(valor) {
     const fone = normalizarWhatsapp(valor);
@@ -25668,8 +25976,8 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
     clearTimeout(fxCliAchado.timer);
     fxCliAchado.fone = fone;
     fxCliAchado.dados = null;
-    const el = document.getElementById("fx-cli-achado");
-    if (el) el.innerHTML = "";
+    const el2 = document.getElementById("fx-cli-achado");
+    if (el2) el2.innerHTML = "";
     const completo = fone.length === 11 || fone.length === 10 && fone[2] !== "9";
     if (clienteEmEdicaoId || !completo || fone === fxCliAchado.usado) return;
     const meu = clientes.find((c) => normalizarWhatsapp(c.whatsapp) === fone);
@@ -25691,11 +25999,11 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
     }, 350);
   }
   function fxCliAchadoUsar() {
-    const dados = fxCliAchado.dados;
-    if (!dados?.whatsapp) return;
-    fxCliPreencherGlobal(dados);
-    const el = document.getElementById("fx-cli-achado");
-    if (el) el.innerHTML = `<div class="note" role="status" style="margin:-4px 0 14px"><span>${FX.ic("pin", 18)}</span><span>${dados.rua ? "Confirme o endere\xE7o com o cliente antes de salvar." : "Este cadastro ainda n\xE3o tem endere\xE7o. Preencha abaixo."}</span></div>`;
+    const dados2 = fxCliAchado.dados;
+    if (!dados2?.whatsapp) return;
+    fxCliPreencherGlobal(dados2);
+    const el2 = document.getElementById("fx-cli-achado");
+    if (el2) el2.innerHTML = `<div class="note" role="status" style="margin:-4px 0 14px"><span>${FX.ic("pin", 18)}</span><span>${dados2.rua ? "Confirme o endere\xE7o com o cliente antes de salvar." : "Este cadastro ainda n\xE3o tem endere\xE7o. Preencha abaixo."}</span></div>`;
   }
   function fxCliAchadoAbrir() {
     const c = getClienteById(fxCliAchado.dados?.id);
@@ -25708,11 +26016,11 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
   }
   Object.assign(window, { fxCliAchadoUsar, fxCliAchadoAbrir });
   function usarClienteGlobalEncontrado() {
-    const dados = clienteGlobalEncontradoCache;
-    if (!dados) return;
+    const dados2 = clienteGlobalEncontradoCache;
+    if (!dados2) return;
     const preencherCampos = () => {
       abrirNovoCliente();
-      fxCliPreencherGlobal(dados);
+      fxCliPreencherGlobal(dados2);
     };
     if (document.body.classList.contains("lojista-desktop-mode")) {
       preencherCampos();
@@ -26011,10 +26319,10 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
     if (busca && busca.value && typeof window.fxFiltrarPedidos === "function") window.fxFiltrarPedidos(busca.value);
   }
   function preencherTextoDetalheEnvio(id, valor, fallback = "--") {
-    const el = document.getElementById(id);
-    if (!el) return;
+    const el2 = document.getElementById(id);
+    if (!el2) return;
     const texto = valor === null || valor === void 0 || valor === "" ? fallback : String(valor);
-    el.textContent = texto;
+    el2.textContent = texto;
   }
   function montarLinkMapaEnvio(envio) {
     const origem = (envio?.origemCompleta || "").trim();
@@ -26330,13 +26638,13 @@ O link \xE9 s\xF3 seu, funciona uma vez e vale 7 dias.`;
     if (uid) {
       try {
         const snap = await db.ref(`usuarios/${uid}/pacotes/${envioId}`).once("value");
-        const dados = snap.val() || {};
-        devolvido = dados.devolucaoStatus === "DEVOLVIDO";
-        corridaIniciada = Boolean(dados.corridaIniciadaEm) && !devolvido;
-        valorFrete = Number(dados.valorFrete || 0);
-        nomeDestinatario = obterNomeDestinatarioPacote(dados, rota || {});
-        bairroDestinatario = String(dados.bairroDestino || dados.cidadeDestino || "");
-        const statusResolvido = normalizarStatusEnvioFiltro(dados.statusRaw || dados.status || "");
+        const dados2 = snap.val() || {};
+        devolvido = dados2.devolucaoStatus === "DEVOLVIDO";
+        corridaIniciada = Boolean(dados2.corridaIniciadaEm) && !devolvido;
+        valorFrete = Number(dados2.valorFrete || 0);
+        nomeDestinatario = obterNomeDestinatarioPacote(dados2, rota || {});
+        bairroDestinatario = String(dados2.bairroDestino || dados2.cidadeDestino || "");
+        const statusResolvido = normalizarStatusEnvioFiltro(dados2.statusRaw || dados2.status || "");
         jaResolvido = statusResolvido === "ENTREGUE" || statusResolvido === "CANCELADO";
       } catch (_) {
         corridaIniciada = false;
@@ -26360,7 +26668,7 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
     }
     const emRota = Boolean(rota) && !jaResolvido;
     const direto = deslizou && !rota && !corridaIniciada && !devolvido;
-    const escolha = direto ? { ok: true, opcao: "Sem motivo" } : await fxDialogo({
+    const escolha2 = direto ? { ok: true, opcao: "Sem motivo" } : await fxDialogo({
       icone: "alert",
       tom: "danger",
       titulo: `Cancelar o pedido #${String(envioId).replace("envio-", "").slice(-4)}?`,
@@ -26369,11 +26677,11 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
       botaoCancelar: "Manter",
       botaoOk: "Cancelar pedido"
     });
-    if (!escolha.ok) {
+    if (!escolha2.ok) {
       fxSwFechar();
       return;
     }
-    const motivo = escolha.opcao || "Outro motivo";
+    const motivo = escolha2.opcao || "Outro motivo";
     const linhaEnvio = document.getElementById(`envio-wrap-${envioId}`);
     if (linhaEnvio?.offsetParent) await fxSwSair(linhaEnvio);
     fxExcluindo.add(String(envioId));
@@ -26816,7 +27124,7 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
     if (navChat) navChat.classList.remove("has-unread");
     document.querySelector('.loja-sidebar-link[data-nav-target="view-chat"]')?.classList.remove("has-unread");
     window.__fxChatNaoLida = false;
-    document.querySelectorAll(".fx-chat-atalho").forEach((el) => el.classList.remove("has-unread"));
+    document.querySelectorAll(".fx-chat-atalho").forEach((el2) => el2.classList.remove("has-unread"));
   }
   function atualizarBadgeChatSimples(chatsObj = {}) {
     const navChat = document.getElementById("nav-chat");
@@ -26830,7 +27138,7 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
     fxSinoChatNaoLidos = 0;
     if (navChat) navChat.classList.toggle("has-unread", temNaoLida);
     window.__fxChatNaoLida = temNaoLida;
-    document.querySelectorAll(".fx-chat-atalho").forEach((el) => el.classList.toggle("has-unread", temNaoLida));
+    document.querySelectorAll(".fx-chat-atalho").forEach((el2) => el2.classList.toggle("has-unread", temNaoLida));
     document.querySelector('.loja-sidebar-link[data-nav-target="view-chat"]')?.classList.toggle("has-unread", temNaoLida);
     chatSinoTemNaoLido = temNaoLida;
     atualizarSinoNaoLido();
@@ -26990,8 +27298,8 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
       if (pixTipo) pixTipo.value = pix.tipo || "";
       if (pixChave) pixChave.value = mascaraPix(pix.tipo, pix.chave);
       const campo = (id, v) => {
-        const el = document.getElementById(id);
-        if (el) el.value = v || "";
+        const el2 = document.getElementById(id);
+        if (el2) el2.value = v || "";
       };
       campo("pag-pix-titular", pix.titular || banco.titular || window.usuarioLogado?.nome);
       campo("pag-pix-inst", pix.instituicao || banco.nome);
@@ -27042,10 +27350,10 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
       return new Date(t - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
     };
     const f = fxCartFaixa();
-    const el = document.createElement("div");
-    el.id = "fx-cart-per";
-    el.className = "fxs fx-sheet-wrap";
-    el.innerHTML = `<div class="scrim" onclick="this.parentElement.remove()"></div>
+    const el2 = document.createElement("div");
+    el2.id = "fx-cart-per";
+    el2.className = "fxs fx-sheet-wrap";
+    el2.innerHTML = `<div class="scrim" onclick="this.parentElement.remove()"></div>
       <div class="sheet" role="dialog" aria-label="Per\xEDodo da carteira" style="max-height:88%;overflow-y:auto">
         <div class="grab"></div>
         <div class="sheet-h"><h2 class="h-md">Per\xEDodo da carteira</h2><button type="button" class="ab-btn" onclick="document.getElementById('fx-cart-per').remove()" aria-label="Fechar">${FX.ic("x", 18)}</button></div>
@@ -27054,7 +27362,7 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
         <div class="fld-2"><label class="fld"><span class="fld-l">De</span><span class="inp"><input type="date" id="fx-cart-de" max="${iso(Date.now())}" value="${iso(f.ini)}"></span></label><label class="fld"><span class="fld-l">At\xE9</span><span class="inp"><input type="date" id="fx-cart-ate" max="${iso(Date.now())}" value="${iso(Math.min(Date.now(), f.fim - 1))}"></span></label></div>
         <button type="button" class="btn btn-primary mt8" onclick="fxCartEscolher('livre')">Ver per\xEDodo</button>
       </div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
   }
   async function fxCartEscolher(k) {
     if (k === "livre") {
@@ -27154,45 +27462,57 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
   }
   var fxDocSel = "";
   var FX_DOC_SUB = { comprovanteEndereco: "Conta de luz ou \xE1gua", cnh: "Frente e verso", docVeiculo: "CRLV atualizado", selfie: "Rosto e CNH vis\xEDveis" };
-  var FX_DOC_CURTO = { comprovanteEndereco: "Endere\xE7o", docVeiculo: "Ve\xEDculo", selfie: "Selfie" };
-  var FX_DOC_ICONE = { comprovanteEndereco: "home", cnh: "file", docVeiculo: "moto", selfie: "camera" };
+  var FX_DOC_CURTO = { comprovanteEndereco: "Endere\xE7o", docVeiculo: "Documento do ve\xEDculo", selfie: "Selfie" };
+  var FX_DOC_ICONE = { comprovanteEndereco: "home", cnh: "file", docVeiculo: "file", selfie: "camera" };
   function fxDocsHtml(docs, nome) {
     const todos = DOCUMENTOS_ENTREGADOR_TIPOS;
     const tipos = todos.filter((t) => !t.extra);
-    const cpf = String(window.usuarioLogado?.cpf || "").replace(/\D/g, "");
+    const u = window.usuarioLogado || {};
+    const semVeic = fxVeiculoFalta(u);
+    const cpf = String(u.cpf || "").replace(/\D/g, "");
     const aprovados = tipos.filter((t) => docs[t.chave]?.status === "aprovado").length;
     const faltam = tipos.filter((t) => !docs[t.chave]?.status || docs[t.chave]?.status === "rejeitado").length;
-    if (!fxDocSel || !todos.some((t) => t.chave === fxDocSel)) fxDocSel = (todos.find((t) => docs[t.chave]?.status !== "aprovado") || tipos[0]).chave;
+    if (!fxDocSel) fxDocSel = ["cnh", "docVeiculo", "comprovanteEndereco", "selfie"].find((k) => (!docs[k]?.status || docs[k].status === "rejeitado") && !(k === "docVeiculo" && semVeic)) || "-";
     const bd = (st) => st === "aprovado" ? FX.badge("Aprovado", "ok") : st === "pendente" ? FX.badge("Em an\xE1lise", "amber") : st === "rejeitado" ? FX.badge("Rejeitado", "danger") : FX.badge("Enviar", "brand");
     const tom = (st) => st === "aprovado" ? "ok" : st === "pendente" ? "amber" : st === "rejeitado" ? "danger" : "brand";
     const linhaReal = (t) => {
-      const st = docs[t.chave]?.status || "";
-      return `<div class="row fx-doc-row${fxDocSel === t.chave ? " sel" : ""}" onclick="fxDocSelecionar('${t.chave}')">${FX.tile(FX_DOC_ICONE[t.chave] || "file", tom(st))}<div class="row-m"><b>${fxEsc(FX_DOC_CURTO[t.chave] || t.label)}</b><small>${fxEsc(FX_DOC_SUB[t.chave] || "")}</small></div>${bd(st)}</div>`;
+      const d = docs[t.chave] || {};
+      const preso = t.chave === "docVeiculo" && semVeic;
+      const aberto = fxDocSel === t.chave && !preso;
+      return `<div class="fx-doc-item${aberto ? " aberto" : ""}"><button type="button" class="row fx-doc-row" aria-expanded="${aberto}" onclick="fxDocSelecionar('${t.chave}')">${FX.tile(FX_DOC_ICONE[t.chave] || "file", preso ? "" : tom(d.status))}<div class="row-m"><b>${fxEsc(FX_DOC_CURTO[t.chave] || t.label)}</b><small>${preso ? "Preencha o ve\xEDculo antes" : fxEsc(FX_DOC_SUB[t.chave] || "")}</small></div>${preso ? FX.ic("lock", 18) : bd(d.status)}</button>${aberto ? fxDocCorpoHtml(t, d) : ""}</div>`;
     };
     const porChave = Object.fromEntries(todos.map((t) => [t.chave, t]));
-    const sel = porChave[fxDocSel];
-    const d = docs[fxDocSel] || {};
-    const primeiro = String(nome || "").split(" ")[0] || "entregador";
-    const titulo2 = faltam ? `Quase l\xE1, ${fxEsc(primeiro)}!` : aprovados === tipos.length ? "Tudo aprovado!" : "Documentos em an\xE1lise";
-    const texto = faltam ? `Envie ${faltam === 1 ? "o item que falta" : "os " + faltam + " itens que faltam"} para liberar o aceite de rotas. PDF, JPG ou PNG, at\xE9 10 MB.` : aprovados === tipos.length ? "Voc\xEA j\xE1 pode aceitar rotas." : "A equipe Flech est\xE1 analisando. Voc\xEA recebe um aviso quando terminar.";
+    const titulo2 = semVeic || faltam ? "Falta pouco" : aprovados === tipos.length ? "Tudo aprovado" : "Em an\xE1lise";
     return `
-      <div class="card-flat flex" style="gap:16px;align-items:center">${FX.ring(aprovados / tipos.length, 64, 7, "var(--ok)", `<b style="font-size:15px">${aprovados}/${tipos.length}</b>`)}<div><b style="font-size:16px">${titulo2}</b><div class="tiny muted" style="line-height:1.4;margin-top:3px">${texto}</div></div></div>
+      <div class="card-flat flex" style="gap:16px;align-items:center">${FX.ring(aprovados / tipos.length, 64, 7, "var(--ok)", `<b style="font-size:15px">${aprovados}/${tipos.length}</b>`)}<b style="font-size:16px">${titulo2}</b></div>
       <div class="list mt16">
         <div class="row fx-doc-row" onclick="fxDocCpf()">${FX.tile("user", cpf ? "ok" : "brand")}<div class="row-m"><b>Dados pessoais</b><small>${cpf ? `CPF ***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**` : "Informe seu CPF"}</small></div>${cpf ? FX.badge("Feito", "ok") : FX.badge("Informar", "brand")}</div>
+        <div class="row fx-doc-row" onclick="fxVeiculoAbrir()">${FX.tile("moto", semVeic ? "brand" : "ok")}<div class="row-m"><b>Seu ve\xEDculo</b><small>${semVeic ? "Tipo, modelo e placa" : fxEsc([u.veiculoModelo || u.veiculoTipo, u.veiculoPlaca].filter(Boolean).join(" \xB7 "))}</small></div>${semVeic ? FX.badge("Informar", "brand") : FX.badge("Feito", "ok")}</div>
         ${porChave.cnh ? linhaReal(porChave.cnh) : ""}
         ${porChave.docVeiculo ? linhaReal(porChave.docVeiculo) : ""}
         ${porChave.comprovanteEndereco ? linhaReal(porChave.comprovanteEndereco) : ""}
         ${linhaReal(porChave.selfie)}
-      </div>
-      ${sel ? `<div class="sec"><h2>${fxEsc(sel.label)}</h2>${d.status ? bd(d.status) : ""}</div>
-      ${d.status === "rejeitado" && d.motivoRejeicao ? `<div class="note mt8" style="background:var(--danger-soft);color:var(--danger)"><span>${FX.ic("alert", 18)}</span><span><b>Motivo da rejei\xE7\xE3o:</b> ${fxEsc(d.motivoRejeicao)}</span></div>` : ""}
-      ${d.reanalise && d.status !== "aprovado" ? `<div class="note amber mt8"><span>${FX.ic("info", 18)}</span><span><b>Voc\xEA mudou seus dados.</b> ${fxEsc(d.reanalise)}. Envie o documento atualizado para a an\xE1lise andar mais r\xE1pido.</span></div>` : ""}
-      ${d.url ? `<a class="fx-doc-arquivo" href="${fxEsc(d.url)}" target="_blank" rel="noopener noreferrer">${FX.ic("file", 16)} ${fxEsc(d.nomeArquivo || "Ver arquivo enviado")}</a>` : ""}
-      <label class="dashed fx-doc-upload mt8"><span class="tile tile-brand" style="width:54px;height:54px;border-radius:18px">${FX.ic("camera", 24)}</span><b id="fx-doc-nome">${d.url ? "Trocar arquivo" : "Tirar foto ou escolher arquivo"}</b><span class="tiny">${sel.chave === "selfie" ? "JPG ou PNG" : "da c\xE2mera ou da galeria \xB7 JPG, PNG ou PDF"}</span>
-        <input type="file" id="doc-input-${sel.chave}" accept="${sel.chave === "selfie" ? "image/jpeg,image/png" : "application/pdf,image/jpeg,image/png"}"${sel.chave === "selfie" ? ' capture="user"' : ""} style="display:none" onchange="fxDocArquivo(this)"></label>` : ""}`;
+      </div>`;
   }
-  function fxDocsFootHtml() {
-    return fxDocSel ? `<button type="button" class="btn btn-primary" id="doc-btn-${fxDocSel}" onclick="enviarDocumentoEntregador('${fxDocSel}')">Enviar para an\xE1lise</button>` : "";
+  var fxDocArq = {};
+  function fxDocSoltar(chave) {
+    if (fxDocArq[chave]?.url) URL.revokeObjectURL(fxDocArq[chave].url);
+    delete fxDocArq[chave];
+  }
+  function fxDocMiniHtml(url, nome, imagem2) {
+    return `<span class="fx-doc-mini">${imagem2 ? `<img src="${fxEsc(url)}" alt="${fxEsc(nome)}" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'N\xE3o abriu'}))">` : `<span class="pdf">${FX.ic("file", 30)}<b>${fxEsc(nome)}</b></span>`}<i class="fx-doc-prog" hidden></i></span>`;
+  }
+  function fxDocCorpoHtml(t, d) {
+    const novo = fxDocArq[t.chave];
+    const selfie = t.chave === "selfie";
+    const input = `<input type="file" id="doc-input-${t.chave}" accept="${selfie ? "image/jpeg,image/png" : "application/pdf,image/jpeg,image/png"}"${selfie ? ' capture="user"' : ""} style="display:none" onchange="fxDocArquivo(this, '${t.chave}')">`;
+    const mini = novo ? fxDocMiniHtml(novo.url, novo.arquivo.name, novo.arquivo.type !== "application/pdf") : d.url ? `<a href="${fxEsc(d.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${fxEsc(t.label)}">${fxDocMiniHtml(d.url, d.nomeArquivo || "Arquivo enviado", !/\.pdf$/i.test(d.nomeArquivo || ""))}</a>` : "";
+    return `<div class="fx-doc-corpo">
+      ${d.status === "rejeitado" && d.motivoRejeicao ? `<div class="note" style="background:var(--danger-soft);color:var(--danger)"><span>${FX.ic("alert", 18)}</span><span>${fxEsc(d.motivoRejeicao)}</span></div>` : ""}
+      ${d.reanalise?.includes("\u2192") && d.status !== "aprovado" ? `<div class="note amber"><span>${FX.ic("info", 18)}</span><span><b>Voc\xEA mudou seus dados</b></span></div>` : ""}
+      ${mini || `<label class="dashed fx-doc-upload">${FX.tile("camera", "brand")}<b>${selfie ? "Tirar selfie" : "Tirar foto ou escolher arquivo"}</b>${input}</label>`}
+      ${mini ? `<div class="fx-doc-acoes"><label class="btn btn-md btn-line">Trocar${input}</label>${novo ? `<button type="button" class="btn btn-md btn-primary" id="doc-btn-${t.chave}" onclick="enviarDocumentoEntregador('${t.chave}')">Enviar</button>` : ""}</div>` : ""}
+    </div>`;
   }
   async function fxDocCpf() {
     const uid = getUsuarioIdAtual();
@@ -27222,12 +27542,24 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
   }
   window.fxDocCpf = fxDocCpf;
   function fxDocSelecionar(chave) {
-    fxDocSel = chave;
+    if (chave === "docVeiculo" && fxVeiculoFalta(window.usuarioLogado)) return fxVeiculoAbrir();
+    fxDocSel = fxDocSel === chave ? "-" : chave;
     renderDocumentosEntregadorLista();
   }
-  function fxDocArquivo(input) {
-    const n = document.getElementById("fx-doc-nome");
-    if (n && input.files && input.files[0]) n.textContent = input.files[0].name;
+  function fxDocArquivo(input, chave) {
+    const arquivo = input.files?.[0];
+    if (!arquivo) return;
+    if (arquivo.size > 10 * 1024 * 1024) {
+      alert("Arquivo muito grande. M\xE1ximo de 10 MB.");
+      return;
+    }
+    if (!["application/pdf", "image/jpeg", "image/png"].includes(arquivo.type)) {
+      alert("Envie PDF, JPG ou PNG.");
+      return;
+    }
+    fxDocSoltar(chave);
+    fxDocArq[chave] = { arquivo, url: URL.createObjectURL(arquivo) };
+    renderDocumentosEntregadorLista();
   }
   window.fxDocSelecionar = fxDocSelecionar;
   window.fxDocArquivo = fxDocArquivo;
@@ -27237,8 +27569,6 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
     const docs = (window.usuarioLogado || {}).documentos || {};
     if (window.FX) {
       wrap.innerHTML = fxDocsHtml(docs, window.usuarioLogado?.nome);
-      const foot = document.getElementById("fx-docs-foot");
-      if (foot) foot.innerHTML = fxDocsFootHtml();
       atualizarBadgeDocumentosEntregador(docs);
       return;
     }
@@ -27297,8 +27627,9 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
       alert("Sess\xE3o expirada. Fa\xE7a login novamente.");
       return;
     }
+    if (chave === "docVeiculo" && fxVeiculoFalta(window.usuarioLogado)) return fxVeiculoAbrir();
     const input = document.getElementById(`doc-input-${chave}`);
-    const arquivo = input?.files?.[0];
+    const arquivo = fxDocArq[chave]?.arquivo || input?.files?.[0];
     if (!arquivo) {
       alert("Selecione um arquivo antes de enviar.");
       return;
@@ -27317,10 +27648,20 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
       btn.disabled = true;
       btn.innerText = "Enviando...";
     }
+    const prog = btn?.closest(".fx-doc-corpo")?.querySelector(".fx-doc-prog");
+    if (prog) {
+      prog.hidden = false;
+      prog.style.width = "4%";
+    }
     try {
       const extensao = (arquivo.name.split(".").pop() || "bin").toLowerCase();
       const storageRef = firebase.storage().ref(`documentosEntregador/${uid}/${chave}-${Date.now()}.${extensao}`);
-      await storageRef.put(arquivo);
+      const envio = storageRef.put(arquivo);
+      envio.on?.("state_changed", (s) => {
+        if (prog && s.totalBytes) prog.style.width = `${Math.max(4, s.bytesTransferred / s.totalBytes * 100)}%`;
+      }, () => {
+      });
+      await envio;
       const url = await storageRef.getDownloadURL();
       const docAtual = window.usuarioLogado?.documentos?.[chave];
       const mudou = docAtual?.status !== "aprovado" && docAtual?.reanalise;
@@ -27328,7 +27669,9 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
       await db.ref(`usuarios/${uid}/documentos/${chave}`).update(novoRegistro);
       window.usuarioLogado = window.usuarioLogado || {};
       window.usuarioLogado.documentos = { ...window.usuarioLogado.documentos || {}, [chave]: novoRegistro };
-      notificarSucesso("Documento enviado! Aguarde a aprova\xE7\xE3o.");
+      fxDocSoltar(chave);
+      fxDocSel = "";
+      notificarSucesso("Documento enviado.");
       renderDocumentosEntregadorLista();
     } catch (err) {
       console.warn("Falha ao enviar documento do entregador:", err);
@@ -27340,6 +27683,7 @@ Detalhe: ${detalhe}`);
         btn.disabled = false;
         btn.innerText = textoOriginal || "Enviar";
       }
+      if (prog) prog.hidden = true;
     }
   }
   function posicionarFooterPagamentoDesktop() {
@@ -27704,7 +28048,7 @@ Detalhe: ${detalhe}`);
       wrap.innerHTML = '<p class="admin-subtle">N\xE3o foi poss\xEDvel carregar seus chamados agora.</p>';
     }
   }
-  var FX_LEGAL_VERSAO = "2026-12-30";
+  var FX_LEGAL_VERSAO = "2026-12-31";
   var FX_LEGAL = {
     termos: ["Termos de uso", () => [
       ["O que \xE9 a Flech", "Uma plataforma que liga lojas a entregadores aut\xF4nomos. A Flech n\xE3o vende os produtos das lojas nem \xE9 transportadora."],
@@ -27726,7 +28070,7 @@ Detalhe: ${detalhe}`);
     privacidade: ["Pol\xEDtica de privacidade", () => [
       ["O que coletamos", "Nome, contato, endere\xE7o e hist\xF3rico de pedidos. Dos entregadores, tamb\xE9m CPF, documentos, ve\xEDculo, chave Pix e foto. As fotos da entrega e as mensagens do chat ficam ligadas ao pedido."],
       ["Localiza\xE7\xE3o", "A do entregador \xE9 usada para mostrar rotas perto dele e, durante a rota, para a loja e o cliente acompanharem a entrega."],
-      ["Uso do app", "Contamos as telas abertas com o Google Analytics, que usa cookies. N\xE3o enviamos nome, contato, endere\xE7o nem pedidos."],
+      ["Uso do app", "Se voc\xEA aceitar, contamos as telas abertas com o Google Analytics, que usa cookies. N\xE3o enviamos nome, contato, endere\xE7o nem pedidos."],
       ["Para que usamos", "Fazer as entregas, calcular o frete, pagar e receber, dar suporte, evitar fraudes, medir os an\xFAncios e cumprir a lei."],
       ["Com quem compartilhamos", "Loja, entregador e cliente veem s\xF3 o necess\xE1rio para aquela entrega. Tamb\xE9m usamos Google (mapas, login, hospedagem, estat\xEDsticas de uso e prote\xE7\xE3o contra rob\xF4s) e Mercado Pago (Pix). Autoridades recebem dados quando a lei exige. N\xE3o vendemos seus dados."],
       ["Por quanto tempo", "Enquanto a conta existir. Depois, guardamos s\xF3 o que a lei exige, como registros de pagamento."],
@@ -27739,16 +28083,16 @@ Detalhe: ${detalhe}`);
   function fxLegalAbrir(qual) {
     const [titulo2, itens] = FX_LEGAL[qual] || FX_LEGAL.termos;
     fxLegalFechar();
-    const el = document.createElement("div");
-    el.id = "fx-legal";
-    el.className = "fxs fx-legal";
-    el.setAttribute("role", "dialog");
-    el.setAttribute("aria-modal", "true");
-    el.setAttribute("aria-label", titulo2);
-    el.innerHTML = `<div class="ab"><button type="button" class="ab-btn" onclick="fxLegalFechar()" aria-label="Voltar">${FX.ic("chevL", 22)}</button><div class="ab-t"><h1>${titulo2}</h1><small>Atualizado em ${FX_LEGAL_VERSAO.split("-").reverse().join("/")}</small></div><div class="ab-r"><span class="ab-sp"></span></div></div>
-      <div class="fx-legal-in">${itens().map(([t, x], i) => `<section><h2>${i + 1}. ${t}</h2><p>${fxEsc(x)}</p></section>`).join("")}</div>`;
-    document.body.appendChild(el);
-    el.querySelector("button").focus();
+    const el2 = document.createElement("div");
+    el2.id = "fx-legal";
+    el2.className = "fxs fx-legal";
+    el2.setAttribute("role", "dialog");
+    el2.setAttribute("aria-modal", "true");
+    el2.setAttribute("aria-label", titulo2);
+    el2.innerHTML = `<div class="ab"><button type="button" class="ab-btn" onclick="fxLegalFechar()" aria-label="Voltar">${FX.ic("chevL", 22)}</button><div class="ab-t"><h1>${titulo2}</h1><small>Atualizado em ${FX_LEGAL_VERSAO.split("-").reverse().join("/")}</small></div><div class="ab-r"><span class="ab-sp"></span></div></div>
+      <div class="fx-legal-in">${itens().map(([t, x], i) => `<section><h2>${i + 1}. ${t}</h2><p>${fxEsc(x)}</p></section>`).join("")}${qual === "privacidade" ? '<button type="button" class="btn btn-md btn-line mt16" onclick="fxCookiesPerguntar()">Escolha de cookies</button>' : ""}</div>`;
+    document.body.appendChild(el2);
+    el2.querySelector("button").focus();
   }
   function fxLegalFechar() {
     document.getElementById("fx-legal")?.remove();
@@ -27786,8 +28130,8 @@ Detalhe: ${detalhe}`);
     alternarAccordionGenerico("acc-lgpd-header", "acc-lgpd-body", "acc-lgpd-conteudo", htmlPrivacidadeLgpd);
   }
   function baixarMeusDadosLgpd() {
-    const dados = window.usuarioLogado || {};
-    const conteudo = JSON.stringify(dados, null, 2);
+    const dados2 = window.usuarioLogado || {};
+    const conteudo = JSON.stringify(dados2, null, 2);
     const blob = new Blob([conteudo], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -28047,10 +28391,10 @@ Detalhe: ${detalhe}`);
     const kv = (a, b) => b ? `<div class="kv"><span>${a}</span><b>${b}</b></div>` : "";
     const e = c.empresa || {};
     const envia = !!navigator.canShare?.({ files: [new File(["x"], "x.pdf", { type: "application/pdf" })] });
-    const el = document.createElement("div");
-    el.id = "fx-recibo";
-    el.className = "fxs fx-sheet-wrap fx-recibo";
-    el.innerHTML = `<div class="scrim" onclick="this.parentNode.remove()"></div><div class="sheet" role="dialog" aria-label="Comprovante de saque">
+    const el2 = document.createElement("div");
+    el2.id = "fx-recibo";
+    el2.className = "fxs fx-sheet-wrap fx-recibo";
+    el2.innerHTML = `<div class="scrim" onclick="this.parentNode.remove()"></div><div class="sheet" role="dialog" aria-label="Comprovante de saque">
         <div class="sheet-h"><h2 class="h-md">Comprovante de saque</h2><button type="button" class="ab-btn" onclick="this.closest('.fx-recibo').remove()" aria-label="Fechar">${FX.ic("x", 18)}</button></div>
         <div class="fx-saq-valor"><b>${precoParaMoeda(c.valor)}</b>${FX.badge("Pago via Pix", "ok")}</div>
         <div class="mt12">
@@ -28064,7 +28408,7 @@ Detalhe: ${detalhe}`);
         <div class="fx-recibo-id"><small>ID da transa\xE7\xE3o Pix</small><span class="mono">${fxEsc(c.e2e)}</span></div>
         <div class="fx-recibo-bts"><button type="button" class="btn ${envia ? "btn-line" : "btn-primary"}" onclick="fxReciboPdf('${fxEsc(fxAspas(id))}')">${FX.ic("download", 17)} Salvar PDF</button>${envia ? `<button type="button" class="btn btn-primary" onclick="fxReciboEnviar('${fxEsc(fxAspas(id))}')">${FX.ic("share", 17)} Compartilhar</button>` : ""}</div>
     </div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
   }
   function fxReciboPdf(id) {
     if (fxRecibos[id]) {
@@ -28128,9 +28472,9 @@ Detalhe: ${detalhe}`);
     return Math.max(0, Number(pagamentoPerfilCache?.saldo || 0) - Number(pagamentoPerfilCache?.saquesPendentesTotal || 0));
   }
   function fxSaldoCartao() {
-    const el = document.getElementById("pag-saldo");
+    const el2 = document.getElementById("pag-saldo");
     const valor = usuarioEhEntregador() ? fxDisponivelSaque() : Number(pagamentoPerfilCache?.saldo || 0);
-    if (el) el.innerText = formatarSaldoPagamento(pagamentoPerfilCache?.carregado && (!usuarioEhEntregador() || pagamentoPerfilCache.saquesPendentesTotal !== void 0) ? fxSaldoNum("cart:" + getUsuarioIdAtual(), valor, () => document.getElementById("pag-saldo"), (x, v) => {
+    if (el2) el2.innerText = formatarSaldoPagamento(pagamentoPerfilCache?.carregado && (!usuarioEhEntregador() || pagamentoPerfilCache.saquesPendentesTotal !== void 0) ? fxSaldoNum("cart:" + getUsuarioIdAtual(), valor, () => document.getElementById("pag-saldo"), (x, v) => {
       x.innerText = formatarSaldoPagamento(v);
     }) : valor);
     const pend = Number(pagamentoPerfilCache?.saquesPendentesTotal || 0);
@@ -28276,7 +28620,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
     const resp = await fetch("https://api.mercadopago.com/v1/payments", {
       method: "POST",
       headers: {
-        "Authorization": "Bearer " + FLEXA_MP_TEST_TOKEN,
+        "Authorization": "Bearer " + FLEXA_MP_TEST_TOKEN2,
         "Content-Type": "application/json",
         "X-Idempotency-Key": gerarIdempotencyKeyTesteLocal()
       },
@@ -28314,9 +28658,9 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
     }
     try {
       let data;
-      if (FLEXA_PAYMENTS_PROXY_URL) {
+      if (FLEXA_PAYMENTS_PROXY_URL2) {
         data = await chamarPaymentsProxy("/create-pix-quitacao-divida", {});
-      } else if (FLEXA_MP_TEST_TOKEN) {
+      } else if (FLEXA_MP_TEST_TOKEN2) {
         data = await criarPagamentoPixQuitacaoDividaTesteLocal(valor);
       } else {
         throw new Error("Pagamento n\xE3o configurado: defina FLEXA_PAYMENTS_PROXY_URL (produ\xE7\xE3o) ou FLEXA_MP_TEST_TOKEN (s\xF3 teste local).");
@@ -28354,7 +28698,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
         return;
       }
       try {
-        const data = FLEXA_PAYMENTS_PROXY_URL ? await chamarPaymentsProxy("/check-pix-quitacao-divida", { paymentId: pixQuitacaoDividaAtual.paymentId }) : await consultarPagamentoPixTesteClienteLocal(pixQuitacaoDividaAtual.paymentId);
+        const data = FLEXA_PAYMENTS_PROXY_URL2 ? await chamarPaymentsProxy("/check-pix-quitacao-divida", { paymentId: pixQuitacaoDividaAtual.paymentId }) : await consultarPagamentoPixTesteClienteLocal(pixQuitacaoDividaAtual.paymentId);
         const statusEl = document.getElementById("pag-divida-pix-status");
         if (data?.status === "approved") {
           pararPollingPixQuitacaoDivida();
@@ -28460,18 +28804,18 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
   function mostrarPassoAuth(passo) {
     const antes = document.querySelector("#view-auth [data-auth-step]:not(.hidden)")?.dataset.authStep || "";
     if (antes.startsWith("cadastro") && !passo.startsWith("cadastro")) fxZerarAuth();
-    document.querySelectorAll("#view-auth [data-auth-step]").forEach((el) => {
-      el.classList.toggle("hidden", el.getAttribute("data-auth-step") !== passo);
-      el.querySelectorAll(".body").forEach((b) => {
+    document.querySelectorAll("#view-auth [data-auth-step]").forEach((el2) => {
+      el2.classList.toggle("hidden", el2.getAttribute("data-auth-step") !== passo);
+      el2.querySelectorAll(".body").forEach((b) => {
         b.scrollTop = 0;
       });
     });
     window.scrollTo(0, 0);
     if (typeof lucide !== "undefined") lucide.createIcons();
   }
-  function alternarFxCheck(el) {
-    if (!el) return;
-    el.classList.toggle("fx-on");
+  function alternarFxCheck(el2) {
+    if (!el2) return;
+    el2.classList.toggle("fx-on");
   }
   function finalizarCadastroComTermos() {
     const aceite = document.getElementById("cadastro-aceite-termos");
@@ -28583,12 +28927,10 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
       await db.ref("telefoneParaEmail/" + whatsapp).set(email);
       if (usuarioGoogleCadastro) {
         window.fxGoogleCadastro = false;
-        alert("Conta criada com sucesso.");
-        location.reload();
-        return;
       }
-      alert("Conta criada com sucesso.");
-      alternarAuth("entrar");
+      sessionStorage.removeItem(FX_RETOMAR_CHAVE);
+      if (ehEntregador) sessionStorage.setItem("fxNovoEnt", "1");
+      location.reload();
     } catch (error) {
       alert("Erro ao cadastrar: " + traduzirErroFirebaseAuth(error));
     }
@@ -28817,8 +29159,8 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
     }
     if (ficarOnline) registrarPresencaUsuario(uid);
     else pararPresencaUsuarioAtual();
-    const el = document.getElementById("fx-ent-online");
-    if (el) el.outerHTML = fxPillOnlineEntregador();
+    const el2 = document.getElementById("fx-ent-online");
+    if (el2) el2.outerHTML = fxPillOnlineEntregador();
   }
   window.fxAlternarOnlineEntregador = fxAlternarOnlineEntregador;
   var fxRotasPertoTs = 0;
@@ -28836,8 +29178,8 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
       }
     } catch (_) {
     }
-    const el = document.getElementById("fx-ent-perto");
-    if (!el) return;
+    const el2 = document.getElementById("fx-ent-perto");
+    if (!el2) return;
     const disponiveis = (rotasMarketplaceEntregadorCache || []).filter((r) => (r?.statusNorm || "BUSCANDO") === "BUSCANDO" && !String(r?.entregadorId || "").trim() && !fxAceitaAgora(r?.id)).sort((a, b) => (fxMktGps ? (fxMktDist(a) ?? 1e6) - (fxMktDist(b) ?? 1e6) : 0) || Number(b.criadoEm || 0) - Number(a.criadoEm || 0));
     const badge = document.getElementById("fx-ent-perto-badge");
     const novas = disponiveis.filter((r) => Date.now() - Number(r.criadoEm || 0) < 2 * 60 * 60 * 1e3).length;
@@ -28846,10 +29188,10 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
     if (btn) btn.innerHTML = `${disponiveis.length === 1 ? "Ver a rota dispon\xEDvel" : `Ver todas as ${disponiveis.length || ""} rotas`} ${FX.ic("arrowR", 17)}`;
     fxMetaPintar();
     if (!disponiveis.length) {
-      el.innerHTML = '<div class="fx-ent-vazio">Nenhuma rota dispon\xEDvel agora. Fique online que avisamos.</div>';
+      el2.innerHTML = '<div class="fx-ent-vazio">Nenhuma rota dispon\xEDvel agora. Fique online que avisamos.</div>';
       return;
     }
-    el.innerHTML = disponiveis.slice(0, 2).map((r, i) => {
+    el2.innerHTML = disponiveis.slice(0, 2).map((r, i) => {
       const id = String(r.id || "").replace(/'/g, "\\'");
       const uid = String(r.lojistaUid || "").replace(/'/g, "\\'");
       const valor = Number(r.totalRepasseEntregador) > 0 ? r.totalRepasseEntregador : r.totalFrete;
@@ -28862,9 +29204,9 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
         </button>`;
     }).join("");
   }
-  function montarHomeEntregadorFxHtml({ dados, saldo, progressoPct, resumoAtivo, resumoDia, rotasEmRota, rotasRecentes }) {
-    const nome = String(dados?.nome || "Entregador");
-    const foto = dados?.foto && String(dados.foto).length > 30 ? dados.foto : "";
+  function montarHomeEntregadorFxHtml({ dados: dados2, saldo, progressoPct, resumoAtivo, resumoDia, rotasEmRota, rotasRecentes }) {
+    const nome = String(dados2?.nome || "Entregador");
+    const foto = dados2?.foto && String(dados2.foto).length > 30 ? dados2.foto : "";
     const avatar = foto ? `<img src="${fxEsc(foto)}" alt="" style="width:38px;height:38px;border-radius:30%;object-fit:cover">` : FX.av(fxIniciais(nome), fxHue(nome), 38);
     const pct = Math.max(0, Math.min(100, Number(progressoPct) || 0));
     const entregando = fxRotasEmEntrega().map((r) => String(r.id));
@@ -28891,7 +29233,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
     const vazio = (txt) => `<div class="fx-ent-vazio">${txt}</div>`;
     const inicioDia = /* @__PURE__ */ new Date();
     inicioDia.setHours(0, 0, 0, 0);
-    const deHoje = Object.values(dados?.rotas || {}).filter((r) => Number(r?.atualizadoEm || r?.criadoEm || 0) >= inicioDia.getTime()).map((r) => ({ r, st: normalizarStatusRotaFiltro(r?.status || "") })).filter((x) => x.st !== "CANCELADO");
+    const deHoje = Object.values(dados2?.rotas || {}).filter((r) => Number(r?.atualizadoEm || r?.criadoEm || 0) >= inicioDia.getTime()).map((r) => ({ r, st: normalizarStatusRotaFiltro(r?.status || "") })).filter((x) => x.st !== "CANCELADO");
     const rotasHoje = deHoje.length;
     const ganhoHoje = deHoje.filter((x) => x.st === "CONCLUIDO").reduce((acc, { r }) => acc + obterValorRepasseRota(r, Number(r?.distanciaTotal || 0)), 0);
     const kmHoje = Math.round((Number(resumoDia?.distanciaConcluida) || 0) + (Number(resumoAtivo?.distancia) || 0));
@@ -28901,8 +29243,8 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
         <div class="fx-ent-map fx-so-escuro">${FX.mapSVG({ dark: true, h: 300, seed: 5, rider: [195, 170] })}</div><div class="fx-ent-map fx-so-claro">${FX.mapSVG({ h: 300, seed: 5, rider: [195, 170] })}</div>
         <div class="fx-ent-top-fade"></div>
         <div class="fx-ent-bar">
-          <button type="button" class="fx-ent-chip" onclick="abrirPagamento()" aria-label="Ganhos de hoje. Abrir a carteira">${avatar}<span><small>Hoje</small><b class="num" id="fx-ent-hoje">${precoParaMoeda(fxSaldoNum(`hoje:${getUsuarioIdAtual()}:${inicioDia.getTime()}`, ganhoHoje, () => document.getElementById("fx-ent-hoje"), (el, x) => {
-      el.textContent = precoParaMoeda(x);
+          <button type="button" class="fx-ent-chip" onclick="abrirPagamento()" aria-label="Ganhos de hoje. Abrir a carteira">${avatar}<span><small>Hoje</small><b class="num" id="fx-ent-hoje">${precoParaMoeda(fxSaldoNum(`hoje:${getUsuarioIdAtual()}:${inicioDia.getTime()}`, ganhoHoje, () => document.getElementById("fx-ent-hoje"), (el2, x) => {
+      el2.textContent = precoParaMoeda(x);
     }))}</b></span></button>
           <div class="flex" style="gap:8px"><span id="fx-ent-meta">${fxMetaBotaoHtml()}</span><button type="button" class="ab-btn fx-ent-bell fx-sino" onclick="abrirPainelNotificacoes()" aria-label="Notifica\xE7\xF5es">${FX.ic("bell", 20)}${fxSinoBadgeHtml()}</button></div>
         </div>
@@ -28913,7 +29255,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
         <button type="button" class="fx-ent-stats3" onclick="abrirModalMetaDiaEntregador()" aria-label="Abrir a meta de hoje">
           <div><small>Rotas</small><b>${rotasHoje}</b></div>
           <div><small>Km hoje</small><b>${kmHoje}</b></div>
-          <div><small>Aceita\xE7\xE3o</small><b>${fxTaxaAceitacao(dados)}</b></div>
+          <div><small>Aceita\xE7\xE3o</small><b>${fxTaxaAceitacao(dados2)}</b></div>
         </button>
         <div class="fx-ent-banners fx-car"><div id="banner-entregador-home" class="rastreio-pub-banners hidden"></div><div class="fx-dots" id="fx-ent-banner-dots"></div></div>
         <div id="taxas-receber-entregador-home" class="taxas-receber-card hidden fx-legacy mt12"></div>
@@ -28927,16 +29269,16 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
   function renderizarDashboardEntregador(payloadUsuario = null) {
     const container = document.getElementById("dash-entregador-content");
     if (!container) return;
-    const dados = payloadUsuario || entregadorHomeCache || window.usuarioLogado || {};
-    const saldo = Number(dados?.financeiro?.saldo || 0);
+    const dados2 = payloadUsuario || entregadorHomeCache || window.usuarioLogado || {};
+    const saldo = Number(dados2?.financeiro?.saldo || 0);
     const headerHtml = renderHeaderGlobal("entregador", saldo);
-    if (dados?.financeiro) fxSaldoPartida("cart:" + getUsuarioIdAtual(), saldo);
-    const metaDia = obterMetaDiaEntregador(dados);
-    const rotasNo = dados?.rotas || {};
-    const clientesNo = dados?.clientes || {};
+    if (dados2?.financeiro) fxSaldoPartida("cart:" + getUsuarioIdAtual(), saldo);
+    const metaDia = obterMetaDiaEntregador(dados2);
+    const rotasNo = dados2?.rotas || {};
+    const clientesNo = dados2?.clientes || {};
     const mapaPacotes = montarMapaPacotesParaEntregador(clientesNo);
     const listaRotas = Object.keys(rotasNo).map((id) => ({ id, ...rotasNo[id] || {} })).sort((a, b) => Number(b?.atualizadoEm || b?.criadoEm || 0) - Number(a?.atualizadoEm || a?.criadoEm || 0));
-    const resumoRotas = listaRotas.map((rota) => resumirRotaParaEntregador(rota, mapaPacotes, dados));
+    const resumoRotas = listaRotas.map((rota) => resumirRotaParaEntregador(rota, mapaPacotes, dados2));
     const rotasEmRota = resumoRotas.filter((r) => r.statusNorm === "EM_ROTA");
     const rotasRecentes = resumoRotas.slice(0, 3);
     const resumoDia = calcularResumoDiaEntregador(resumoRotas, metaDia);
@@ -28947,7 +29289,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
     const progressoPct = resumoAtivo.totalPacotes > 0 ? Math.max(0, Math.min(100, Math.round(resumoAtivo.entregasConcluidas / resumoAtivo.totalPacotes * 100))) : Math.max(0, Math.min(100, Number(resumoDia.progressoGeral) || 0));
     if (window.FX) {
       fxRedesenharComCarrossel("fx-ativas-car", () => {
-        container.innerHTML = montarHomeEntregadorFxHtml({ dados, saldo, progressoPct, resumoAtivo, resumoDia, rotasEmRota, rotasRecentes });
+        container.innerHTML = montarHomeEntregadorFxHtml({ dados: dados2, saldo, progressoPct, resumoAtivo, resumoDia, rotasEmRota, rotasRecentes });
       });
       fxCarregarRotasPertoEntregador();
       if (window.fxCarrosselBanners) window.fxCarrosselBanners("banner-entregador-home", "fx-ent-banner-dots");
@@ -29064,8 +29406,8 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
     return `<button type="button" class="ab-btn fx-ent-bell fx-meta-top${d.alvo ? " tem" : ""}" style="--p:${d.pct}" onclick="abrirModalMetaDiaEntregador()" aria-label="${d.alvo ? `Meta de hoje: ${d.pct}%` : "Definir a meta de hoje"}">${FX.ic("target", 20)}</button>`;
   }
   function fxMetaPintar() {
-    const el = document.getElementById("fx-ent-meta");
-    if (el) el.innerHTML = fxMetaBotaoHtml();
+    const el2 = document.getElementById("fx-ent-meta");
+    if (el2) el2.innerHTML = fxMetaBotaoHtml();
   }
   function fxMetaFechar() {
     document.getElementById("fx-meta-folha")?.remove();
@@ -29074,10 +29416,10 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
     if (!window.FX) return;
     const d = fxMetaCalc();
     fxMetaFechar();
-    const el = document.createElement("div");
-    el.id = "fx-meta-folha";
-    el.className = "fxs fx-sheet-wrap";
-    el.innerHTML = `<div class="scrim" onclick="fxMetaFechar()"></div><form class="sheet" role="dialog" aria-modal="true" aria-label="Meta de hoje" onsubmit="event.preventDefault();salvarMetaDiaEntregador()">
+    const el2 = document.createElement("div");
+    el2.id = "fx-meta-folha";
+    el2.className = "fxs fx-sheet-wrap";
+    el2.innerHTML = `<div class="scrim" onclick="fxMetaFechar()"></div><form class="sheet" role="dialog" aria-modal="true" aria-label="Meta de hoje" onsubmit="event.preventDefault();salvarMetaDiaEntregador()">
       <div class="grab"></div><div class="sheet-h"><h2 class="h-md">Meta de hoje</h2><button type="button" class="ab-btn" onclick="fxMetaFechar()" aria-label="Fechar">${FX.ic("x", 18)}</button></div>
       ${d.alvo ? `<div class="fx-meta-sit"><div class="fx-meta-l"><b class="fx-meta-v">${precoParaMoeda(fxMeta.ganho)}</b><span>${d.pct}% da meta</span></div><span class="fx-meta-bar"><i style="width:${d.pct}%"></i></span><p>${fxMetaDica(d)}</p></div>` : ""}
       ${fxMeta.aceitas.length ? `<div class="fx-meta-tit"><b>Suas rotas aceitas</b><span>${precoParaMoeda(fxMeta.aReceber)} a receber</span></div><div class="list fx-meta-rotas">${fxMeta.aceitas.map((r) => `<button type="button" class="row" onclick="fxMetaFechar();abrirSheetRotaEntregadorHome('${fxEsc(fxAspas(r.id))}')"><span class="row-m"><b class="mono">${fxEsc(r.id)}</b><small>${r.totalPacotes} ${Number(r.totalPacotes) === 1 ? "entrega" : "entregas"} \xB7 em andamento</small></span><b>${precoParaMoeda(r.totalValor || 0)}</b></button>`).join("")}</div>` : ""}
@@ -29085,7 +29427,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
       <div class="fld-2 mt16"><label class="fld"><span class="fld-l">Quanto quer ganhar</span><span class="inp"><em class="pre">R$</em><input id="meta-dia-alvo-ganhos" inputmode="decimal" autocomplete="off" placeholder="150,00" value="${d.alvo ? d.alvo.toFixed(2).replace(".", ",") : ""}"></span></label>
       <label class="fld"><span class="fld-l">Trabalhar at\xE9</span><span class="inp"><input id="meta-dia-hora" type="time" value="${d.hora}"></span></label></div>
       <button type="submit" class="btn btn-primary mt16">Salvar meta</button></form>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el2);
   }
   async function salvarMetaDiaEntregador() {
     const uid = getUsuarioIdAtual();
@@ -29156,14 +29498,14 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
   var trackLojaIdAtual = null;
   var trackLojaPacotesAtual = [];
   function mostrarInfoParadaTrackingLoja(rangeStart, rangeEnd) {
-    const el = document.getElementById("track-loja-parada-info");
-    if (!el) return;
+    const el2 = document.getElementById("track-loja-parada-info");
+    if (!el2) return;
     const pacotesDoRange = trackLojaPacotesAtual.slice(rangeStart, rangeEnd);
     if (!pacotesDoRange.length) {
-      el.classList.add("hidden");
+      el2.classList.add("hidden");
       return;
     }
-    el.innerHTML = pacotesDoRange.map((p) => {
+    el2.innerHTML = pacotesDoRange.map((p) => {
       const statusNorm = normalizarStatusEnvioFiltro(p?.status || p?.statusRaw || "PACOTE_NOVO");
       const statusLabel = rotuloStatusEnvio(statusNorm);
       const podeAvisar = p?.whatsapp && p?.tokenRastreio;
@@ -29176,7 +29518,7 @@ O valor continua na sua carteira at\xE9 a plataforma confirmar o pagamento manua
             </div>
         `;
     }).join("");
-    el.classList.remove("hidden");
+    el2.classList.remove("hidden");
   }
   async function avisarClienteStatusWhatsapp(whatsapp, nome, statusLabel, token) {
     const aba = window.open("", "_blank");
@@ -29210,8 +29552,8 @@ Acompanhe em tempo real: ${link}`;
       if (!d) return;
       fxTrkVivo.dados = d;
       fxTrkEta();
-      fxFrescor.forEach((a, el) => {
-        if (el.id === "track-loja-map-wrap") fxFrescorVer(el, a);
+      fxFrescor.forEach((a, el2) => {
+        if (el2.id === "track-loja-map-wrap") fxFrescorVer(el2, a);
       });
       const nova = JSON.stringify([d.statusRota, !!d.coletaConfirmada, d.entregadorNome || "", Object.entries(d.pacotes || {}).map(([id, p]) => [id, p?.status, !!p?.entregadorChegou])]);
       const antes = fxTrkVivo.assinatura;
@@ -29222,8 +29564,8 @@ Acompanhe em tempo real: ${link}`;
     });
   }
   function fxTrkEta() {
-    const el = document.getElementById("fx-trk-eta");
-    const id = el?.dataset.pac, d = fxTrkVivo.dados;
+    const el2 = document.getElementById("fx-trk-eta");
+    const id = el2?.dataset.pac, d = fxTrkVivo.dados;
     if (!id || !d?.pacotes?.[id] || document.hidden) return;
     const eta = (x) => {
       const p = window.pacotesRaizCache?.[getUsuarioIdAtual()]?.[x];
@@ -29232,9 +29574,9 @@ Acompanhe em tempo real: ${link}`;
     const chegou = d.pacotes[id].entregadorChegou;
     const min = chegou ? null : eta(id);
     const txt = chegou ? '<b style="color:var(--ink)">No endere\xE7o</b>' : min ? `Chega em <b style="color:var(--ink)">${formatarDuracao(min)}</b>` : '<b style="color:var(--ink)">A caminho</b>';
-    if (el.dataset.txt !== txt) {
-      el.dataset.txt = txt;
-      el.innerHTML = txt;
+    if (el2.dataset.txt !== txt) {
+      el2.dataset.txt = txt;
+      el2.innerHTML = txt;
     }
     document.querySelectorAll("#track-loja-timeline time[data-pac]").forEach((t) => {
       const m = d.pacotes[t.dataset.pac] ? t.dataset.pac === id ? min : eta(t.dataset.pac) : null;
@@ -29309,8 +29651,8 @@ Acompanhe em tempo real: ${link}`;
       const dist = distRaw > 0 ? formatarDistancia(distRaw) : "--";
       const dur = durRaw > 0 ? formatarDuracao(durRaw) : "--";
       const setTxt = (id, v) => {
-        const el = document.getElementById(id);
-        if (el) el.innerText = v;
+        const el2 = document.getElementById(id);
+        if (el2) el2.innerText = v;
       };
       setTxt("track-loja-status", status.label);
       setTxt("track-loja-id", rota.id || "--");
@@ -29802,6 +30144,7 @@ Acompanhe em tempo real: ${link}`;
   var PESSOAS = { loja: "Loja", entregador: "Entregador", cliente: "Cliente", visitante: "Visitante" };
   var endereco = (txt) => txt.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   function fxTelaAberta() {
+    if (document.getElementById("fx-rotas-pub")) return { quem: "visitante", tela: "Rotas dispon\xEDveis" };
     const id = document.querySelector(".view.active")?.id;
     if (id === "view-rastreio-publico") {
       if (/rastreio\//i.test(location.hash)) return { quem: "cliente", tela: "Rastreio" };
@@ -29848,15 +30191,64 @@ Acompanhe em tempo real: ${link}`;
       espera2 = setTimeout(contar, 400);
     };
     const olho = new MutationObserver(mudou);
-    document.querySelectorAll(".view, #cliente-app-nav, .cliente-app-nav-item").forEach((el) => olho.observe(el, { attributes: true, attributeFilter: ["class", "style"] }));
+    document.querySelectorAll(".view, #cliente-app-nav, .cliente-app-nav-item").forEach((el2) => olho.observe(el2, { attributes: true, attributeFilter: ["class", "style"] }));
     window.addEventListener("hashchange", mudou);
     mudou();
   }
-  var deTeste = !/^https:$/.test(location.protocol) || /^(localhost|127\.|\[)/.test(location.hostname);
-  if (!deTeste && !navigator.globalPrivacyControl) {
+  var COOKIES = "fxCookies";
+  var escolha = () => {
+    try {
+      return localStorage.getItem(COOKIES) || "";
+    } catch (_) {
+      return "nao";
+    }
+  };
+  var ligado = false;
+  var podeMedir = () => /^https:$/.test(location.protocol) && !/^(localhost|127\.|\[)/.test(location.hostname) && !navigator.globalPrivacyControl;
+  function comecar() {
+    if (!ligado && podeMedir() && escolha() === "sim") {
+      ligado = true;
+      ligar2();
+    }
+  }
+  function responder(sim) {
+    try {
+      localStorage.setItem(COOKIES, sim ? "sim" : "nao");
+    } catch (_) {
+    }
+    document.getElementById("fx-ck")?.remove();
+    if (sim) {
+      comecar();
+      return;
+    }
+    document.cookie.split(";").map((c) => c.split("=")[0].trim()).filter((n) => /^_ga/.test(n)).forEach((n) => {
+      ["", `;domain=${location.hostname}`, `;domain=.${location.hostname}`].forEach((dom) => {
+        document.cookie = `${n}=;path=/;max-age=0${dom}`;
+      });
+    });
+    if (ligado) location.reload();
+  }
+  function fxCookiesPerguntar() {
+    if (document.getElementById("fx-ck")) return;
+    const el2 = document.createElement("div");
+    el2.id = "fx-ck";
+    el2.className = "fx-ck";
+    el2.setAttribute("role", "dialog");
+    el2.setAttribute("aria-label", "Cookies");
+    el2.innerHTML = '<h2>Aceita cookies para contar visitas?</h2><div><button type="button" class="bt">Recusar</button><button type="button" class="bt">Aceitar</button></div>';
+    const [nao, sim] = el2.querySelectorAll("button");
+    nao.onclick = () => responder(false);
+    sim.onclick = () => responder(true);
+    document.body.appendChild(el2);
+  }
+  window.fxCookiesPerguntar = fxCookiesPerguntar;
+  if (podeMedir()) {
     const parar = auth.onAuthStateChanged(() => {
       parar();
-      setTimeout(ligar2, 2500);
+      setTimeout(() => {
+        if (escolha()) comecar();
+        else if (!document.body.classList.contains("admin-mode")) fxCookiesPerguntar();
+      }, 2500);
     });
   }
 
@@ -29912,14 +30304,14 @@ Acompanhe em tempo real: ${link}`;
   }
   function soltar() {
     if (!alvo) return;
-    const el = alvo;
+    const el2 = alvo;
     puxado = 0;
-    el.style.transition = "transform .46s cubic-bezier(.22,1.35,.4,1)";
-    el.style.transform = "translateY(0)";
+    el2.style.transition = "transform .46s cubic-bezier(.22,1.35,.4,1)";
+    el2.style.transform = "translateY(0)";
     clearTimeout(voltando);
     voltando = setTimeout(() => {
-      el.style.transition = el.style.transform = el.style.boxShadow = "";
-      if (alvo === el) alvo = null;
+      el2.style.transition = el2.style.transform = el2.style.boxShadow = "";
+      if (alvo === el2) alvo = null;
     }, 480);
   }
   function ligar3() {
@@ -29966,9 +30358,9 @@ Acompanhe em tempo real: ${link}`;
       const fimAgora = noFim();
       document.documentElement.classList.toggle("fx-no-fim", fimAgora && y > 8);
       if (fimAgora && !tocando && !alvo && veloc > 0.6 && !desligado() && pegar(null)) {
-        const el = alvo;
-        el.style.transition = "transform .13s ease-out";
-        el.style.transform = `translateY(${-Math.min(30, 8 + veloc * 7)}px)`;
+        const el2 = alvo;
+        el2.style.transition = "transform .13s ease-out";
+        el2.style.transform = `translateY(${-Math.min(30, 8 + veloc * 7)}px)`;
         voltando = setTimeout(soltar, 130);
       }
     }, { passive: true });

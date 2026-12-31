@@ -3,6 +3,7 @@
 // ============================================================================
 // O endereço real do app NUNCA vai para o Google: ele traz o código do rastreio e o do login automático.
 // Vai um endereço inventado (/loja/rotas) e o nome da tela. Sem nome, e-mail, endereço, pedido ou anúncios.
+// Só começa depois que a pessoa aceita o aviso de cookies (dono, 31/12/2026). Recusou: nada é carregado.
 // Não mede no computador de testes, no painel do administrador nem de quem pede privacidade ao navegador.
 // Na conta do Analytics a "Medição otimizada" fica DESLIGADA: ela mandaria os links tocados (WhatsApp, Maps).
 // ============================================================================
@@ -22,6 +23,7 @@ const endereco = (txt) => txt.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 
 /** A tela aberta agora: { quem, tela } — ou null quando não é para contar. */
 export function fxTelaAberta() {
+    if (document.getElementById('fx-rotas-pub')) return { quem: 'visitante', tela: 'Rotas disponíveis' };
     const id = document.querySelector('.view.active')?.id;
     if (id === 'view-rastreio-publico') {
         if (/rastreio\//i.test(location.hash)) return { quem: 'cliente', tela: 'Rastreio' };
@@ -71,8 +73,40 @@ function ligar() {
     mudou();
 }
 
-const deTeste = !/^https:$/.test(location.protocol) || /^(localhost|127\.|\[)/.test(location.hostname);
-if (!deTeste && !navigator.globalPrivacyControl) {
+const COOKIES = 'fxCookies'; // 'sim' ou 'nao'
+const escolha = () => { try { return localStorage.getItem(COOKIES) || ''; } catch (_) { return 'nao'; } };
+let ligado = false;
+const podeMedir = () => /^https:$/.test(location.protocol) && !/^(localhost|127\.|\[)/.test(location.hostname) && !navigator.globalPrivacyControl;
+function comecar() { if (!ligado && podeMedir() && escolha() === 'sim') { ligado = true; ligar(); } }
+function responder(sim) {
+    try { localStorage.setItem(COOKIES, sim ? 'sim' : 'nao'); } catch (_) { /* sem armazenamento: pergunta de novo depois */ }
+    document.getElementById('fx-ck')?.remove();
+    if (sim) { comecar(); return; }
+    // Recusou depois de ter aceitado: apaga os cookies do Google e para de contar.
+    document.cookie.split(';').map((c) => c.split('=')[0].trim()).filter((n) => /^_ga/.test(n)).forEach((n) => {
+        ['', `;domain=${location.hostname}`, `;domain=.${location.hostname}`].forEach((dom) => { document.cookie = `${n}=;path=/;max-age=0${dom}`; });
+    });
+    if (ligado) location.reload();
+}
+export function fxCookiesPerguntar() {
+    if (document.getElementById('fx-ck')) return;
+    const el = document.createElement('div');
+    el.id = 'fx-ck';
+    el.className = 'fx-ck';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', 'Cookies');
+    el.innerHTML = '<h2>Aceita cookies para contar visitas?</h2><div><button type="button" class="bt">Recusar</button><button type="button" class="bt">Aceitar</button></div>';
+    const [nao, sim] = el.querySelectorAll('button');
+    nao.onclick = () => responder(false);
+    sim.onclick = () => responder(true);
+    document.body.appendChild(el);
+}
+window.fxCookiesPerguntar = fxCookiesPerguntar;
+
+if (podeMedir()) {
     // Espera saber se a pessoa já está na conta: senão contaria "Entrar" toda vez que o app abre.
-    const parar = auth.onAuthStateChanged(() => { parar(); setTimeout(ligar, 2500); });
+    const parar = auth.onAuthStateChanged(() => {
+        parar();
+        setTimeout(() => { if (escolha()) comecar(); else if (!document.body.classList.contains('admin-mode')) fxCookiesPerguntar(); }, 2500);
+    });
 }

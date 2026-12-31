@@ -3391,6 +3391,8 @@ async function entregasServer(uid, somar = 0, rotaAtual = '') {
   const tx = await ref.transaction((v) => (Number(v) || antigas) + somar);
   return Number(tx.snapshot.val()) || 0;
 }
+// Mesma regra de fxVeiculoFalta no app. Bicicleta e patinete só pedem o tipo.
+const veiculoIncompleto = (v, ano) => !v.tipo || (!['Bicicleta', 'Patinete'].includes(v.tipo) && !(v.marca && v.modelo && ano && v.cor && v.placa));
 const veiculoNosLinks = (rota, veiculo) => Object.fromEntries(Object.values(rota?.tokensRastreio || {}).map(String).filter(idValido).map((t) => [linkVeiculo(t), veiculo]));
 
 // Tira o entregador da rota e devolve para a lista. O que já foi entregue continua entregue.
@@ -3662,6 +3664,65 @@ async function chatRotaServer(requester, body) {
   return { ok: true, id: msgId, em };
 }
 
+// ===== [PÁGINA PÚBLICA DE ROTAS] (dono, 31/12/2026) =====
+// Aberta a quem não tem conta: total de rotas livres e algumas delas, só com bairros, distância e valor.
+// Nunca devolve loja, endereço, cliente nem localização. Uma leitura por minuto atende todas as visitas.
+const ROTAS_PUBLICAS_QTD = 6;
+const rotasPublicasMemo = { em: 0, dados: null, lendo: null };
+function rotaPublica(rotaId, rota, entrada) {
+  const lista = (x) => (Array.isArray(x) ? x : Object.values(x || {}));
+  const ids = lista(rota.pacoteIds || rota.pacotes).map((p) => String(p?.id || p || '')).filter(Boolean);
+  const soltos = { ...(entrada.pacotesRaiz || {}), ...(entrada.pacotesNovo || {}) };
+  const historico = {};
+  Object.values(entrada.clientes || {}).forEach((c) => lista(c?.historico).forEach((h) => { if (h?.id) historico[h.id] = { ...h, bairroDestino: h.bairroDestino || c.bairro }; }));
+  const pacotes = ids.map((id) => soltos[id] || historico[id]).filter(Boolean);
+  const texto = (v) => textoLimpo(v, 40);
+  const loja = rota.coletaLocal || entrada.perfil?.endereco || {};
+  const cidade = texto(loja.cidade || entrada.perfil?.endereco?.cidade);
+  const daLoja = texto(loja.bairro) || cidade;
+  const ultimo = pacotes[pacotes.length - 1] || {};
+  const doCliente = texto(ultimo.bairroDestino) || texto(ultimo.cidadeDestino || ultimo.cidade);
+  const reversa = pacotes.some((p) => p.tipoFluxo === 'coleta_reversa');
+  const soma = (c) => pacotes.reduce((n, p) => n + (Number(p[c]) || 0), 0);
+  const enderecos = new Set(pacotes.map((p) => String(p.destinoEndereco || p.destino || '').trim()).filter(Boolean));
+  return {
+    id: String(rotaId),
+    de: reversa ? doCliente : daLoja,
+    para: reversa ? daLoja : doCliente,
+    cidade,
+    km: Math.round((Number(rota.distanciaTotal) || soma('distanciaKm')) * 10) / 10,
+    min: Math.round(Number(rota.duracaoTotal) || soma('duracaoMin')),
+    paradas: enderecos.size || pacotes.length || 1,
+    valor: reais(rota.totalRepasseEntregador),
+    rapida: pacotes.some((p) => /flash|expresso/i.test(String(p.servico || ''))),
+    coletaEm: Number(rota.coletaEm || 0)
+  };
+}
+async function rotasPublicasServer() {
+  const memo = rotasPublicasMemo;
+  if (memo.dados && Date.now() - memo.em < 60000) return memo.dados;
+  if (!memo.lendo) {
+    memo.lendo = (async () => {
+      const no = (await db.ref('marketplacePublico').once('value')).val() || {};
+      const livres = [];
+      Object.values(no).forEach((entrada) => Object.entries(entrada?.rotas || {}).forEach(([id, rota]) => {
+        if (rota?.status !== 'BUSCANDO' || rota.entregadorId || rota.aceitoPor) return;
+        livres.push({ em: Number(rota.criadoEm || 0), r: rotaPublica(id, rota, entrada) });
+      }));
+      const porCidade = {};
+      livres.forEach(({ r }) => { if (r.cidade) porCidade[r.cidade] = (porCidade[r.cidade] || 0) + 1; });
+      memo.dados = {
+        total: livres.length,
+        cidades: Object.keys(porCidade).sort((x, y) => porCidade[y] - porCidade[x]),
+        rotas: livres.sort((x, y) => y.em - x.em).slice(0, ROTAS_PUBLICAS_QTD).map((x) => x.r)
+      };
+      memo.em = Date.now();
+      return memo.dados;
+    })().finally(() => { memo.lendo = null; });
+  }
+  return memo.lendo;
+}
+
 exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, maxInstances: 20, secrets: [MP_ACCESS_TOKEN], invoker: 'public' }, async (req, res) => {
   setCors(req, res);
 
@@ -3673,7 +3734,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, maxI
   }
 
   const path = (req.path || '/').replace(/\/+$/, '') || '/';
-  const rotasValidas = ['/avisos-aparelho', '/dados-portaria', '/contar-anuncio', '/aviso-pix', '/salvar-regras', '/reembolsar-frete', '/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo', '/pagar-devolucao-saldo', '/pagar-rota-saldo', '/cancelar-pedido', '/confirmar-devolucao', '/liberar-rota', '/acao-rota', '/chat-rota', '/retirar-falta', '/solicitar-saque', '/pagar-saque', '/admin-adicionar-credito'];
+  const rotasValidas = ['/rotas-publicas', '/avisos-aparelho', '/dados-portaria', '/contar-anuncio', '/aviso-pix', '/salvar-regras', '/reembolsar-frete', '/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo', '/pagar-devolucao-saldo', '/pagar-rota-saldo', '/cancelar-pedido', '/confirmar-devolucao', '/liberar-rota', '/acao-rota', '/chat-rota', '/retirar-falta', '/solicitar-saque', '/pagar-saque', '/admin-adicionar-credito'];
   if (!rotasValidas.includes(path)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -3731,6 +3792,14 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, maxI
     } catch (error) {
       // Erro 500 faz o Mercado Pago avisar de novo mais tarde.
       logger.error('aviso_pix_error', error);
+      return res.status(500).json({ error: 'Internal error' });
+    }
+  }
+  if (path === '/rotas-publicas') {
+    try {
+      return res.status(200).json(await rotasPublicasServer());
+    } catch (error) {
+      logger.error('rotas_publicas_error', error);
       return res.status(500).json({ error: 'Internal error' });
     }
   }
@@ -4541,6 +4610,12 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, maxI
           error: 'Seus documentos ainda não foram aprovados — envie e aguarde a aprovação em Perfil > Documentos',
           motivo: 'documentos_pendentes'
         });
+      }
+
+      // Sem os dados do veículo a loja e o cliente não sabem quem está chegando (dono, 31/12/2026).
+      const anoVeiculo = (await db.ref(`usuarios/${uidEntregador}/veiculoAno`).once('value')).val();
+      if (veiculoIncompleto(await lerVeiculoServer(uidEntregador), anoVeiculo)) {
+        return res.status(403).json({ error: 'Complete os dados do veículo', motivo: 'veiculo_incompleto' });
       }
 
       const pausadoAte = Number((await db.ref(`usuarios/${uidEntregador}/pausa/ate`).once('value')).val() || 0);

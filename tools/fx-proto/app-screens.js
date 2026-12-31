@@ -911,7 +911,7 @@ screen({
     <p class="tiny muted" style="margin:-6px 2px 12px">O e-mail é usado para entrar e recuperar a senha. Para trocar, fale com o suporte.</p>
     </div>
     ${grpVeic(`<div class="fx-grupo"><div class="fx-grupo-t">Veículo e CNH</div>
-    ${afld('CNH', { id: 'edit-cnh', icon: 'file', ph: 'Número da CNH' })}
+    <div id="fx-grupo-cnh">${afld('CNH', { id: 'edit-cnh', icon: 'file', ph: 'Número da CNH' })}</div>
     ${`<label class="fld"><span class="fld-l">Tipo de veículo</span><span class="inp fx-veic-inp"><span id="fx-veic-sel-ic">${v3d('moto', 44)}</span><select id="edit-veiculo-tipo" onchange="fxVeicPinta('fx-veic-sel-ic', this.value, 44)" style="flex:1;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink)"><option value="" disabled selected>Selecione o tipo</option><option value="Bicicleta">Bicicleta</option><option value="Patinete">Patinete</option><option value="Scooter">Scooter</option><option value="Moto">Moto</option><option value="Carro">Carro</option><option value="Van">Van</option><option value="Caminhão">Caminhão</option></select></span></label>`}
     ${`<div class="fld-2">${afld('Marca', { id: 'edit-veiculo-marca', ph: 'Honda' })}${afld('Modelo', { id: 'edit-veiculo-modelo', ph: 'CG 160' })}</div>`}
     ${`<div class="fld-2">${afld('Ano', { id: 'edit-veiculo-ano', ph: '2024', extra: 'inputmode="numeric" maxlength="4"' })}${afld('Cor', { id: 'edit-veiculo-cor', ph: 'Preta' })}</div>`}
