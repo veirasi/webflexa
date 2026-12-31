@@ -105,6 +105,7 @@ screen({
             ${afld('Rua', { id: 'cliente-auth-completar-rua', ph: 'Nome da rua', extra: 'autocomplete="address-line1"' })}
             <div class="fx-cad-l">${afld('Bairro', { id: 'cliente-auth-completar-bairro', ph: 'Bairro' })}${afld('Complemento', { id: 'cliente-auth-completar-comp', ph: 'Apto, bloco' })}</div>
             <div class="fx-cad-l fx-cad-uf">${afld('Cidade', { id: 'cliente-auth-completar-cidade', ph: 'Cidade', extra: 'autocomplete="address-level2"' })}${afld('UF', { id: 'cliente-auth-completar-estado', ph: 'CE', extra: 'maxlength="2" autocapitalize="characters" autocomplete="address-level1"' })}</div>
+            ${localHtml('cliente-auth-completar')}
           </section>
           <section><h2>Seu acesso</h2>
             ${afld('E-mail', { id: 'cliente-auth-completar-email', type: 'email', ph: 'voce@email.com', extra: 'inputmode="email" autocomplete="email"' })}
@@ -162,7 +163,7 @@ screen({
         <label class="flex mb12" id="fx-cad-foto" style="gap:14px;cursor:pointer"><span class="dashed" id="fx-logo-box" style="width:76px;height:76px;padding:0;justify-content:center;border-radius:24px;flex:none">${ic('camera', 24)}</span><input type="file" accept="image/*" style="display:none" onchange="fxPreviewLogo(this)"><div data-fx-so="loja"><b style="font-size:15px">Logotipo da loja</b></div><div data-fx-so="entrega" class="hidden"><b style="font-size:15px">Sua foto</b></div></label>
         <label class="fld"><span class="fld-l" id="label-nome">Nome da loja</span><span class="inp"><span data-fx-so="loja" style="display:flex">${ic('store', 18)}</span><span data-fx-so="entrega" class="hidden" style="display:flex">${ic('user', 18)}</span><input type="text" id="input-nome" placeholder="Ateliê Lume" autocomplete="organization"></span></label>
         <div data-fx-so="loja">${afld('Seu nome', { id: 'fx-cad-responsavel', icon: 'user', ph: 'Carolina Mendes', extra: 'autocomplete="name"' })}</div>
-        ${afld('Número da CNH', { id: 'input-cnh', gid: 'group-cnh', gcls: 'hidden', icon: 'file', ph: 'Somente números', extra: 'inputmode="numeric" maxlength="11"' })}
+        ${afld('Número da CNH', { id: 'input-cnh', gid: 'group-cnh', gcls: 'hidden', icon: 'file', ph: 'Somente números', extra: 'inputmode="numeric" maxlength="14"' })}
         ${afld('WhatsApp', { id: 'input-whatsapp-cad', type: 'tel', prefix: '+55', ph: '(11) 98765-4321', extra: 'inputmode="tel" autocomplete="tel"' })}
         ${afld('E-mail', { id: 'fx-cad-email', type: 'email', ph: 'voce@loja.com.br', extra: 'autocomplete="email"' })}
         <div id="fx-cad-senha-bloco">${afld('Crie uma senha', { id: 'pass-cad', type: 'password', icon: 'lock', ph: 'Letras e números, mín. 6', suffix: eye('pass-cad'), extra: 'autocomplete="new-password" oninput="fxForcaSenha(this.value)"' })}
@@ -252,6 +253,7 @@ screen({
           ${afld('Complemento <span class="muted" style="font-weight:400">(opcional)</span>', { id: 'dest-edit-comp', ph: 'Apto, bloco, referência' })}
           <div class="fld-2">${afld('Cidade', { id: 'dest-edit-cidade', ph: 'Cidade' })}${afld('UF', { id: 'dest-edit-uf', ph: 'UF', extra: 'maxlength="2"' })}</div>
           ${afld('CEP', { id: 'dest-edit-cep', ph: '00000-000', extra: 'inputmode="numeric" maxlength="9"' })}
+          ${localHtml('dest-edit')}
           <div class="btns"><button type="button" class="btn btn-md btn-ghost" onclick="cancelarEdicaoDestinoEnvio()">Cancelar</button><button type="button" class="btn btn-md btn-primary" id="dest-edit-salvar-btn" onclick="salvarEdicaoDestinoEnvio()">Salvar</button></div>
         </div>
         <div class="sec"><h2>Pacote</h2></div>
@@ -372,7 +374,7 @@ screen({
   <div class="sheet">
     <div class="sheet-h"><h2 class="h-md" id="novo-cliente-title">Novo cliente</h2><button type="button" class="ab-btn" onclick="fecharModalNovoCliente()" aria-label="Fechar">${ic('x', 18)}</button></div>
     ${afld('Nome completo', { id: 'new-cli-nome', icon: 'user', ph: 'Rafael Alves' })}
-    ${afld('WhatsApp', { id: 'new-cli-tel', type: 'tel', prefix: '+55', ph: '(11) 97654-1122', extra: 'maxlength="15" inputmode="tel"' })}
+    ${afld('WhatsApp', { id: 'new-cli-tel', type: 'tel', prefix: '+55', ph: '(11) 97654-1122', extra: 'maxlength="20" inputmode="tel"' })}
     <div id="fx-cli-achado"></div>
     <div class="fx-busca-end hidden" id="fx-cli-busca-g">${afld('Buscar endereço', { id: 'new-cli-busca', icon: 'search', ph: 'Digite rua e número', extra: 'autocomplete="off" oninput="fxBuscaEnderecoDigitado(this.value)"' })}<div class="fx-sug hidden" id="fx-cli-sug"></div><div class="tiny muted fx-busca-ou">ou preencha pelo CEP</div></div>
     ${afld('CEP', { id: 'new-cli-cep', icon: 'pin', ph: '05402-600', extra: 'maxlength="9" inputmode="numeric" oninput="fxCepClienteDigitado(this.value)" onchange="fxCepClienteDigitado(this.value)" onblur="fxCepClienteDigitado(this.value)"', suffix: '<span id="fx-cli-cep-badge" class="bd bd-ok hidden">OK</span>' })}
@@ -383,6 +385,7 @@ screen({
     <div class="fld-2">${afld('Cidade', { id: 'new-cli-cidade', ph: 'Cidade', extra: 'readonly' })}${afld('UF', { id: 'new-cli-estado', ph: 'UF', extra: 'readonly' })}</div>
     <button type="button" class="fx-pino-link" id="fx-cli-pino-btn" onclick="fxAjustarPinoCliente()">${ic('pin', 16)}<span id="fx-cli-pino-txt">Ajustar local no mapa</span></button>
     ${afld('Observação <span class="muted" style="font-weight:400">(opcional)</span>', { id: 'new-cli-obs', ph: 'Próximo ao mercado' })}
+    ${localHtml('new-cli')}
     <button type="button" class="btn btn-primary mt8" id="btn-salvar-cliente" onclick="salvarNovoCliente()">Salvar e usar no pedido</button>
   </div>`,
 });
@@ -498,6 +501,7 @@ screen({
         </div>
       </div>
       <div id="envio-detalhe-nao-reconhece" class="note amber mt12" style="display:none">${ic('alert', 18)}<span><b>O cliente não reconhece este pedido.</b> Confira o WhatsApp e o endereço antes da entrega.</span></div>
+      <div id="envio-detalhe-portaria" data-portaria-loja></div>
       <div id="envio-detalhe-devolucao-aviso" class="note fx-note-danger mt12" style="display:none;flex-direction:column;align-items:flex-start;gap:8px">
         <b>O entregador não conseguiu entregar este pedido:</b>
         <span id="envio-detalhe-devolucao-motivo">--</span>
@@ -570,6 +574,7 @@ screen({
         <div class="card-flat" style="padding:12px"><small class="tiny muted">Distância</small><b style="display:block"><span id="track-loja-distancia">--</span></b><small class="tiny muted" id="track-loja-duracao">--</small></div>
         <div class="card-flat" style="padding:12px"><small class="tiny muted">Valor</small><b style="display:block" id="track-loja-valor">--</b></div>
       </div>
+      <div id="track-loja-portaria" data-portaria-loja></div>
       <div id="track-loja-timeline"></div>
       <div id="track-loja-parada-info" class="hidden"></div>
       <div id="track-loja-devolucoes" class="fx-legacy"></div>
@@ -859,6 +864,7 @@ screen({
       <div class="grab"></div>
       <div id="fx-rd-entregador"></div>
       <div id="rota-detalhe-coleta-aviso" class="note amber mt12" style="display:none;align-items:center;justify-content:space-between;gap:10px"><span>Informe este código ao entregador para liberar a retirada:</span><b class="mono" id="rota-detalhe-codigo-coleta" style="font-size:22px;letter-spacing:.12em">----</b></div>
+      <div id="fx-rd-portaria" data-portaria-loja></div>
       <div id="fx-rd-problemas"></div>
       <div id="fx-rd-prog"></div>
       <div class="sec"><h2 id="fx-rd-lista-titulo">Paradas</h2><span class="tiny muted" id="rota-detalhe-page-info">0</span></div>

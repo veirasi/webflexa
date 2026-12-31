@@ -1711,6 +1711,23 @@ body:not(.usuario-entregador) #modal-pagamento .fx-so-ent{display:none!important
 .fxs .fx-rastreio-legado .fx-porta.on .fx-porta-taxa{grid-template-rows:1fr;opacity:1;visibility:visible}
 .fxs .fx-rastreio-legado .fx-porta-taxa small{display:block;overflow:hidden;min-height:0;font-size:12px;color:var(--muted)}
 .fxs .fx-rastreio-legado .fx-porta .btn{margin-top:12px}
+.fxs .fx-rastreio-legado .fx-porta-l+.fx-porta-l,.fxs .fx-rastreio-legado .fx-porta-taxa+.fx-porta-l{margin-top:12px}
+/* tipo de endereço e portaria (src/core/local.js) */
+.fxs .fx-local{margin:2px 0 16px}
+.fxs .fx-local-ops{display:flex;flex-wrap:wrap;gap:8px}
+.fxs .fx-local-ops .chip{height:44px;cursor:pointer}
+.fxs .fx-local-p{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.fxs .fx-local-p b{font-size:15px}
+.fxs .fx-local-tg{border:0;background:none;padding:7px 0;flex:none;cursor:pointer}
+.fxs .fx-local-tg .tg{display:block}
+.fxs .fx-dados-port .kv{padding:7px 0;font-size:14px}
+.fxs .fx-dados-port .btn{margin-top:10px}
+#fx-motivos{z-index:98000}
+.fxs .fx-motivos{display:grid;gap:8px;margin-top:14px}
+.fxs .fx-motivos .btn{justify-content:flex-start;text-align:left;padding:0 16px}
+.fxs .fx-motivos .btn.on{background:var(--brand-soft);color:var(--brand);box-shadow:inset 0 0 0 1.5px var(--brand)}
+.fxs .fx-port-card{display:flex;gap:12px;align-items:center}
+.fxs .fx-port-card small{display:block;margin-top:2px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .fxs .fx-rastreio-legado .rastreio-pub-subir p{margin:0 0 8px;display:flex;gap:8px;align-items:flex-start}
 .fxs .fx-rastreio-legado .rastreio-pub-subir p svg{flex:none;margin-top:2px}
 .fxs .fx-rastreio-legado .rastreio-pub-subir-ok{background:var(--ok-soft);color:var(--ok-txt);font-weight:650}
@@ -2008,6 +2025,8 @@ if (ids.length) {
   const index = read('index.html');
   const scripts = [...index.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]).filter(s => !s.endsWith('main.js'));
   const ctx = vm.createContext({ console, Math, Object, Array, String, Number, JSON });
+  // O mesmo desenho do app: Casa, Apartamento, Comercial e a chave "Tem portaria".
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/core/local.js'), 'utf8').replace(/^export /gm, ''), ctx, { filename: 'local.js' });
   scripts.forEach(s => vm.runInContext(read(s), ctx, { filename: s }));
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'app-screens.js'), 'utf8'), ctx, { filename: 'app-screens.js' });
   vm.runInContext('statusBar = () => ""', ctx);

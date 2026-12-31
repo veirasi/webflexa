@@ -155,9 +155,12 @@ function esperaContadaMs(espera, agora) {
   });
   return Math.max(0, fim - inicio - pausado);
 }
+// Com portaria o tempo grátis é maior (dono, 30/12/2026): esperaEntrega/graceMin, gravado na chegada.
+const PORTARIA_LIVRE_MIN = 10;
+const esperaLivreMin = (espera) => Math.max(TAXA_ESPERA_GRACE_MIN, Number(espera?.graceMin) || 0);
 function esperaMinutosTaxa(espera, agora) {
   // Cada minuto depois do tempo grátis conta quando começa: não existe intervalo sem taxa.
-  const extra = esperaContadaMs(espera, agora) - TAXA_ESPERA_GRACE_MIN * 60000;
+  const extra = esperaContadaMs(espera, agora) - esperaLivreMin(espera) * 60000;
   return extra < 0 ? 0 : Math.floor(extra / 60000) + 1;
 }
 let TAXA_SUBIR_FIXA = 6;
@@ -1804,7 +1807,8 @@ function novoLivro(prep, forma, paymentId, pago) {
   };
 }
 // Campos da viagem anterior que não podem seguir para a rota nova (mesma lista do app: FX_CAMPOS_DEVOLUCAO).
-const CAMPOS_DEVOLUCAO = ['devolucaoStatus', 'motivoDevolucao', 'motivoDevolucaoDetalhe', 'registroAusencia', 'devolucaoSolicitadaEm', 'devolucaoConfirmadaEm', 'codigoConfirmacaoDevolucao', 'devolucaoFretePagoEm', 'devolucaoPixPaymentId', 'devolucaoCreditoEfetuadoEm', 'devolvidoEm', 'corridaIniciadaEm'];
+const TIPOS_LOCAL = ['casa', 'apartamento', 'comercial'];
+const CAMPOS_DEVOLUCAO = ['devolucaoStatus', 'motivoDevolucao', 'motivoDevolucaoDetalhe', 'registroAusencia', 'devolucaoSolicitadaEm', 'devolucaoConfirmadaEm', 'codigoConfirmacaoDevolucao', 'devolucaoFretePagoEm', 'devolucaoPixPaymentId', 'devolucaoCreditoEfetuadoEm', 'devolvidoEm', 'corridaIniciadaEm', 'portariaAviso', 'portariaOk', 'recebidoPor'];
 // Link de rastreio de cada pedido e limpeza da viagem anterior. Fica aqui, e não no app, porque o Pix pode cair
 // com o app da loja fechado: sem isto o cliente ficaria sem link.
 async function prepararPedidosDaRota(lojaUid, rotaId, livro, agora) {
@@ -1852,11 +1856,12 @@ async function prepararPedidosDaRota(lojaUid, rotaId, livro, agora) {
     const cobranca = p.cobrancaEntrega;
     pacotes[id] = {
       destinoChave: crypto.createHash('sha256').update(`${rotaId}|${endereco || id}`).digest('hex').slice(0, 16), status: 'BUSCANDO', ordem: idx + 1, criadoEm: agora,
+      ...(TIPOS_LOCAL.includes(p.tipoLocal) ? { tipoLocal: p.tipoLocal } : {}), ...(p.portaria === true ? { portaria: true } : {}),
       ...(cobranca?.ativa ? { cobrancaAtiva: true, cobrancaValor: Number(cobranca.valor) || 0, cobrancaFormas: Array.isArray(cobranca.formasAceitas) ? cobranca.formasAceitas : [] } : {})
     };
     updates[`rastreioToken/${tokens[id]}`] = {
       rotaId, pacoteId: id, lojistaUid: lojaUid,
-      privado: { ...codigos, chatChave: chaveConversa(tokens[id]), destinatario: String(p.destinatario || 'Cliente'), enderecoDestino, geo: (reversa ? p.origemGeo : p.destinoGeo) || null }
+      privado: { ...codigos, chatChave: chaveConversa(tokens[id]), destinatario: String(p.destinatario || 'Cliente'), complemento: String(p.complemento || '').slice(0, 80), enderecoDestino, geo: (reversa ? p.origemGeo : p.destinoGeo) || null }
     };
     const whatsapp = normalizarWhatsappServer(p.whatsapp);
     updates[`${base}/whatsappChave`] = whatsapp || null; // é por ele que as regras deixam o cliente ler o próprio pedido
@@ -3069,6 +3074,43 @@ async function marcarEsperaServer(lojistaUid, rotaId, pacoteId, campos) {
   await syncEnvioFields(lojistaUid, pacoteId, Object.fromEntries(Object.entries(campos).map(([k, v]) => [`esperaEntrega/${k}`, v])));
   await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update(campos);
 }
+// ===== [DEIXAR NA PORTARIA] (regra do dono, 30/12/2026) =====
+// Só o cliente ou a loja autoriza; o entregador nunca decide sozinho. Autorizou, o tempo para. O código chega ao
+// entregador depois do nome de quem recebeu e da foto. Devolve o motivo da recusa, ou '' quando deu certo.
+async function autorizarPortariaServer({ lojaUid, rotaId, pacoteId, pacote, por, agora }) {
+  const espera = pacote.esperaEntrega || {};
+  if (pacote.portaria !== true || pacote.tipoFluxo === 'coleta_reversa') return 'sem_portaria';
+  if (pacote.devolucaoStatus) return 'ja_registrado';
+  if (!Number(espera.chegouEm)) return 'nao_chegou';
+  if (pacote.portariaOk) return '';
+  // Pedido a receber precisa do cliente: ninguém paga pela portaria.
+  if (pacote.cobrancaEntrega?.ativa && pacote.cobrancaEntrega.status !== 'pago') return 'cobranca';
+  let motivo = '';
+  const r = await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).transaction((x) => {
+    if (!x) return x;
+    motivo = ['pendente', 'aceito'].includes(x.subirStatus) ? 'porta' : '';
+    return motivo ? undefined : { ...x, portariaOk: por, subirStatus: x.subirStatus || 'dispensado' };
+  });
+  if (!r.committed || !r.snapshot.exists()) return motivo || 'indisponivel';
+  await syncEnvioFields(lojaUid, pacoteId, { portariaOk: { por, em: agora } });
+  if (!Number(espera.paradaEm)) await marcarEsperaServer(lojaUid, rotaId, pacoteId, { paradaEm: agora });
+  return '';
+}
+// Nome, placa e CNH para liberar a entrada: só para o dono do pedido, logado, da coleta até a entrega.
+async function dadosPortariaServer(requester, body) {
+  const token = String(body.rastreioToken || '');
+  const achado = /^[\w-]{10,64}$/.test(token) ? await resolverRastreioTokenServer(token) : null;
+  if (!achado) throw erroDinheiro('nao_e_sua');
+  const { lojistaUid, rotaId, pacoteId } = achado;
+  const { dados: pacote } = await resolverEnvioLojista(lojistaUid, pacoteId);
+  let fone = normalizarWhatsappServer(pacote?.whatsapp || pacote?.destinatarioWhatsapp);
+  if (/^55\d{10,11}$/.test(fone)) fone = fone.slice(2);
+  const dono = fone ? String((await db.ref(`clientesGlobais/${fone}/uid`).once('value')).val() || '') : '';
+  if (!dono || dono !== requester.uid) throw erroDinheiro('nao_e_sua');
+  const [livro, rota] = [await lerLivro(lojistaUid, rotaId), (await db.ref(`usuarios/${lojistaUid}/rotas/${rotaId}`).once('value')).val()];
+  if (pacote.portaria !== true || !livro?.entregadorId || livro.pacotes?.[pacoteId]?.estado || pacote.devolucaoStatus || rota?.coletaConfirmada !== true) throw erroDinheiro('situacao');
+  return { ok: true, cnh: String((await db.ref(`usuarios/${livro.entregadorId}/cnh`).once('value')).val() || '').replace(/\D/g, '').slice(0, 11) };
+}
 async function presencaEntrega(req, res, requester) {
   const body = req.body || {};
   const falha = (codigo, motivo, extra = {}) => res.status(codigo).json({ error: motivo, motivo, ...extra });
@@ -3119,10 +3161,12 @@ async function presencaEntrega(req, res, requester) {
     if (pacote.devolucaoStatus) return falha(409, 'encerrado');
     if (pacote.tipoFluxo !== 'coleta_reversa' && rota.coletaConfirmada !== true) return falha(409, 'sem_coleta');
     const em = chegouEm || agora;
+    const graceMin = !chegouEm && pacote.portaria === true ? PORTARIA_LIVRE_MIN : Number(espera.graceMin) || 0;
+    if (!chegouEm && graceMin) await marcarEsperaServer(lojistaUid, rotaId, pacoteId, { graceMin });
     await marcarPresencaServer(lojistaUid, rotaId, pacoteId, 'chegouEm', em);
     await syncEnvioFields(lojistaUid, pacoteId, { 'provaGps/chegada': provaGps(rota) });
     await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ entregadorChegou: true });
-    return res.status(200).json({ ok: true, em, agora });
+    return res.status(200).json({ ok: true, em, agora, ...(graceMin ? { graceMin } : {}) });
   }
 
   if (!chegouEm) return falha(409, 'nao_chegou');
@@ -3141,9 +3185,16 @@ async function presencaEntrega(req, res, requester) {
       await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).update({ codigoLiberado: true });
       return res.status(200).json({ ok: true, em: agora });
     }
+    if (body.acao === 'portaria-sim') {
+      const motivo = await autorizarPortariaServer({ lojaUid: lojistaUid, rotaId, pacoteId, pacote, por: 'cliente', agora });
+      if (motivo) return falha(409, motivo);
+      await avisarServer(entregadorUid, { tipo: 'portaria_autorizada', titulo: 'Deixar na portaria', mensagem: `${nome} autorizou.`, rotaId });
+      return res.status(200).json({ ok: true, em: agora });
+    }
     // Entrega na porta: antes o app gravava direto, sem conferir quem pedia.
     if (body.acao === 'porta-sim' || body.acao === 'porta-nao') {
       let motivo = '';
+      if (body.acao === 'porta-sim' && (pacote.tipoLocal === 'casa' || pacote.portariaOk)) return falha(409, 'indisponivel');
       const r = await db.ref(`rastreioPublico/${rotaId}/pacotes/${pacoteId}`).transaction((x) => {
         if (!x) return x;
         motivo = x.codigoLiberado === true ? 'codigo_liberado' : x.subirStatus ? 'respondido' : '';
@@ -3161,6 +3212,7 @@ async function presencaEntrega(req, res, requester) {
   }
   // Tocou sem querer: volta a contar, e o tempo que ficou parado não entra na taxa.
   if (body.acao === 'voltar-contar') {
+    if (pacote.portariaOk) return falha(409, 'portaria');
     if (paradaEm) await marcarEsperaServer(lojistaUid, rotaId, pacoteId, { [`paradas/p${paradaEm}`]: agora, paradaEm: null });
     return res.status(200).json({ ok: true, em: agora, de: paradaEm });
   }
@@ -3169,7 +3221,7 @@ async function presencaEntrega(req, res, requester) {
     if (Number(espera.avisoEm)) return res.status(200).json({ ok: true, em: Number(espera.avisoEm) });
     await marcarPresencaServer(lojistaUid, rotaId, pacoteId, 'avisoEm', agora);
     await avisarClienteServer(pacote, {
-      tipo: 'entregador_na_porta', titulo: 'O entregador está na porta',
+      tipo: 'entregador_na_porta', titulo: 'O entregador chegou',
       mensagem: 'Abra o pedido para ver o código e receber.', rotaId, pacoteId
     });
     return res.status(200).json({ ok: true, em: agora });
@@ -3181,6 +3233,7 @@ async function presencaEntrega(req, res, requester) {
   if (body.acao !== 'ausente') return falha(400, 'invalido');
 
   if (pacote.devolucaoStatus) return falha(409, 'ja_registrado');
+  if (pacote.portariaOk) return falha(409, 'portaria');
   if (paradaEm) return falha(409, 'cliente_chegou');
   const avisoEm = Number(espera.avisoEm) || 0;
   if (!avisoEm) return falha(409, 'sem_aviso');
@@ -3214,7 +3267,7 @@ const CODIGO_MAX_ERROS = 5;
 const CODIGO_TRAVA_MS = 5 * 60 * 1000;
 const ROTA_PARADA_MS = 2 * 60 * 60 * 1000;
 const DEVOLUCAO_ABERTA = ['DEVOLUCAO_SOLICITADA', 'DEVOLUCAO_CONFIRMADA', 'DEVOLUCAO_PIX_PAGO'];
-const MOTIVOS_NAO_ENTREGUE = ['cliente_nao_pagou', 'endereco_nao_encontrado', 'cliente_recusou', 'outro'];
+const MOTIVOS_NAO_ENTREGUE = ['cliente_nao_pagou', 'endereco_nao_encontrado', 'cliente_recusou', 'pacote_danificado', 'outro'];
 const FOTOS_ENTREGA = { coleta: 'fotoColeta', retirada: 'fotoRetirada', entrega: 'fotoEntrega', devolucao: 'fotoDevolucao' };
 
 async function avisarServer(uid, { tipo, titulo, mensagem, rotaId = '' }) {
@@ -3360,12 +3413,12 @@ async function soltarRotaServer(lojaUid, rotaId, livro) {
   const pagou = (id) => ['esperaStatus', 'subirStatus'].some((k) => pedidos[id].esperaEntrega?.[k] === 'pago');
   abertos.forEach((id) => {
     const r = `rastreioPublico/${rotaId}/pacotes/${id}`;
-    ['entregadorChegou', 'chegouEm', 'avisoEm', 'chatEm', 'ligouEm', 'aquiEm', 'clienteFalouEm', 'paradaEm', 'paradas', 'aCaminhoEm', 'ordem', 'retiradaConfirmada', ...(pagou(id) ? [] : ['subirStatus', 'subirSolicitadoEm', 'codigoLiberado'])].forEach((k) => { updates[`${r}/${k}`] = null; });
+    ['entregadorChegou', 'chegouEm', 'avisoEm', 'chatEm', 'ligouEm', 'aquiEm', 'clienteFalouEm', 'paradaEm', 'paradas', 'aCaminhoEm', 'ordem', 'retiradaConfirmada', 'graceMin', 'portariaAvisoEm', 'portariaOk', ...(pagou(id) ? [] : ['subirStatus', 'subirSolicitadoEm', 'codigoLiberado'])].forEach((k) => { updates[`${r}/${k}`] = null; });
   });
   await db.ref().update(updates);
   await livroRef(lojaUid, rotaId, 'entregadorId').remove();
   // O pedido continua nesta rota: o vínculo fica, para o próximo entregador poder ler.
-  await Promise.all(abertos.map((id) => syncEnvioFields(lojaUid, id, { status: 'BUSCANDO', statusRaw: 'BUSCANDO', corridaIniciadaEm: null, ...(pagou(id) ? { 'esperaEntrega/chegouEm': null, 'esperaEntrega/paradaEm': null } : { esperaEntrega: null }), retiradaConfirmada: null, retiradaConfirmadaEm: null, atualizadoEm: agora })));
+  await Promise.all(abertos.map((id) => syncEnvioFields(lojaUid, id, { status: 'BUSCANDO', statusRaw: 'BUSCANDO', corridaIniciadaEm: null, ...(pagou(id) ? { 'esperaEntrega/chegouEm': null, 'esperaEntrega/paradaEm': null } : { esperaEntrega: null }), retiradaConfirmada: null, retiradaConfirmadaEm: null, portariaAviso: null, portariaOk: null, recebidoPor: null, atualizadoEm: agora })));
 }
 
 async function acaoRotaServer(requester, body) {
@@ -3373,7 +3426,7 @@ async function acaoRotaServer(requester, body) {
   const [lojaUid, rotaId, pacoteId, acao] = [body.lojistaUid, body.rotaId, body.pacoteId, body.acao].map((v) => String(v || ''));
   if (!idValido(lojaUid) || !idValido(rotaId) || (pacoteId && !idValido(pacoteId))) throw erroDinheiro('invalido');
   const livro = await lerLivro(lojaUid, rotaId);
-  const daLoja = acao === 'liberar' || acao === 'confirmar-devolucao';
+  const daLoja = ['liberar', 'confirmar-devolucao', 'tem-portaria', 'portaria-ok'].includes(acao);
   if (!livro?.entregadorId || eu !== (daLoja ? lojaUid : livro.entregadorId)) throw erroDinheiro('nao_e_sua');
   const rotaLoja = `usuarios/${lojaUid}/rotas/${rotaId}`;
   const rotaEnt = `usuarios/${livro.entregadorId}/rotas/${rotaId}`;
@@ -3512,11 +3565,58 @@ async function acaoRotaServer(requester, body) {
     await syncEnvioFields(lojaUid, pacoteId, { 'esperaEntrega/subirStatus': novo, 'esperaEntrega/subirRespondidoEm': agora });
     return { ok: true, subirStatus: novo };
   }
+  // Portaria: o entregador avisa, a loja corrige o endereço e autoriza. O pedido continua na rota.
+  if (acao === 'portaria') {
+    if (reversa) throw erroDinheiro('situacao');
+    if (pacote.devolucaoStatus) throw erroDinheiro('ja_registrado');
+    if (!espera.chegouEm) throw erroDinheiro('nao_chegou');
+    const antes = pacote.portariaAviso;
+    const obs = textoLimpo(body.obs, 120);
+    const aviso = { em: agora, obs };
+    await syncEnvioFields(lojaUid, pacoteId, { portariaAviso: aviso });
+    await noPublico.update({ portariaAvisoEm: agora });
+    if (!antes || antes.obs !== obs || agora - Number(antes.em || 0) > 120000) await avisarServer(lojaUid, { tipo: 'portaria_aviso', titulo: 'Entregador na portaria', mensagem: `Pedido de ${nome}.${obs ? ` ${obs}` : ''}`, rotaId });
+    return { ok: true, aviso };
+  }
+  if (acao === 'tem-portaria') {
+    if (reversa) throw erroDinheiro('situacao');
+    if (pacote.portaria !== true) {
+      await syncEnvioFields(lojaUid, pacoteId, { portaria: true });
+      // O cliente que já tinha respondido escolhe de novo, agora com a portaria.
+      await noPublico.transaction((x) => (x ? { ...x, portaria: true, ...(x.subirStatus === 'dispensado' && !x.portariaOk ? { subirStatus: null, codigoLiberado: null } : {}) } : x));
+      // Fica certo para o próximo pedido, se o cadastro ainda é o mesmo endereço.
+      const cli = idValido(String(pacote.clienteId || '')) ? db.ref(`usuarios/${lojaUid}/clientes/${pacote.clienteId}`) : null;
+      if (cli && (await cli.once('value')).exists()) await cli.update({ portaria: true });
+      // Corrigiu antes de a taxa começar: o tempo grátis passa a ser o da portaria. Depois, a taxa que já corre fica.
+      if (espera.chegouEm && !esperaMinutosTaxa(espera, agora)) await marcarEsperaServer(lojaUid, rotaId, pacoteId, { graceMin: PORTARIA_LIVRE_MIN });
+      await avisarServer(livro.entregadorId, { tipo: 'portaria_corrigida', titulo: 'Tem portaria', mensagem: `A loja corrigiu o endereço de ${nome}.`, rotaId });
+    }
+    return { ok: true };
+  }
+  if (acao === 'portaria-ok') {
+    const motivo = await autorizarPortariaServer({ lojaUid, rotaId, pacoteId, pacote, por: 'loja', agora });
+    if (motivo) throw erroDinheiro(motivo);
+    await avisarServer(livro.entregadorId, { tipo: 'portaria_autorizada', titulo: 'Deixar na portaria', mensagem: `A loja autorizou. Pedido de ${nome}.`, rotaId });
+    return { ok: true, portariaOk: { por: 'loja', em: agora } };
+  }
+  if (acao === 'portaria-recebido') {
+    if (!pacote.portariaOk) throw erroDinheiro('sem_autorizacao');
+    if (pacote.devolucaoStatus) throw erroDinheiro('ja_registrado');
+    const quem = textoLimpo(body.nome, 60);
+    if (quem.length < 2) throw erroDinheiro('nome');
+    if (!pacote.fotoEntrega?.url || Number(pacote.fotoEntrega.em) < Number(espera.chegouEm)) throw erroDinheiro('foto');
+    const pend = await calcularPendenciasCliente(lojaUid, pacoteId);
+    if (!pend || pend.valorTotal > 0) throw erroDinheiro('taxa', { valor: pend?.valorTotal || 0 });
+    const recebidoPor = { nome: quem, em: agora, por: pacote.portariaOk.por };
+    await syncEnvioFields(lojaUid, pacoteId, { recebidoPor });
+    if (idValido(String(pacote.tokenRastreio || ''))) await db.ref(`rastreioToken/${pacote.tokenRastreio}/privado/recebidoPor`).set(recebidoPor);
+    return { ok: true, codigo: String(pacote.codigoConfirmacaoEntrega || ''), recebidoPor };
+  }
   // Ausência tem regra própria (tempo de espera, aviso, chat e ligação): ver presencaEntrega.
   if (acao === 'nao-entregue') {
     const motivo = String(body.motivo || '');
     if (!MOTIVOS_NAO_ENTREGUE.includes(motivo)) throw erroDinheiro('invalido');
-    const detalhe = motivo === 'outro' ? textoLimpo(body.detalhe, 300) : '';
+    const detalhe = textoLimpo(body.detalhe, 300);
     if (motivo === 'outro' && !detalhe) throw erroDinheiro('invalido');
     if (pacote.devolucaoStatus) throw erroDinheiro('ja_registrado');
     if (espera.esperaStatus === 'pago' || espera.subirStatus === 'pago' || pacote.cobrancaEntrega?.status === 'pago') throw erroDinheiro('ja_pago');
@@ -3573,7 +3673,7 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, maxI
   }
 
   const path = (req.path || '/').replace(/\/+$/, '') || '/';
-  const rotasValidas = ['/avisos-aparelho', '/contar-anuncio', '/aviso-pix', '/salvar-regras', '/reembolsar-frete', '/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo', '/pagar-devolucao-saldo', '/pagar-rota-saldo', '/cancelar-pedido', '/confirmar-devolucao', '/liberar-rota', '/acao-rota', '/chat-rota', '/retirar-falta', '/solicitar-saque', '/pagar-saque', '/admin-adicionar-credito'];
+  const rotasValidas = ['/avisos-aparelho', '/dados-portaria', '/contar-anuncio', '/aviso-pix', '/salvar-regras', '/reembolsar-frete', '/chat-entrega', '/fidelidade', '/reagir-anuncio', '/anuncios-loja', '/recompensas-loja', '/create-pix', '/check-pix', '/criar-pagamento-pendencias-cliente', '/checar-pagamento-pendencias-cliente', '/cancelar-escolha-pagamento-cliente', '/create-pix-devolucao', '/check-pix-devolucao', '/create-pix-quitacao-divida', '/check-pix-quitacao-divida', '/resolver-taxa-espera', '/confirmar-taxa-espera-recebida', '/confirmar-cobranca-dinheiro', '/creditar-rota-finalizada', '/admin-atualizar-status-rota', '/admin-excluir-rota', '/aceitar-rota-marketplace', '/liberar-rotas-atrasadas', '/gerar-login-cliente', '/consumir-login-cliente', '/responder-quiz-anuncio', '/codigo-admin', '/avaliar-entregador', '/trocar-moedas', '/presenca-entrega', '/completar-cadastro-cliente', '/pagar-divida-saldo', '/pagar-devolucao-saldo', '/pagar-rota-saldo', '/cancelar-pedido', '/confirmar-devolucao', '/liberar-rota', '/acao-rota', '/chat-rota', '/retirar-falta', '/solicitar-saque', '/pagar-saque', '/admin-adicionar-credito'];
   if (!rotasValidas.includes(path)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -3706,6 +3806,9 @@ exports.payments = onRequest({ region: PAYMENTS_REGION, timeoutSeconds: 20, maxI
       return res.status(200).json(await ({ '/pagar-saque': pagarSaqueServer, '/admin-adicionar-credito': adicionarCreditoServer, '/salvar-regras': salvarRegraServer, '/reembolsar-frete': reembolsarFreteServer }[path])(requester, req.body || {}));
     }
     // Coleta, corrida, foto, problema, desistência...: ver [AÇÕES DA ROTA].
+    if (path === '/dados-portaria') {
+      return res.status(200).json(await dadosPortariaServer(requester, req.body || {}));
+    }
     if (path === '/acao-rota') {
       return res.status(200).json(await acaoRotaServer(requester, req.body || {}));
     }
