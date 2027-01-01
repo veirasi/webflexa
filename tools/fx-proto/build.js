@@ -1011,6 +1011,17 @@ body.admin-mode #view-admin-dashboard.active{position:fixed;inset:0;margin:0;z-i
 #view-admin-dashboard .fx-adm-usu .tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 #view-admin-dashboard .fx-adm-usu .tbl .check{width:20px;height:20px;border-radius:6px;cursor:pointer}
 #view-admin-dashboard .fx-adm-usu .tbl .check svg{width:12px;height:12px}
+#view-admin-dashboard .fx-usu-ck,#view-admin-dashboard .fx-usu-mais{display:grid;place-items:center;width:36px;height:36px;margin:0 -8px;padding:0;border:0;border-radius:10px;background:none;color:var(--muted);cursor:pointer}
+#view-admin-dashboard .fx-usu-mais:hover{background:var(--surface-2);color:var(--ink)}
+#view-admin-dashboard .fx-usu-ck .check:not(.on) svg{opacity:0}#view-admin-dashboard .fx-usu-ck .check.on{background:var(--brand);border-color:var(--brand);color:#fff}#view-admin-dashboard .fx-usu-ck .check i{width:10px;height:2px;border-radius:2px;background:#fff}
+#view-admin-dashboard #fx-adm-usu-filtros.usado{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}
+#view-admin-dashboard .fx-adm-usu .tbl tbody tr.on{background:var(--brand-soft)}
+#view-admin-dashboard .fx-usu-barra{position:sticky;top:8px;z-index:5;display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 12px!important;padding:8px 12px!important;font-size:14px}
+#view-admin-dashboard .fx-usu-barra[hidden]{display:none}#view-admin-dashboard .fx-usu-barra .ab-btn{width:34px;height:34px}#view-admin-dashboard .fx-usu-barra>div{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+#view-admin-dashboard .fx-usu-menu{position:fixed;z-index:3000;min-width:210px;padding:6px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:0 18px 44px #15121e2e}
+#view-admin-dashboard .fx-usu-menu>*{display:flex;align-items:center;gap:11px;width:100%;box-sizing:border-box;min-height:40px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:550;text-align:left;text-decoration:none;cursor:pointer}
+#view-admin-dashboard .fx-usu-menu>*:is(:hover,:focus-visible){background:var(--surface-2);outline:0}#view-admin-dashboard .fx-usu-menu .perigo{color:var(--danger)}
+@media (max-width:760px){#view-admin-dashboard .fx-usu-barra>div{margin:0;width:100%}#view-admin-dashboard .fx-usu-barra>div .btn{flex:1}}
 #view-admin-dashboard .fx-adm-usu-pag{display:flex;align-items:center;justify-content:space-between;margin-top:16px;font-size:12.5px;color:var(--a-muted)}
 #view-admin-dashboard .fx-adm-usu-pag .btn[disabled]{opacity:.4;pointer-events:none}
 #view-admin-dashboard .fx-adm-gaveta-wrap .scrim{position:fixed;z-index:3000}

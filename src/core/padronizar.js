@@ -22,7 +22,17 @@ export function mascaraDoc(v) {
         : n.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2})$/, (m, a, b, c, d, e) => `${a}.${b}.${c}/${d}${e ? '-' + e : ''}`);
 }
 const mascaraCnh = (v) => so(v).slice(0, 11); // a CNH não tem pontuação
-const mascaraPlaca = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+// Placa antiga leva traço (ABC-1234); a Mercosul não leva (ABC1D23).
+export function placaTxt(v) {
+    const p = String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+    return p.replace(/^([A-Z]{3})(\d{2,4})$/, '$1-$2');
+}
+// Nas posições que só aceitam número, I vira 1 e O vira 0.
+export function mascaraPlaca(v) {
+    const p = String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+    const num = (c) => ({ I: '1', L: '1', O: '0' }[c] || c);
+    return placaTxt(/^[A-Z]{3}/.test(p) ? [...p].map((c, i) => (i === 3 || i > 4 ? num(c) : c)).join('') : p);
+}
 const mascaraUf = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
 export function mascaraPix(tipo, v, colado = true) {
     if (tipo === 'cpf') return mascaraDoc(so(v).slice(0, 11));

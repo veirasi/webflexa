@@ -915,7 +915,7 @@ screen({
     ${`<label class="fld"><span class="fld-l">Tipo de veículo</span><span class="inp fx-veic-inp"><span id="fx-veic-sel-ic">${v3d('moto', 44)}</span><select id="edit-veiculo-tipo" onchange="fxVeicPinta('fx-veic-sel-ic', this.value, 44)" style="flex:1;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink)"><option value="" disabled selected>Selecione o tipo</option><option value="Bicicleta">Bicicleta</option><option value="Patinete">Patinete</option><option value="Scooter">Scooter</option><option value="Moto">Moto</option><option value="Carro">Carro</option><option value="Van">Van</option><option value="Caminhão">Caminhão</option></select></span></label>`}
     ${`<div class="fld-2">${afld('Marca', { id: 'edit-veiculo-marca', ph: 'Honda' })}${afld('Modelo', { id: 'edit-veiculo-modelo', ph: 'CG 160' })}</div>`}
     ${`<div class="fld-2">${afld('Ano', { id: 'edit-veiculo-ano', ph: '2024', extra: 'inputmode="numeric" maxlength="4"' })}${afld('Cor', { id: 'edit-veiculo-cor', ph: 'Preta' })}</div>`}
-    ${afld('Placa', { id: 'edit-veiculo-placa', ph: 'AAA0A00' })}
+    ${afld('Placa', { id: 'edit-veiculo-placa', ph: 'ABC1D23' })}
     </div>`)}
     <button type="button" class="btn btn-primary mt8" onclick="salvarPerfil()">Salvar alterações</button>
   </div>`,

@@ -28,7 +28,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;750;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=20261228a">
-    <link rel="stylesheet" href="fx-proto.css?v=myd408l6">
+    <link rel="stylesheet" href="fx-proto.css?v=myd5j6kd">
     <script>
       window.tailwind = window.tailwind || {};
       window.tailwind.config = {
@@ -862,7 +862,7 @@
     <label class="fld"><span class="fld-l">Tipo de veículo</span><span class="inp fx-veic-inp"><span id="fx-veic-sel-ic"><img class="fx-v3d" src="img/veiculos/moto.webp" style="width:44px;height:44px" alt=""></span><select id="edit-veiculo-tipo" onchange="fxVeicPinta('fx-veic-sel-ic', this.value, 44)" style="flex:1;border:0;outline:0;background:none;font:inherit;font-size:16px;color:var(--ink)"><option value="" disabled selected>Selecione o tipo</option><option value="Bicicleta">Bicicleta</option><option value="Patinete">Patinete</option><option value="Scooter">Scooter</option><option value="Moto">Moto</option><option value="Carro">Carro</option><option value="Van">Van</option><option value="Caminhão">Caminhão</option></select></span></label>
     <div class="fld-2"><label class="fld "><span class="fld-l">Marca</span><span class="inp"><input type="text" id="edit-veiculo-marca" placeholder="Honda" ></span></label><label class="fld "><span class="fld-l">Modelo</span><span class="inp"><input type="text" id="edit-veiculo-modelo" placeholder="CG 160" ></span></label></div>
     <div class="fld-2"><label class="fld "><span class="fld-l">Ano</span><span class="inp"><input type="text" id="edit-veiculo-ano" placeholder="2024" inputmode="numeric" maxlength="4"></span></label><label class="fld "><span class="fld-l">Cor</span><span class="inp"><input type="text" id="edit-veiculo-cor" placeholder="Preta" ></span></label></div>
-    <label class="fld "><span class="fld-l">Placa</span><span class="inp"><input type="text" id="edit-veiculo-placa" placeholder="AAA0A00" ></span></label>
+    <label class="fld "><span class="fld-l">Placa</span><span class="inp"><input type="text" id="edit-veiculo-placa" placeholder="ABC1D23" ></span></label>
     </div></div>
     <button type="button" class="btn btn-primary mt8" onclick="salvarPerfil()">Salvar alterações</button>
   </div>
@@ -1588,14 +1588,13 @@
                             </div>
                             <div class="fx-adm-visao-acoes">
                                 <label class="search fx-adm-busca" data-fx-ic="search"><input type="search" id="adm-users-search" placeholder="Buscar nome, e-mail, WhatsApp" oninput="filtrarAdminUsuarios(this.value)"></label>
-                                <!-- ESTÁTICO — backend pendente: filtros avançados (cidade, data, nota). -->
-                                <button type="button" class="btn btn-sm btn-line" data-fx-ic="filter" onclick="fxEmBreve('Filtros')">Filtros</button>
-                                <!-- ESTÁTICO — backend pendente: convidar usuário pelo console. -->
-                                <button type="button" class="btn btn-sm btn-primary" data-fx-ic="plus" onclick="fxEmBreve('Convidar usuário')">Convidar</button>
+                                <button type="button" class="btn btn-sm btn-line" id="fx-adm-usu-filtros" data-fx-ic="filter" onclick="fxAdmUsuFiltrar()"><span>Filtros</span></button>
+                                <button type="button" class="btn btn-sm btn-primary" data-fx-ic="plus" onclick="fxAdmUsuConvidar()">Convidar</button>
                             </div>
                         </div>
                         <div class="fxs fx-adm-visao fx-adm-usu">
                             <div class="tabs" id="fx-adm-usu-abas"></div>
+                            <div class="card fx-usu-barra" id="fx-adm-usu-barra" role="toolbar" aria-label="Ações para os selecionados" hidden></div>
                             <div class="card" style="padding:6px 8px;overflow-x:auto"><div id="adm-users-table"><p class="admin-subtle" style="padding:14px">Carregando...</p></div></div>
                             <div class="fx-adm-usu-pag" id="fx-adm-usu-pag"></div>
                         </div>
@@ -1925,8 +1924,8 @@
         </div>
     </section>
 
-    <script src="fx-ui.js?v=myd408l6"></script>
-    <script src="app.js?v=myd408l6"></script>
+    <script src="fx-ui.js?v=myd5j6kd"></script>
+    <script src="app.js?v=myd5j6kd"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js" integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS" crossorigin="anonymous"></script>
 </body>
 </html>

@@ -27,7 +27,7 @@ import { fxBotaoConquista, fxCodigoCerto, fxRadarViraFoto, fxSaldoPartida, fxSal
 window.fxSwFechar = fxSwFechar;
 fxBotaoDeslizarIniciar();
 fxSwIniciar();
-import { mascaraFone, mascaraDoc, mascaraPix, pixLimpo, textoFrase, textoNome } from './core/padronizar.js';
+import { mascaraFone, mascaraDoc, placaTxt, mascaraPix, pixLimpo, textoFrase, textoNome } from './core/padronizar.js';
 import { localHtml, localPor, localLer, textoLocal, lugarEntrega } from './core/local.js';
 import { fxRotaPubPegar } from './core/rotas-publicas.js';
 import qrcode from './vendor/qrcode-generator.js';
@@ -247,11 +247,24 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) fxRet
 // Celular sem memória fecha a aba sem avisar: guarda também logo depois de digitar ou tocar.
 let fxRetomarTimer = null;
 ['input', 'click'].forEach((t) => document.addEventListener(t, () => { clearTimeout(fxRetomarTimer); fxRetomarTimer = setTimeout(fxRetomarGuardar, 700); }, true));
+// Link de convite (#/cadastro/loja ou /entregador): quem não tem conta aberta cai direto no cadastro.
+function fxConviteAbrir(uid) {
+    const m = /^#\/cadastro(?:\/(loja|entregador))?\/?$/i.exec(location.hash);
+    if (!m) return false;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (uid) return false;
+    navegar('view-auth');
+    alternarAuth('cadastrar');
+    if (m[1]) { window.fxSelecionarTipo?.(m[1].toLowerCase() === 'loja' ? 'loja' : 'entrega'); mostrarPassoAuth('cadastro-dados'); }
+    return true;
+}
+window.addEventListener('hashchange', () => { if (fxRetomarPronto) fxConviteAbrir(window.usuarioLogado?.id); });
 function fxRetomarTela(uid) {
     const g = fxRetomarPendente;
     fxRetomarPendente = null;
     fxRetomarPronto = true;
     if (uid) fxZerarAuth(); // entrou: a tela de entrada fica sem os dados de quem entrou
+    if (fxConviteAbrir(uid)) return;
     if (!g || fxAvisosPend) return; // toque num aviso tem prioridade
     if (!uid) { if (g.area === 'auth' && sessionStorage.getItem('fxGoogleRedirect') !== '1') fxRetomarAuth(g); return; }
     if (g.area !== 'app' || g.uid !== uid) return;
@@ -942,7 +955,7 @@ function preencherPerfilEntregador() {
     if (veicEl) veicEl.textContent = marcaModelo || dados.veiculoTipo || 'Cadastre seu veículo';
     window.fxVeicPinta?.('fx-pe-veic-ic', dados.veiculoTipo, 64);
     if (veicSub) veicSub.innerHTML = marcaModelo || dados.veiculoTipo
-        ? [dados.veiculoCor, dados.veiculoPlaca ? `<span class="mono">${escaparHtmlMarketplace(dados.veiculoPlaca)}</span>` : ''].filter(Boolean).join(' · ') || escaparHtmlMarketplace(dados.veiculoTipo || '')
+        ? [dados.veiculoCor, dados.veiculoPlaca ? `<span class="mono">${escaparHtmlMarketplace(placaTxt(dados.veiculoPlaca))}</span>` : ''].filter(Boolean).join(' · ') || escaparHtmlMarketplace(dados.veiculoTipo || '')
         : 'Marca, modelo, cor e placa';
     const sub = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
     fxNotaDe(getUsuarioIdAtual()).then((n) => {
@@ -5879,10 +5892,19 @@ function fxAbrirFolhaFiltro({ titulo, botao, grupos, estado, aplicar }) {
     const wrap = document.createElement('div');
     wrap.id = 'fx-folha-filtro';
     wrap.className = 'fxs fx-sheet-wrap';
-    const montar = () => grupos.map(([k, rot, ops]) => `<div class="mt16"><small class="tiny muted" style="display:block;margin-bottom:8px;font-weight:600">${rot}</small><div class="seg">${ops.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" class="${rascunho[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>`).join('');
+    // Quarto item do grupo: 'lista' ou 'data' no lugar dos botões. Quinto: quando mostrar.
+    const campo = (k, rot, ops, tipo) => (tipo === 'data' ? `<input type="date" class="fx-dlg-campo" data-c="${k}" aria-label="${rot}" value="${fxEsc(rascunho[k])}">`
+        : `<select class="fx-dlg-campo" data-c="${k}" aria-label="${rot}">${ops.map(([v, t]) => `<option value="${fxEsc(v)}"${rascunho[k] === v ? ' selected' : ''}>${fxEsc(t)}</option>`).join('')}</select>`);
+    const montar = () => grupos.filter((g) => !g[4] || g[4](rascunho)).map(([k, rot, ops, tipo]) => tipo ? `<div class="mt16"><small class="tiny muted" style="display:block;margin-bottom:8px;font-weight:600">${rot}</small>${campo(k, rot, ops, tipo)}</div>` : `<div class="mt16"><small class="tiny muted" style="display:block;margin-bottom:8px;font-weight:600">${rot}</small><div class="seg">${ops.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" class="${rascunho[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>`).join('');
     wrap.innerHTML = `<div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="sheet-h"><h2 class="h-md">${titulo}</h2><button type="button" class="ab-btn" data-x aria-label="Fechar">${FX.ic('x', 18)}</button></div>
         <div id="fx-fp-grupos">${montar()}</div>
         <div class="btns mt24"><button type="button" class="btn btn-md btn-ghost" data-limpar>Limpar</button><button type="button" class="btn btn-md btn-primary" data-ok>${botao}</button></div></div>`;
+    wrap.addEventListener('change', (e) => {
+        const c = e.target.closest('[data-c]');
+        if (!c) return;
+        rascunho[c.dataset.c] = c.value;
+        if (c.tagName === 'SELECT') wrap.querySelector('#fx-fp-grupos').innerHTML = montar();
+    });
     wrap.addEventListener('click', (e) => {
         if (e.target.classList.contains('scrim') || e.target.closest('[data-x]')) return wrap.remove();
         const b = e.target.closest('[data-k]');
@@ -13414,9 +13436,9 @@ document.addEventListener('keydown', (e) => {
 });
 // ===== [USUÁRIOS — igual ao protótipo adm-usuarios / adm-usuario] (redesign 2026-12-14) =====
 // Dados reais (usuarios/, presence/, rotas). Ações reais: link de nova senha e
-// suspender/reativar (alternarStatusUsuarioMaster). Só visual: caixa de seleção,
+// suspender/reativar, uma conta ou várias (caixas de seleção, 01/01/2027). Só visual:
 // Filtros, Convidar e Mensagem.
-const fxAdmUsu = { dados: null, aba: 'todos', termo: '', pagina: 1 };
+const fxAdmUsu = { dados: null, aba: 'todos', termo: '', pagina: 1, sel: new Set(), lista: [], f: { cidade: '', sit: '', per: '', de: '', ate: '' } };
 const FX_ADM_USU_POR_PAG = 20;
 function fxAdmUsuTipo(u) {
     const t = normalizarTexto(u?.tipo || 'loja');
@@ -13455,7 +13477,7 @@ function fxAdmUsuLista() {
         const nome = String((tipo === 'loja' ? (u.loja || u.nome) : u.nome) || 'Sem nome').trim();
         let sub = u.email || '';
         if (tipo === 'loja' && u.loja && u.nome && u.loja !== u.nome) sub = u.nome;
-        if (tipo === 'entregador') sub = [u.veiculoModelo, u.veiculoPlaca].filter(Boolean).join(' · ') || u.veiculoTipo || u.email || '';
+        if (tipo === 'entregador') sub = [u.veiculoModelo, placaTxt(u.veiculoPlaca)].filter(Boolean).join(' · ') || u.veiculoTipo || u.email || '';
         if (tipo === 'cliente') sub = u.whatsapp ? fxAdmFone(u.whatsapp) : (u.email || '');
         return { uid, u, tipo, online, emAnalise, suspenso, nome, sub, cidade: fxAdmUsuCidade(u) || (tipo === 'cliente' ? fxAdmCidadeUf(fxAdmCliEnd[uid]) : ''), criadoEm: Number(u.criadoEm || 0), foto: u.foto || u.logo || '' };
     });
@@ -13482,28 +13504,45 @@ function fxAdmUsuRender() {
     if (!wrap || !window.FX || !fxAdmUsu.dados) return;
     const { ic, badge } = FX;
     const todos = fxAdmUsuLista();
-    const conta = (f) => todos.filter(f).length;
+    const termo = normalizarTexto(fxAdmUsu.termo || '');
+    const f = fxAdmUsu.f;
+    const [deMs, ateMs] = fxLstPeriodo(f);
+    // Os números das abas acompanham a busca e os filtros.
+    const base = todos.filter((x) => (!f.cidade || normalizarTexto(x.cidade) === f.cidade)
+        && (!f.sit || { online: x.online && !x.suspenso, ativo: !x.suspenso, analise: x.emAnalise && !x.suspenso, suspenso: x.suspenso }[f.sit])
+        && (!deMs || x.criadoEm >= deMs) && (!ateMs || x.criadoEm < ateMs)
+        && (!termo || normalizarTexto([x.nome, x.sub, x.u.email, x.u.whatsapp, x.u.veiculoPlaca, x.cidade, x.u.nome].join(' ')).includes(termo)));
+    const usados = ['cidade', 'sit', 'per'].filter((k) => f[k]).length;
+    const btF = document.getElementById('fx-adm-usu-filtros');
+    if (btF) { btF.classList.toggle('usado', !!usados); btF.querySelector('span').textContent = usados ? `Filtros · ${usados}` : 'Filtros'; }
+    const conta = (fn, de = base) => de.filter(fn).length;
     const nL = conta((x) => x.tipo === 'loja'); const nE = conta((x) => x.tipo === 'entregador'); const nC = conta((x) => x.tipo === 'cliente'); const nS = conta((x) => x.suspenso);
     const num = (n) => Number(n || 0).toLocaleString('pt-BR');
     const resumo = document.getElementById('fx-adm-usu-resumo');
-    if (resumo) resumo.textContent = `${num(todos.length)} cadastros · ${num(nL)} lojistas · ${num(nE)} entregadores`;
-    const abas = [['todos', 'Todos', todos.length], ['loja', 'Lojistas', nL], ['entregador', 'Entregadores', nE], ['cliente', 'Clientes', nC], ['suspensos', 'Suspensos', nS]];
+    if (resumo) { const l = conta((x) => x.tipo === 'loja', todos); const e = conta((x) => x.tipo === 'entregador', todos); resumo.textContent = `${num(todos.length)} ${todos.length === 1 ? 'cadastro' : 'cadastros'} · ${num(l)} ${l === 1 ? 'lojista' : 'lojistas'} · ${num(e)} ${e === 1 ? 'entregador' : 'entregadores'}`; }
+    const abas = [['todos', 'Todos', base.length], ['loja', 'Lojistas', nL], ['entregador', 'Entregadores', nE], ['cliente', 'Clientes', nC], ['suspensos', 'Suspensos', nS]];
     const abasEl = document.getElementById('fx-adm-usu-abas');
     if (abasEl) abasEl.innerHTML = abas.map((a) => `<button type="button" class="${fxAdmUsu.aba === a[0] ? 'on' : ''}" onclick="fxAdmUsuAba('${a[0]}')">${a[1]} <em>${num(a[2])}</em></button>`).join('');
     document.querySelectorAll('#admin-nav-submenu-users .admin-nav-subitem').forEach((el) => el.classList.toggle('active', el.dataset.tipoUsuario === fxAdmUsu.aba));
 
-    const termo = normalizarTexto(fxAdmUsu.termo || '');
-    const lista = todos
+    const lista = base
         .filter((x) => fxAdmUsu.aba === 'todos' || (fxAdmUsu.aba === 'suspensos' ? x.suspenso : x.tipo === fxAdmUsu.aba))
-        .filter((x) => !termo || normalizarTexto([x.nome, x.sub, x.u.email, x.u.whatsapp, x.cidade, x.u.nome].join(' ')).includes(termo))
         .sort((a, b) => (b.criadoEm - a.criadoEm) || a.nome.localeCompare(b.nome, 'pt-BR'));
     const totalPag = Math.max(1, Math.ceil(lista.length / FX_ADM_USU_POR_PAG));
     fxAdmUsu.pagina = Math.min(Math.max(1, fxAdmUsu.pagina), totalPag);
     const ini = (fxAdmUsu.pagina - 1) * FX_ADM_USU_POR_PAG;
     const pagina = lista.slice(ini, ini + FX_ADM_USU_POR_PAG);
     const desde = (ts) => (ts ? new Date(ts).toLocaleDateString('pt-BR') : '—');
-    wrap.innerHTML = pagina.length ? `<table class="tbl"><thead><tr><th style="width:36px"><span class="check" onclick="event.stopPropagation();this.classList.toggle('on')"></span></th><th>Usuário</th><th>Tipo</th><th>Cidade / UF</th><th>Status</th><th>Desde</th><th>Nota</th><th></th></tr></thead><tbody>
-        ${pagina.map((x) => { const st = fxAdmUsuStatus(x); const tp = FX_ADM_TIPO_TXT[x.tipo] || FX_ADM_TIPO_TXT.loja; return `<tr onclick="fxAdmUsuAbrir('${fxAspas(x.uid)}')"><td><span class="check" onclick="event.stopPropagation();this.classList.toggle('on')">${ic('check', 14)}</span></td><td><div class="who">${fxAdmUsuAvatar(x, 34)}<div><b>${fxEsc(x.nome)}</b><small>${fxEsc(x.sub || '—')}</small></div></div></td><td>${badge(tp[0], tp[1])}</td><td>${fxEsc(x.cidade || '—')}</td><td>${badge(st[0], st[1])}</td><td class="num muted">${desde(x.criadoEm)}</td><td class="num">${fxAdmUsu.notas?.[x.uid]?.qtd ? '★ ' + fxNotaTxt(fxAdmUsu.notas[x.uid].media) : ''}</td><td style="color:var(--muted)">${ic('dots', 18)}</td></tr>`; }).join('')}
+    // Só fica selecionado o que está na lista atual: nada é alterado sem aparecer.
+    fxAdmUsu.lista = lista;
+    const pode = new Set(lista.filter((x) => x.tipo !== 'master').map((x) => x.uid));
+    fxAdmUsu.sel.forEach((uid) => { if (!pode.has(uid)) fxAdmUsu.sel.delete(uid); });
+    const daPag = pagina.filter((x) => pode.has(x.uid));
+    const marcados = daPag.filter((x) => fxAdmUsu.sel.has(x.uid)).length;
+    const caixa = (est, rot, acao) => `<button type="button" class="fx-usu-ck" role="checkbox" aria-checked="${est}" aria-label="${fxEsc(rot)}" onclick="event.stopPropagation();${acao}"><span class="check${est === 'false' ? '' : ' on'}">${est === 'mixed' ? '<i></i>' : ic('check', 14)}</span></button>`;
+    fxAdmUsuBarra(pode.size);
+    wrap.innerHTML = pagina.length ? `<table class="tbl"><thead><tr><th style="width:36px">${daPag.length ? caixa(!marcados ? 'false' : marcados === daPag.length ? 'true' : 'mixed', 'Selecionar a página', 'fxAdmUsuMarcarPagina()') : ''}</th><th>Usuário</th><th>Tipo</th><th>Cidade / UF</th><th>Status</th><th>Desde</th><th>Nota</th><th></th></tr></thead><tbody>
+        ${pagina.map((x) => { const st = fxAdmUsuStatus(x); const tp = FX_ADM_TIPO_TXT[x.tipo] || FX_ADM_TIPO_TXT.loja; const on = fxAdmUsu.sel.has(x.uid); return `<tr class="${on ? 'on' : ''}" onclick="fxAdmUsuAbrir('${fxAspas(x.uid)}')"><td>${pode.has(x.uid) ? caixa(String(on), `Selecionar ${x.nome}`, `fxAdmUsuMarcar('${fxAspas(x.uid)}')`) : ''}</td><td><div class="who">${fxAdmUsuAvatar(x, 34)}<div><b>${fxEsc(x.nome)}</b><small>${fxEsc(x.sub || '—')}</small></div></div></td><td>${badge(tp[0], tp[1])}</td><td>${fxEsc(x.cidade || '—')}</td><td>${badge(st[0], st[1])}</td><td class="num muted">${desde(x.criadoEm)}</td><td class="num">${fxAdmUsu.notas?.[x.uid]?.qtd ? '★ ' + fxNotaTxt(fxAdmUsu.notas[x.uid].media) : ''}</td><td><button type="button" class="fx-usu-mais" aria-haspopup="menu" aria-label="Ações de ${fxEsc(x.nome)}" onclick="event.stopPropagation();fxAdmUsuMenu(this,'${fxAspas(x.uid)}')">${ic('dots', 18)}</button></td></tr>`; }).join('')}
         </tbody></table>` : '<p class="admin-subtle" style="padding:18px;text-align:center">Nenhum usuário encontrado.</p>';
     fxAdmCliEndLer(pagina).then((novo) => { if (novo) fxAdmUsuRender(); });
 
@@ -13517,7 +13556,138 @@ function fxAdmUsuRender() {
             <button type="button" class="btn btn-sm btn-line" ${fxAdmUsu.pagina >= totalPag ? 'disabled' : ''} onclick="fxAdmUsuPagina(${fxAdmUsu.pagina + 1})">${ic('chevR', 16)}</button></div>`;
     }
 }
-function fxAdmUsuAba(aba) { fxAdmUsu.aba = aba; fxAdmUsu.pagina = 1; fxAdmUsuRender(); }
+// ----- Seleção e ações, individuais (menu) e em massa (barra) -----
+async function fxAdmUsuFiltrar() {
+    await fxAdmCliEndLer(fxAdmUsuLista()); // a cidade do cliente fica fora do cadastro
+    const cidades = new Map(fxAdmUsuLista().filter((x) => x.cidade).map((x) => [normalizarTexto(x.cidade), x.cidade]));
+    fxAbrirFolhaFiltro({ titulo: 'Filtrar usuários', botao: 'Ver usuários', estado: fxAdmUsu.f, aplicar: () => { fxAdmUsu.pagina = 1; fxAdmUsuRender(); }, grupos: [
+        ['cidade', 'Cidade', [['', 'Todas'], ...[...cidades].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))], 'lista'],
+        ['sit', 'Situação', [['', 'Todas'], ['online', 'Online'], ['ativo', 'Ativo'], ['analise', 'Em análise'], ['suspenso', 'Suspenso']], 'lista'],
+        ['per', 'Cadastro', [['', 'Todo o período'], ['hoje', 'Hoje'], ['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['mes', 'Este mês'], ['datas', 'Escolher datas']], 'lista'],
+        ['de', 'De', [['', '']], 'data', (r) => r.per === 'datas'],
+        ['ate', 'Até', [['', '']], 'data', (r) => r.per === 'datas']
+    ] });
+}
+// Convite: link público que abre o cadastro já no tipo certo.
+const FX_CONVITE = { loja: ['Loja', 'Crie a conta da sua loja na Flech:'], entregador: ['Entregador', 'Faça entregas com a Flech. Crie sua conta:'] };
+function fxAdmUsuConvidar(tipo = 'loja') {
+    document.getElementById('fx-convite')?.remove();
+    const link = `${location.origin}${location.pathname}#/cadastro/${tipo}`;
+    const wrap = document.createElement('div');
+    wrap.id = 'fx-convite'; wrap.className = 'fxs fx-sheet-wrap';
+    wrap.innerHTML = `<div class="scrim" data-x></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Convidar"><div class="grab"></div><div class="sheet-h"><h2 class="h-md">Convidar</h2><button type="button" class="ab-btn" data-x aria-label="Fechar">${FX.ic('x', 18)}</button></div>
+        <div class="seg mt16">${Object.entries(FX_CONVITE).map(([t, [r]]) => `<button type="button" class="${t === tipo ? 'on' : ''}" aria-pressed="${t === tipo}" onclick="fxAdmUsuConvidar('${t}')">${r}</button>`).join('')}</div>
+        <div class="card mt16" style="overflow-wrap:anywhere;font-size:14px">${fxEsc(link)}</div>
+        <div class="btns mt16"><button type="button" class="btn btn-md btn-line" data-copiar>${FX.ic('copy', 17)} Copiar link</button><a class="btn btn-md btn-primary" style="text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(`${FX_CONVITE[tipo][1]} ${link}`)}" target="_blank" rel="noopener noreferrer">${FX.ic('whats', 17)} WhatsApp</a></div></div>`;
+    wrap.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-x]')) return wrap.remove();
+        if (!e.target.closest('[data-copiar]')) return;
+        try { await navigator.clipboard.writeText(link); notificarSucesso('Link copiado.'); } catch (_) { alert('Não foi possível copiar.'); }
+    });
+    document.body.appendChild(wrap);
+}
+function fxAdmUsuMarcar(uid) { if (!fxAdmUsu.sel.delete(uid)) fxAdmUsu.sel.add(uid); fxAdmUsuRender(); }
+function fxAdmUsuMarcarPagina() {
+    const ini = (fxAdmUsu.pagina - 1) * FX_ADM_USU_POR_PAG;
+    const l = fxAdmUsu.lista.slice(ini, ini + FX_ADM_USU_POR_PAG).filter((x) => x.tipo !== 'master');
+    const todos = l.every((x) => fxAdmUsu.sel.has(x.uid));
+    l.forEach((x) => (todos ? fxAdmUsu.sel.delete(x.uid) : fxAdmUsu.sel.add(x.uid)));
+    fxAdmUsuRender();
+}
+function fxAdmUsuMarcarTodos() { fxAdmUsu.lista.forEach((x) => { if (x.tipo !== 'master') fxAdmUsu.sel.add(x.uid); }); fxAdmUsuRender(); }
+function fxAdmUsuLimparSel() { fxAdmUsu.sel.clear(); fxAdmUsuRender(); }
+const fxAdmUsuSel = () => fxAdmUsu.lista.filter((x) => fxAdmUsu.sel.has(x.uid));
+function fxAdmUsuBarra(total) {
+    const b = document.getElementById('fx-adm-usu-barra');
+    if (!b) return;
+    const l = fxAdmUsuSel();
+    b.hidden = !l.length;
+    if (!l.length) { b.innerHTML = ''; return; }
+    const bt = (ic, r, f, cls = '') => `<button type="button" class="btn btn-sm ${cls || 'btn-line'}" onclick="${f}">${FX.ic(ic, 15)} ${r}</button>`;
+    b.innerHTML = `<button type="button" class="ab-btn" aria-label="Limpar seleção" onclick="fxAdmUsuLimparSel()">${FX.ic('x', 16)}</button><b>${fxLstNum(l.length)} ${l.length === 1 ? 'selecionado' : 'selecionados'}</b>${l.length < total ? `<button type="button" class="fx-lst-limpar" onclick="fxAdmUsuMarcarTodos()">Selecionar todos os ${fxLstNum(total)}</button>` : ''}
+        <div>${bt('chat', 'Mensagem', 'fxAdmUsuMassaMensagem()')}${bt('download', 'Baixar lista', 'fxAdmUsuMassaCsv()')}${l.some((x) => x.suspenso) ? bt('check', 'Reativar', "fxAdmUsuMassaStatus('ativo')") : ''}${l.some((x) => !x.suspenso) ? bt('lock', 'Suspender', "fxAdmUsuMassaStatus('suspenso')", 'btn-danger') : ''}</div>`;
+}
+// Grava de 20 em 20 e conta o que falhou.
+async function fxAdmEmLotes(lista, grava) {
+    let falhas = 0;
+    for (let i = 0; i < lista.length; i += 20) {
+        const r = await Promise.allSettled(lista.slice(i, i + 20).map(grava));
+        falhas += r.filter((x) => x.status === 'rejected').length;
+    }
+    return falhas;
+}
+const fxAdmContas = (n) => `${fxLstNum(n)} ${n === 1 ? 'conta' : 'contas'}`;
+async function fxAdmUsuMassaStatus(novo) {
+    const susp = novo === 'suspenso';
+    const l = fxAdmUsuSel().filter((x) => x.suspenso !== susp);
+    if (!l.length || !usuarioEhMaster()) return;
+    const emRota = susp ? l.filter((x) => (fxAdmUsu.dados?.rotas || []).some((r) => r.statusNorm === 'EM_ROTA' && [String(r.entregadorId || r.aceitoPor || ''), r.lojistaUid].includes(x.uid))).length : 0;
+    const nomes = l.slice(0, 5).map((x) => x.nome).join(', ') + (l.length > 5 ? ` e mais ${fxLstNum(l.length - 5)}` : '');
+    if (!await fxConfirmar(nomes + (emRota ? `\n\nAtenção: ${fxAdmContas(emRota)} com rota em andamento.` : ''), { titulo: `${susp ? 'Suspender' : 'Reativar'} ${fxAdmContas(l.length)}?`, botaoOk: susp ? 'Suspender' : 'Reativar', tom: susp ? 'danger' : 'brand', icone: 'user' })) return;
+    const falhas = await fxAdmEmLotes(l, (x) => db.ref(`usuarios/${x.uid}/status`).set(novo));
+    fxAdmUsu.sel.clear();
+    if (falhas) alert(`${fxAdmContas(falhas)} não ${falhas === 1 ? 'mudou' : 'mudaram'}. Tente de novo.`);
+    if (l.length > falhas) notificarSucesso(`${fxAdmContas(l.length - falhas)} ${susp ? 'suspensa' : 'reativada'}${l.length - falhas === 1 ? '' : 's'}.`);
+    renderDashboardMaster();
+}
+const fxAdmMensagemGravar = (uid, texto) => {
+    const ref = db.ref(`usuarios/${uid}/notificacoes`).push();
+    return ref.set({ id: ref.key, tipo: 'mensagem_flech', titulo: 'Mensagem da Flech', mensagem: texto, rotaId: '', lida: false, criadoEm: Date.now() });
+};
+async function fxAdmUsuMassaMensagem() {
+    const l = fxAdmUsuSel();
+    if (!l.length) return;
+    if (l.length === 1) return fxAdmMensagem(l[0].uid);
+    const r = await fxDialogo({ icone: 'chat', tom: 'brand', titulo: `Mensagem para ${fxAdmContas(l.length)}`, campo: { dica: 'Escreva a mensagem', linhas: 4, max: 400 }, botaoCancelar: 'Cancelar', botaoOk: 'Enviar' });
+    if (!r.ok) return;
+    if (!r.texto) { notificarErro('Escreva a mensagem antes de enviar.'); return; }
+    const falhas = await fxAdmEmLotes(l, (x) => fxAdmMensagemGravar(x.uid, r.texto));
+    if (falhas) alert(`Não chegou para ${fxAdmContas(falhas)}. Tente de novo.`);
+    if (l.length > falhas) notificarSucesso(`Mensagem enviada para ${fxAdmContas(l.length - falhas)}.`);
+    fxAdmUsuLimparSel();
+}
+function fxAdmUsuMassaCsv() {
+    const l = fxAdmUsuSel();
+    fxCsv(`flech-usuarios-${new Date().toLocaleDateString('sv-SE')}.csv`, [['Nome', 'Tipo', 'Cidade / UF', 'WhatsApp', 'E-mail', 'Situação', 'Desde'], ...l.map((x) => [x.nome, (FX_ADM_TIPO_TXT[x.tipo] || ['Lojista'])[0], x.cidade, x.u.whatsapp ? fxAdmFone(x.u.whatsapp) : '', x.u.email || '', x.suspenso ? 'Suspenso' : 'Ativo', fxCsvData(x.criadoEm)])]);
+    notificarSucesso(`Planilha com ${fxAdmContas(l.length)} salva.`);
+}
+async function fxAdmUsuSenha(email) { if (await fxConfirmar(email, { titulo: 'Enviar link de nova senha?', botaoOk: 'Enviar', icone: 'key' })) enviarResetSenhaMaster(email); }
+function fxAdmUsuMenuFechar() {
+    document.getElementById('fx-adm-usu-menu')?.remove();
+    document.removeEventListener('click', fxAdmUsuMenuFechar);
+    document.removeEventListener('keydown', fxAdmUsuMenuTecla);
+    window.removeEventListener('resize', fxAdmUsuMenuFechar);
+    window.removeEventListener('scroll', fxAdmUsuMenuFechar, true);
+}
+function fxAdmUsuMenuTecla(e) { if (e.key === 'Escape') fxAdmUsuMenuFechar(); }
+function fxAdmUsuMenu(botao, uid) {
+    const aberto = document.getElementById('fx-adm-usu-menu')?.dataset.uid === uid;
+    fxAdmUsuMenuFechar();
+    const x = fxAdmUsu.lista.find((y) => y.uid === uid);
+    if (aberto || !x) return;
+    const id = fxEsc(fxAspas(uid));
+    const it = (ic, r, f, cls = '') => `<button type="button" role="menuitem" class="${cls}" onclick="${f}">${FX.ic(ic, 17)}${r}</button>`;
+    const m = document.createElement('div');
+    m.id = 'fx-adm-usu-menu'; m.className = 'fxs fx-usu-menu'; m.dataset.uid = uid; m.setAttribute('role', 'menu');
+    m.innerHTML = it('user', 'Ver detalhes', `fxAdmUsuAbrir('${id}')`) + it('chat', 'Mensagem', `fxAdmMensagem('${id}')`)
+        + (x.u.whatsapp ? `<a role="menuitem" href="https://wa.me/${fxEsc(paraWhatsappInternacional(x.u.whatsapp))}" target="_blank" rel="noopener noreferrer">${FX.ic('whats', 17)}WhatsApp</a>` : '')
+        + (x.tipo === 'loja' ? it('wallet', 'Adicionar crédito', `fxAdmAdicionarCredito('${id}')`) : '')
+        + (x.u.email ? it('key', 'Enviar nova senha', `fxAdmUsuSenha('${fxEsc(fxAspas(x.u.email))}')`) : '')
+        + (x.tipo === 'master' ? '' : x.suspenso ? it('check', 'Reativar', `fxAdmUsuStatusMudar('${id}','ativo')`) : it('lock', 'Suspender', `fxAdmUsuStatusMudar('${id}','suspenso')`, 'perigo'));
+    document.getElementById('view-admin-dashboard').appendChild(m);
+    const b = botao.getBoundingClientRect();
+    m.style.left = `${Math.max(8, b.right - m.offsetWidth)}px`;
+    m.style.top = `${b.bottom + 4 + m.offsetHeight > innerHeight ? Math.max(8, b.top - m.offsetHeight - 4) : b.bottom + 4}px`;
+    m.querySelector('button')?.focus({ preventScroll: true });
+    setTimeout(() => {
+        document.addEventListener('click', fxAdmUsuMenuFechar);
+        document.addEventListener('keydown', fxAdmUsuMenuTecla);
+        window.addEventListener('resize', fxAdmUsuMenuFechar);
+        window.addEventListener('scroll', fxAdmUsuMenuFechar, true);
+    });
+}
+Object.assign(window, { fxAdmUsuMarcar, fxAdmUsuMarcarPagina, fxAdmUsuMarcarTodos, fxAdmUsuLimparSel, fxAdmUsuMassaStatus, fxAdmUsuMassaMensagem, fxAdmUsuMassaCsv, fxAdmUsuMenu, fxAdmUsuSenha, fxAdmUsuFiltrar, fxAdmUsuConvidar });
+function fxAdmUsuAba(aba) { fxAdmUsu.aba = aba; fxAdmUsu.pagina = 1; fxAdmUsu.sel.clear(); fxAdmUsuRender(); }
 function fxAdmUsuPagina(p) { fxAdmUsu.pagina = p; fxAdmUsuRender(); }
 function fxAdmUsuFechar() { const g = document.getElementById('fx-adm-usu-gaveta'); if (g) g.innerHTML = ''; }
 // Chega no sino do app de quem recebe.
@@ -13528,8 +13698,7 @@ async function fxAdmMensagem(uid) {
     if (!r.ok) return;
     if (!r.texto) { notificarErro('Escreva a mensagem antes de enviar.'); return; }
     try {
-        const ref = db.ref(`usuarios/${uid}/notificacoes`).push();
-        await ref.set({ id: ref.key, tipo: 'mensagem_flech', titulo: 'Mensagem da Flech', mensagem: r.texto, rotaId: '', lida: false, criadoEm: Date.now() });
+        await fxAdmMensagemGravar(uid, r.texto);
         notificarSucesso('Mensagem enviada.');
     } catch (err) { console.warn('Mensagem do console:', err); alert('Não foi possível enviar agora. Tente de novo.'); }
 }
@@ -13599,7 +13768,7 @@ function fxAdmUsuAbrir(uid) {
         ['E-mail', u.email || ''],
         x.tipo === 'cliente' ? null : ['Cidade', x.cidade],
         x.tipo === 'loja' && u.nome && u.loja && u.nome !== u.loja ? ['Responsável', u.nome] : null,
-        x.tipo === 'entregador' ? ['Veículo', [u.veiculoModelo, u.veiculoPlaca].filter(Boolean).join(' · ') || u.veiculoTipo || ''] : null,
+        x.tipo === 'entregador' ? ['Veículo', [u.veiculoModelo, placaTxt(u.veiculoPlaca)].filter(Boolean).join(' · ') || u.veiculoTipo || ''] : null,
         x.tipo === 'entregador' ? ['Chave Pix', pixMasc] : null
     ].filter(Boolean).map((l) => `<div class="kv"><span>${l[0]}</span><b>${fxEsc(l[1] || '—')}</b></div>`).join('');
     const stRota = { CONCLUIDO: ['Concluída', 'ok'], EM_ROTA: ['Em rota', 'brand'], BUSCANDO: ['Buscando', 'amber'], CANCELADO: ['Cancelada', 'danger'] };
@@ -19883,7 +20052,7 @@ function fxDadosPortariaHtml(token, nome, veiculo) {
             if (r.cnh && el?.dataset.token === token) el.outerHTML = fxDadosPortariaHtml(token, nome, veiculo);
         }).catch(() => {});
     }
-    const linhas = [['Nome', nome], ['Placa', veiculo?.placa], ['CNH', fxCnhPortaria[token]]].filter(([, v]) => v);
+    const linhas = [['Nome', nome], ['Placa', placaTxt(veiculo?.placa)], ['CNH', fxCnhPortaria[token]]].filter(([, v]) => v);
     return `<div class="card mt12 fx-dados-port" id="fx-dados-port" data-token="${fxEsc(token)}"><b style="font-size:15.5px">Para a portaria</b><div class="mt8">${linhas.map(([r, v]) => `<div class="kv"><span>${r}</span><b>${fxEsc(v)}</b></div>`).join('')}</div><button type="button" class="btn btn-md btn-ghost" data-copia="${fxEsc(linhas.map(([r, v]) => `${r}: ${v}`).join('\n'))}" onclick="fxDadosPortariaCopiar(this)">${FX.ic('copy', 17)} Copiar</button></div>`;
 }
 async function fxDadosPortariaCopiar(btn) {
@@ -20048,7 +20217,7 @@ function fxNotaEntregas(nota, entregas) {
 function fxQuemHtml({ nome, foto, nota, entregas, tipo, marca, modelo, cor, placa, botoes = '' }) {
     const veic = fxVeicTexto(marca, modelo, cor);
     const sub = fxNotaEntregas(nota, entregas);
-    return `<div class="card mt12 fx-quem"><div class="fx-quem-v"><div><b class="fx-placa">${fxEsc(placa || tipo || 'Moto')}</b>${veic ? `<small>${fxEsc(veic)}</small>` : ''}</div>${FX.v3d(tipo, 84)}</div>
+    return `<div class="card mt12 fx-quem"><div class="fx-quem-v"><div><b class="fx-placa">${fxEsc(placaTxt(placa) || tipo || 'Moto')}</b>${veic ? `<small>${fxEsc(veic)}</small>` : ''}</div>${FX.v3d(tipo, 84)}</div>
       <div class="fx-quem-n">${fxFotoOk(foto) ? `<img class="fx-quem-f" src="${fxEsc(foto)}" alt="">` : FX.av(fxIniciais(nome), fxHue(nome), 44)}<div class="grow"><b>${fxEsc(nome)}</b>${sub ? `<small>${sub}</small>` : ''}</div>${botoes}</div></div>`;
 }
 async function fxNotaDe(uid) {
@@ -22379,7 +22548,7 @@ function fxAdmDocMontar(dataUsers) {
         const u = dataUsers[uid] || {};
         const tipo = normalizarTexto(u.tipo || '');
         if (tipo !== 'entregador' && tipo !== 'entrega') return;
-        const p = { uid, docs: {}, d: { uid, nome: String(u.nome || 'Entregador'), foto: String(u.foto || ''), veiculo: [u.veiculoModelo || u.veiculoTipo, u.veiculoPlaca].filter(Boolean).join(' · ') }, cidade: fxAdmUsuCidade(u), whatsapp: String(u.whatsapp || ''), cpf: String(u.cpf || ''), email: String(u.email || ''), criadoEm: Number(u.criadoEm || 0) };
+        const p = { uid, docs: {}, d: { uid, nome: String(u.nome || 'Entregador'), foto: String(u.foto || ''), veiculo: [u.veiculoModelo || u.veiculoTipo, placaTxt(u.veiculoPlaca)].filter(Boolean).join(' · ') }, cidade: fxAdmUsuCidade(u), whatsapp: String(u.whatsapp || ''), cpf: String(u.cpf || ''), email: String(u.email || ''), criadoEm: Number(u.criadoEm || 0) };
         pessoas.push(p);
         DOCUMENTOS_ENTREGADOR_TIPOS.forEach((t) => {
             const d = u.documentos?.[t.chave];
@@ -22387,7 +22556,7 @@ function fxAdmDocMontar(dataUsers) {
             lista.push(p.docs[t.chave] = {
                 k: `${uid}/${t.chave}`, uid, chave: t.chave, label: t.label, status: d.status,
                 nome: String(u.nome || 'Entregador'), foto: String(u.foto || ''), whatsapp: u.whatsapp || '', cpf: String(u.cpf || '').replace(/\D/g, ''), analisadoEm: Number(d.analisadoEm || 0),
-                veiculo: [u.veiculoModelo || u.veiculoTipo, u.veiculoPlaca].filter(Boolean).join(' · '),
+                veiculo: [u.veiculoModelo || u.veiculoTipo, placaTxt(u.veiculoPlaca)].filter(Boolean).join(' · '),
                 // só aceita endereço https: o campo é gravado pelo próprio entregador
                 url: /^https:\/\//i.test(String(d.url || '')) ? String(d.url) : '',
                 arquivo: String(d.nomeArquivo || ''), enviadoEm: Number(d.enviadoEm || 0), reanalise: String(d.reanalise || ''), motivo: String(d.motivoRejeicao || ''),
@@ -22429,7 +22598,7 @@ FX_LST.doc = {
     // Quem espera há mais tempo vem primeiro.
     ordem: (a, b) => (FX_LST.doc.s.aba === 'pendente' ? a.em - b.em : b.em - a.em),
     cidades: (p) => [p.cidade],
-    busca: (p) => [p.d.nome, p.d.veiculo, p.email],
+    busca: (p) => [p.d.nome, p.d.veiculo, p.d.veiculo.replace('-', ''), p.email],
     fones: (p) => [p.whatsapp, p.cpf],
     textoResumo: (t) => { const n = t.filter((p) => p.status === 'pendente').length; return `${fxLstNum(n)} ${n === 1 ? 'entregador' : 'entregadores'} para analisar · tempo médio ${fxAdmDocTempo()}`; },
     colunas: [['Entregador', 'c-nome'], ['Veículo', 'c-loja'], ['Cidade / UF', 'c-cid'], ['Documentos', 'c-docs'], ['Status', 'c-st'], ['Enviado', 'c-data', 'data']],
@@ -22804,7 +22973,7 @@ function abrirModalPerfil() {
         document.getElementById('edit-veiculo-modelo').value = user.veiculoModelo || '';
         document.getElementById('edit-veiculo-ano').value = user.veiculoAno || '';
         document.getElementById('edit-veiculo-cor').value = user.veiculoCor || '';
-        document.getElementById('edit-veiculo-placa').value = user.veiculoPlaca || '';
+        document.getElementById('edit-veiculo-placa').value = placaTxt(user.veiculoPlaca);
         aplicarFotoComPlaceholder(document.getElementById('edit-preview-img'), user.foto || '');
     }
 
@@ -25549,7 +25718,7 @@ function fxDocsHtml(docs, nome) {
       <div class="card-flat flex" style="gap:16px;align-items:center">${FX.ring(aprovados / tipos.length, 64, 7, 'var(--ok)', `<b style="font-size:15px">${aprovados}/${tipos.length}</b>`)}<b style="font-size:16px">${titulo}</b></div>
       <div class="list mt16">
         <div class="row fx-doc-row" onclick="fxDocCpf()">${FX.tile('user', cpf ? 'ok' : 'brand')}<div class="row-m"><b>Dados pessoais</b><small>${cpf ? `CPF ***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**` : 'Informe seu CPF'}</small></div>${cpf ? FX.badge('Feito', 'ok') : FX.badge('Informar', 'brand')}</div>
-        <div class="row fx-doc-row" onclick="fxVeiculoAbrir()">${FX.tile('moto', semVeic ? 'brand' : 'ok')}<div class="row-m"><b>Seu veículo</b><small>${semVeic ? 'Tipo, modelo e placa' : fxEsc([u.veiculoModelo || u.veiculoTipo, u.veiculoPlaca].filter(Boolean).join(' · '))}</small></div>${semVeic ? FX.badge('Informar', 'brand') : FX.badge('Feito', 'ok')}</div>
+        <div class="row fx-doc-row" onclick="fxVeiculoAbrir()">${FX.tile('moto', semVeic ? 'brand' : 'ok')}<div class="row-m"><b>Seu veículo</b><small>${semVeic ? 'Tipo, modelo e placa' : fxEsc([u.veiculoModelo || u.veiculoTipo, placaTxt(u.veiculoPlaca)].filter(Boolean).join(' · '))}</small></div>${semVeic ? FX.badge('Informar', 'brand') : FX.badge('Feito', 'ok')}</div>
         ${porChave.cnh ? linhaReal(porChave.cnh) : ''}
         ${porChave.docVeiculo ? linhaReal(porChave.docVeiculo) : ''}
         ${porChave.comprovanteEndereco ? linhaReal(porChave.comprovanteEndereco) : ''}
@@ -28154,7 +28323,7 @@ async function abrirModalTrackingLoja(rotaId) {
                 rolEl.innerHTML = fxNotaEntregas(res.media, res.entregas);
                 const tipo = fxRotaVeiculo(rota);
                 const pl = document.getElementById('track-driver-placa'), ve = document.getElementById('track-driver-veic');
-                if (pl) pl.textContent = String(rota?.entregadorVeiculoPlaca || '').toUpperCase() || tipo;
+                if (pl) pl.textContent = placaTxt(rota?.entregadorVeiculoPlaca) || tipo;
                 if (ve) ve.textContent = fxVeicTexto(rota?.entregadorVeiculoMarca, rota?.entregadorVeiculoModelo, rota?.entregadorVeiculoCor);
                 window.fxVeicPinta?.('track-driver-veic-ic', tipo, 84);
             }
