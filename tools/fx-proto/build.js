@@ -239,6 +239,13 @@ body:has(.fx-desf) .ui-snackbar-layer{bottom:calc(166px + env(safe-area-inset-bo
 .fxs.fx-sheet-wrap .sheet{max-width:430px;margin:0 auto}
 .fxs.fx-sheet-wrap .dialog{left:50%;right:auto;width:min(390px,calc(100% - 40px));translate:-50% -50%}
 .fxs.fx-sheet-wrap.fx-dialogo-wrap,#fx-menu-detalhe{z-index:99000}
+/* Console no computador: as folhas abrem no centro da tela. No celular continuam subindo de baixo. */
+@media (min-width:761px){body.admin-mode .fxs.fx-sheet-wrap .sheet{left:50%;right:auto;top:50%;bottom:auto;translate:-50% -50%;width:min(430px,calc(100% - 40px));margin:0;max-height:min(92%,760px);padding-bottom:24px;border-radius:28px;box-shadow:var(--shadow-lg);animation:fx-pop .3s cubic-bezier(.2,.9,.25,1.15)}
+body.admin-mode .fxs.fx-sheet-wrap .sheet>.grab{display:none}body.admin-mode .fxs.fx-sheet-wrap .sheet>.sheet-h{border-radius:28px 28px 0 0}}
+/* Seta das listas suspensas com folga da borda, igual em todo o app. Dentro de .inp a folga já é do campo. */
+select:not(.buscar-select,.fx-mkt-sel select){-webkit-appearance:none!important;appearance:none!important;padding-right:40px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23817a90' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-size:16px 16px!important;background-position:right 15px center!important}
+.inp select:not(.fx-mkt-sel select){padding-right:24px!important;background-position:right 1px center!important}
+#view-admin-dashboard .fx-lst-pag select{background-position:right 9px center!important}
 /* Endereço: sugestões do Google e ajuste do pino (pedido do dono 22/12, "como Uber/99") */
 .fx-busca-end{position:relative;margin-bottom:6px}
 .fx-busca-ou{text-align:center;margin:2px 0 10px}
@@ -567,7 +574,11 @@ body:not(.usuario-entregador) #main-nav [data-nav-target="view-perfil"]{order:5}
 /* Casco do console colado nas bordas, medidas do protótipo (.adm / .adm-top / .adm-body) */
 body.admin-mode #view-admin-dashboard.active{position:fixed;inset:0;margin:0;z-index:50;overflow:auto;border-radius:0}
 #view-admin-dashboard .admin-layout{min-height:100vh;margin:0;border-radius:0}
-@media (min-width:901px){#view-admin-dashboard .admin-sidebar{position:sticky;top:0;height:100vh;margin:0;border-radius:0}}
+@media (min-width:981px){#view-admin-dashboard .admin-sidebar{position:sticky;top:0;height:100vh;margin:0;border-radius:0}}
+#view-admin-dashboard .fx-adm-fundo,#view-admin-dashboard .fx-adm-fecha{display:none}
+@media (max-width:980px){#view-admin-dashboard .admin-sidebar:not(.mobile-open){visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
+#view-admin-dashboard .admin-sidebar.mobile-open+.fx-adm-fundo{display:block;position:fixed;inset:0;z-index:99;background:rgb(12 9 20 / .5)}
+#view-admin-dashboard .adm-side .adm-brand .fx-adm-fecha{display:grid;place-items:center;width:40px;height:40px;margin:-6px -6px -6px auto;padding:0;border:0;border-radius:12px;background:#ffffff0f;color:#d8d4e6;cursor:pointer}}
 #view-admin-dashboard .admin-main{padding:0!important}
 #view-admin-dashboard .admin-content-wrap{padding:24px 32px 32px!important;max-width:none}
 #view-admin-dashboard .fx-adm-fin-grid{grid-template-columns:1.4fr 1fr;align-items:stretch}
@@ -797,8 +808,8 @@ body.admin-mode #view-admin-dashboard.active{position:fixed;inset:0;margin:0;z-i
 #view-admin-dashboard .fx-lst .tabs button{flex:none;padding:8px 12px;font-size:13.5px;background:none;border-width:0 0 2px;cursor:pointer}
 #view-admin-dashboard .fx-lst-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 #view-admin-dashboard .fx-lst-filtros .fx-adm-busca{flex:1 1 240px;width:auto;margin:0}
-#view-admin-dashboard .fx-lst-filtros select,#view-admin-dashboard .fx-lst-datas input{flex:none;width:auto;max-width:168px;height:38px!important;border-radius:12px!important;border:1px solid var(--line)!important;background-color:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;padding:0 10px!important;margin:0;cursor:pointer;text-overflow:ellipsis}
-#view-admin-dashboard .fx-lst-filtros select.usado{border-color:var(--brand)!important;background-color:var(--brand-soft);font-weight:600}
+#view-admin-dashboard .fx-lst-filtros select,#view-admin-dashboard .fx-lst-datas input{flex:none;width:auto;max-width:212px;height:38px!important;border-radius:12px!important;border:1px solid var(--line)!important;background-color:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;padding:0 10px!important;margin:0;cursor:pointer;text-overflow:ellipsis}
+#view-admin-dashboard .fx-lst-filtros select{padding:0 38px 0 12px!important}#view-admin-dashboard .fx-lst-filtros select.usado{border-color:var(--brand)!important;background-color:var(--brand-soft);font-weight:600}
 #view-admin-dashboard .fx-lst-datas{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 #view-admin-dashboard .fx-lst-limpar{border:0;background:none;color:var(--brand);font-size:13.5px;font-weight:650;padding:8px 4px;cursor:pointer}
 #view-admin-dashboard .fx-lst-card{padding:0;margin:0!important;overflow:clip}
@@ -819,7 +830,7 @@ body.admin-mode #view-admin-dashboard.active{position:fixed;inset:0;margin:0;z-i
 #view-admin-dashboard .fx-lst-par{display:flex;align-items:center;gap:8px}#view-admin-dashboard .fx-lst-par i{width:34px;height:4px;border-radius:9px;background:var(--line);overflow:hidden;flex:none}#view-admin-dashboard .fx-lst-par u{display:block;height:100%;background:var(--brand)}
 #view-admin-dashboard .fx-lst-pag{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:18px;padding:8px 16px;background:var(--surface);border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 #view-admin-dashboard .fx-lst-pag b{color:var(--ink)}#view-admin-dashboard .fx-lst-pag label{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--muted)}
-#view-admin-dashboard .fx-lst-pag select{height:32px!important;width:auto;border-radius:10px!important;border:1px solid var(--line)!important;background-color:var(--surface);color:var(--ink);font:inherit;font-size:13px;padding:0 8px!important;margin:0}
+#view-admin-dashboard .fx-lst-pag select{height:32px!important;width:auto;border-radius:10px!important;border:1px solid var(--line)!important;background-color:var(--surface);color:var(--ink);font:inherit;font-size:13px;padding:0 30px 0 10px!important;margin:0}
 #view-admin-dashboard .fx-lst-pag>div{display:flex;align-items:center;gap:4px;margin-left:auto}#view-admin-dashboard .fx-lst-pag i{font-style:normal}
 #view-admin-dashboard .fx-lst-pag .btn{height:32px;min-width:32px;padding:0 9px;border-radius:10px}#view-admin-dashboard .fx-lst-pag .btn[disabled],#view-admin-dashboard .fx-lst-gav-topo .ab-btn[disabled]{opacity:.35;pointer-events:none}
 #view-admin-dashboard .fx-lst-vazio{display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 16px;font-size:14px;color:var(--muted)}#view-admin-dashboard .fx-lst-vazio b{color:var(--ink)}
@@ -903,7 +914,7 @@ body.admin-mode #view-admin-dashboard.active{position:fixed;inset:0;margin:0;z-i
 #view-admin-dashboard .fx-adm-rotas-leg{position:sticky;bottom:16px;align-self:end;justify-self:start;margin:16px;background:var(--surface);padding:10px 14px;border-radius:12px;box-shadow:var(--shadow);z-index:2}
 #view-admin-dashboard .fx-adm-rotas-leg i{display:inline-block;width:9px;height:9px;margin-right:6px}
 #view-admin-dashboard .fx-adm-rotas-acoes{display:flex;gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-#view-admin-dashboard .fx-adm-rotas-acoes select{flex:1;min-width:0;height:38px!important;border-radius:12px!important;padding:0 10px!important;font-size:13.5px}
+#view-admin-dashboard .fx-adm-rotas-acoes select{flex:1;min-width:0;height:38px!important;border-radius:12px!important;padding:0 38px 0 12px!important;font-size:13.5px}
 #view-admin-dashboard .fx-adm-rotas-acoes .btn-sm{flex:none}
 #view-admin-dashboard .fx-adm-rota-excluir{color:var(--danger)!important;flex:none}
 #view-admin-dashboard .fx-adm-visao-head .seg{display:inline-flex;background:var(--a-surface);border:1px solid var(--a-line);border-radius:12px;padding:3px;gap:2px;height:38px}
@@ -942,7 +953,7 @@ body.admin-mode #view-admin-dashboard.active{position:fixed;inset:0;margin:0;z-i
 #view-admin-dashboard .adm-top-float .admin-badge-count-x{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:7px;background:#ffb020;color:#2a1d00;font-size:10.5px;font-weight:700;place-items:center;padding:0 4px}
 #view-admin-dashboard .admin-content-wrap{padding-top:24px}
 #view-admin-dashboard .admin-tab>.admin-section-heading,#view-admin-dashboard .admin-publicidade-sub>.admin-section-heading{padding-right:110px}
-@media (max-width:900px){
+@media (max-width:980px){
  #view-admin-dashboard .adm-top-float{left:16px;right:16px;top:14px;justify-content:space-between}
  #view-admin-dashboard .adm-top-float .admin-mobile-menu-btn{display:grid}
  #view-admin-dashboard .admin-content-wrap{padding-top:66px}

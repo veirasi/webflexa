@@ -28,7 +28,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;750;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=20261228a">
-    <link rel="stylesheet" href="fx-proto.css?v=myd5j6kd">
+    <link rel="stylesheet" href="fx-proto.css?v=myd5y8j2">
     <script>
       window.tailwind = window.tailwind || {};
       window.tailwind.config = {
@@ -1366,7 +1366,7 @@
     <ellipse cx="64" cy="76" rx="8" ry="3" fill="#fff"/>
     <line x1="22" y1="20" x2="64" y2="75" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
     <path d="M37 37 40 21 31 10 26 23z" fill="#ffb020"/>
-    <path d="M33 41 18 40 9 29 22 26z" fill="#ffb020"/></g></svg><b>flech</b><span>console</span></div>
+    <path d="M33 41 18 40 9 29 22 26z" fill="#ffb020"/></g></svg><b>flech</b><span>console</span><button type="button" class="fx-adm-fecha" onclick="toggleAdminSidebarMobile(false)" aria-label="Fechar menu"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <label class="adm-search"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="adm-global-search" placeholder="Buscar" autocomplete="off" oninput="filtrarAdminBuscaAtiva(this.value)"><kbd>Ctrl K</kbd></label>
     <nav class="adm-nav">
       <button type="button" class="admin-nav-btn active" data-tab="overview" onclick="switchAdminTab('overview')"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="admin-nav-copy">Visão geral</span></button>
@@ -1389,6 +1389,7 @@
     </nav>
     <div class="adm-me"><span class="adm-me-av" id="admin-avatar">M</span><div><b id="admin-topbar-nome">Master</b><small id="admin-user-email">Administrador</small></div><button type="button" onclick="logoutReal()" title="Sair" aria-label="Sair"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></div>
 <!-- /fx:app-admin-side --></aside>
+            <div class="fx-adm-fundo" onclick="toggleAdminSidebarMobile(false)"></div>
 
             <main class="admin-main">
                 <!-- Topo (redesign 2026-12-14): como no protótipo, não há barra de cima; o título de cada tela é o
@@ -1924,8 +1925,8 @@
         </div>
     </section>
 
-    <script src="fx-ui.js?v=myd5j6kd"></script>
-    <script src="app.js?v=myd5j6kd"></script>
+    <script src="fx-ui.js?v=myd5y8j2"></script>
+    <script src="app.js?v=myd5y8j2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js" integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS" crossorigin="anonymous"></script>
 </body>
 </html>

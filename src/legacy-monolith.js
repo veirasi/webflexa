@@ -14241,9 +14241,22 @@ function toggleAdminSidebarCompact() {
     document.getElementById('admin-layout')?.classList.toggle('compact');
 }
 
-function toggleAdminSidebarMobile() {
-    document.getElementById('admin-sidebar')?.classList.toggle('mobile-open');
+// Menu do console no celular: fecha no X, tocando fora, arrastando para a esquerda ou com Esc.
+function toggleAdminSidebarMobile(abrir) {
+    document.getElementById('admin-sidebar')?.classList.toggle('mobile-open', typeof abrir === 'boolean' ? abrir : undefined);
 }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleAdminSidebarMobile(false); });
+(() => {
+    let ini = null;
+    const noMenu = (e) => e.target.closest?.('#admin-sidebar.mobile-open, .fx-adm-fundo');
+    document.addEventListener('touchstart', (e) => { ini = noMenu(e) && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+        if (!ini) return;
+        const dx = e.changedTouches[0].clientX - ini[0]; const dy = Math.abs(e.changedTouches[0].clientY - ini[1]);
+        ini = null;
+        if (dx < -50 && dy < -dx) toggleAdminSidebarMobile(false);
+    }, { passive: true });
+})();
 
 function toggleAdminNotifPanel() {
     document.getElementById('admin-notif-panel')?.classList.toggle('show');

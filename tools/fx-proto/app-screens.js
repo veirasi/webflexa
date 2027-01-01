@@ -18,7 +18,7 @@ const fxCheck = (id, on = false) => `<span class="check ${on ? 'on fx-on' : ''}"
 const admNav = (tab, icone, rotulo, badgeId = '') => `<button type="button" class="admin-nav-btn${tab === 'overview' ? ' active' : ''}" data-tab="${tab}" onclick="switchAdminTab('${tab}')">${ic(icone, 18)}<span class="admin-nav-copy">${rotulo}</span>${badgeId ? `<em id="${badgeId}" hidden></em>` : ''}</button>`;
 screen({
   id: 'app-admin-side', group: 'app', title: 'Console · menu lateral',
-  html: () => `<div class="adm-brand">${logoMark(30)}<b>flech</b><span>console</span></div>
+  html: () => `<div class="adm-brand">${logoMark(30)}<b>flech</b><span>console</span><button type="button" class="fx-adm-fecha" onclick="toggleAdminSidebarMobile(false)" aria-label="Fechar menu">${ic('x', 18)}</button></div>
     <label class="adm-search">${ic('search', 16)}<input type="search" id="adm-global-search" placeholder="Buscar" autocomplete="off" oninput="filtrarAdminBuscaAtiva(this.value)"><kbd>Ctrl K</kbd></label>
     <nav class="adm-nav">
       ${admNav('overview', 'grid', 'Visão geral')}
