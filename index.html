@@ -28,7 +28,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;750;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=20261228a">
-    <link rel="stylesheet" href="fx-proto.css?v=myd0dwqh">
+    <link rel="stylesheet" href="fx-proto.css?v=myd408l6">
     <script>
       window.tailwind = window.tailwind || {};
       window.tailwind.config = {
@@ -1877,23 +1877,29 @@
                     </div>
 
                     <div class="admin-tab" data-tab="documentos">
-                        <!-- Documentos (redesign 2026-12-19, igual ao protótipo adm-documentos): fila à esquerda e
-                             visualizador à direita. Dado real de usuarios/<uid>/documentos. -->
+                        <!-- Documentos (redesign 2026-12-19, lista com páginas desde 01/01/2027): uma linha por
+                             entregador; tocar abre os documentos. Dado real de usuarios/<uid>/documentos. -->
                         <div class="fxs fx-adm-visao fx-adm-visao-head">
                             <div>
                                 <h1>Documentos</h1>
                                 <p id="fx-adm-doc-resumo">Carregando...</p>
                             </div>
-                            <div class="fx-adm-visao-acoes">
-                                <div class="seg" id="admin-documentos-tabs">
-                                    <button type="button" class="on" data-status="pendente" onclick="filtrarDocumentosAdminPorStatus('pendente')">Pendentes</button>
-                                    <button type="button" data-status="aprovado" onclick="filtrarDocumentosAdminPorStatus('aprovado')">Aprovados</button>
-                                    <button type="button" data-status="rejeitado" onclick="filtrarDocumentosAdminPorStatus('rejeitado')">Reprovados</button>
+                        </div>
+                        <div class="fxs fx-adm-visao fx-lst fx-adm-docs">
+                            <div id="fx-adm-doc-fila">
+                                <div class="tabs" id="fx-lst-doc-abas"></div>
+                                <div class="fx-lst-filtros">
+                                    <label class="search fx-adm-busca" data-fx-ic="search"><input type="search" id="fx-lst-doc-termo" autocomplete="off" placeholder="Nome, placa, CPF ou WhatsApp" oninput="fxLstFiltro('doc','termo',this.value)"></label>
+                                    <select id="fx-lst-doc-cidade" aria-label="Cidade" onchange="fxLstFiltro('doc','cidade',this.value)"><option value="">Todas as cidades</option></select>
+                                    <select id="fx-lst-doc-per" aria-label="Período" onchange="fxLstFiltro('doc','per',this.value)"><option value="">Todo o período</option><option value="hoje">Hoje</option><option value="ontem">Ontem</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="mes">Este mês</option><option value="datas">Escolher datas</option></select>
+                                    <span class="fx-lst-datas" id="fx-lst-doc-datas" hidden><input type="date" id="fx-lst-doc-de" aria-label="De" onchange="fxLstFiltro('doc','de',this.value)"> até <input type="date" id="fx-lst-doc-ate" aria-label="Até" onchange="fxLstFiltro('doc','ate',this.value)"></span>
+                                    <button type="button" class="fx-lst-limpar" id="fx-lst-doc-limpar" hidden onclick="fxLstLimpar('doc')">Limpar</button>
+                                </div>
+                                <div class="card fx-lst-card" id="fx-lst-doc-tabela">
+                                    <div id="admin-documentos-lista"><div class="fx-lst-vazio">Carregando...</div></div>
+                                    <div class="fx-lst-pag" id="fx-lst-doc-pag"></div>
                                 </div>
                             </div>
-                        </div>
-                        <div class="fxs fx-adm-visao fx-adm-docs">
-                            <div class="fx-adm-docs-fila" id="admin-documentos-lista"></div>
                             <div class="card fx-adm-docs-ver" id="fx-adm-doc-ver" hidden></div>
                         </div>
                     </div>
@@ -1919,8 +1925,8 @@
         </div>
     </section>
 
-    <script src="fx-ui.js?v=myd0dwqh"></script>
-    <script src="app.js?v=myd0dwqh"></script>
+    <script src="fx-ui.js?v=myd408l6"></script>
+    <script src="app.js?v=myd408l6"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js" integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS" crossorigin="anonymous"></script>
 </body>
 </html>

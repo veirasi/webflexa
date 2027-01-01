@@ -712,18 +712,16 @@ body.admin-mode #view-admin-dashboard.active{position:fixed;inset:0;margin:0;z-i
 #view-admin-dashboard .fx-adm-docs{display:block}
 #view-admin-dashboard .fx-adm-docs>.card{margin:0!important;min-width:0}
 #view-admin-dashboard .fx-adm-docs [hidden]{display:none!important}
-#view-admin-dashboard .fx-adm-docs-fila{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
-#view-admin-dashboard .fx-adm-doc-p{display:block;width:100%;margin:0!important;padding:16px;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
-#view-admin-dashboard .fx-adm-doc-p:hover{border-color:var(--brand)}
-#view-admin-dashboard .fx-adm-doc-p .flex{gap:12px;align-items:center}
-#view-admin-dashboard .fx-adm-doc-p b{display:block;font-size:15.5px;font-weight:650}
-#view-admin-dashboard .fx-adm-doc-p small{display:block;font-size:13px;color:var(--muted)}
-#view-admin-dashboard .fx-adm-doc-p .grow{min-width:0}
-#view-admin-dashboard .fx-adm-doc-p .pz{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:15px;font-size:12.5px;text-align:center;color:var(--muted)}
-#view-admin-dashboard .fx-adm-doc-p .pz span::before{content:'';display:block;height:7px;border-radius:9px;margin-bottom:6px;background:var(--surface-3)}
-#view-admin-dashboard .fx-adm-doc-p .pz .aprovado::before{background:var(--ok)}
-#view-admin-dashboard .fx-adm-doc-p .pz .pendente::before{background:var(--amber)}
-#view-admin-dashboard .fx-adm-doc-p .pz .rejeitado::before{background:var(--danger)}
+#view-admin-dashboard .fx-adm-doc-pts{display:inline-flex;gap:5px;vertical-align:middle}
+#view-admin-dashboard .fx-adm-doc-pts i{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;background:var(--surface-3);color:var(--muted);opacity:.75}
+#view-admin-dashboard .fx-adm-doc-pts .aprovado{background:var(--ok-soft);color:var(--ok);opacity:1}
+#view-admin-dashboard .fx-adm-doc-pts .pendente{background:var(--amber-soft);color:#b77400;opacity:1}
+#view-admin-dashboard .fx-adm-doc-pts .rejeitado{background:var(--danger-soft);color:var(--danger);opacity:1}
+#view-admin-dashboard .fx-lst .c-docs{width:138px}
+#view-admin-dashboard .fx-lst #fx-lst-doc-tabela .tbl td{height:44px}#view-admin-dashboard .fx-lst #fx-lst-doc-tabela .c-cid{width:150px}#view-admin-dashboard .fx-lst #fx-lst-doc-tabela .c-data{width:92px}
+#view-admin-dashboard .fx-adm-doc-nav{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+#view-admin-dashboard .fx-adm-doc-nav .ab-btn{width:36px;height:36px}#view-admin-dashboard .fx-adm-doc-nav .ab-btn:disabled{opacity:.35}
+@media (max-width:760px){#view-admin-dashboard .fx-lst #fx-lst-doc-tabela .tbl td{height:auto}#view-admin-dashboard .fx-lst .tbl td.c-docs{order:5}#view-admin-dashboard .fx-adm-doc-dono{flex-wrap:wrap}}
 #view-admin-dashboard .fx-adm-doc-dono{gap:13px;align-items:center;margin-bottom:16px}
 #view-admin-dashboard .fx-adm-doc-dono h3{margin:0;font-size:20px;letter-spacing:-.02em;color:var(--ink)}
 #view-admin-dashboard .fx-adm-doc-abas{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid var(--line)}
@@ -1627,14 +1625,23 @@ body.usuario-entregador #modal-pagamento .body{padding-bottom:120px!important}
 .fxs .fx-doc-upload{flex-direction:column;gap:8px;padding:20px!important;text-align:center;cursor:pointer;background:var(--surface)}
 .fxs .fx-doc-upload b{color:var(--ink);font-size:14.5px}
 .fxs .fx-doc-corpo>a{text-decoration:none;color:inherit}
-.fxs .fx-doc-mini{position:relative;display:grid;place-items:center;height:170px;border-radius:16px;overflow:hidden;background:var(--surface);border:1px solid var(--line)}
-.fxs .fx-doc-mini img{width:100%;height:100%;object-fit:contain;display:block}
-.fxs .fx-doc-mini .pdf{display:grid;justify-items:center;gap:8px;padding:0 16px;color:var(--brand);max-width:100%}
-.fxs .fx-doc-mini b{font-size:13.5px;color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Miniatura quadrada (dono, 01/01/2027) */
+.fxs .fx-doc-linha{display:flex;gap:14px;align-items:center}
+.fxs .fx-doc-linha>a{flex:none;text-decoration:none;color:inherit}
+.fxs .fx-doc-mini{position:relative;display:grid;place-items:center;width:104px;height:104px;border-radius:18px;overflow:hidden;background:var(--surface);border:1px solid var(--line)}
+.fxs .fx-doc-mini img{width:100%;height:100%;object-fit:cover;display:block}
+.fxs .fx-doc-mini .pdf{display:grid;justify-items:center;gap:6px;color:var(--brand)}
+.fxs .fx-doc-mini b{font-size:13px;color:var(--ink);text-align:center}
+.fxs .fx-doc-origens{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:4px 0 8px}
+.fxs .fx-doc-origens label{position:relative;display:grid;justify-items:center;gap:10px;padding:18px 6px;border-radius:20px;background:var(--surface-2);cursor:pointer;margin:0}
+.fxs .fx-doc-origens b{font-size:14.5px;color:var(--ink)}
+.fxs .fx-doc-origens input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.fxs .fx-doc-origens label:focus-within{outline:2px solid var(--brand);outline-offset:2px}
 .fxs .fx-doc-prog{position:absolute;left:0;bottom:0;height:6px;background:var(--brand);transition:width .2s}
 .fxs .fx-doc-prog[hidden]{display:none}
-.fxs .fx-doc-acoes{display:flex;gap:10px}
-.fxs .fx-doc-acoes>*{flex:1;cursor:pointer;margin:0}
+.fxs .fx-doc-acoes{flex:1;min-width:0;display:grid;gap:8px}
+.fxs .fx-doc-acoes>*{width:100%;cursor:pointer;margin:0}
+.fxs button.fx-doc-upload{width:100%;font:inherit}
 #overlay-documentos-entregador .donut{position:relative;flex:none}
 #overlay-documentos-entregador .donut-c{position:absolute;inset:0;display:grid;place-items:center}
 /* Rota concluída (protótipo ent-concluida) */

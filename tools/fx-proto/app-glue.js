@@ -51,7 +51,7 @@ window.fxPreviewLogo = async function (input) {
   const f = input.files && input.files[0];
   input.value = '';
   if (!f) return;
-  try { window.fxCadFoto = await window.redimensionarImagemParaDataUrl(f); } catch (e) { fxMostrarErrosCadastro('dados', [['fx-logo-box', 'Não abriu. Escolha outra imagem.']]); return; }
+  try { window.fxCadFoto = await window.redimensionarImagemParaDataUrl(f); } catch (e) { fxMostrarErrosCadastro('dados', [['fx-logo-box', await window.fxImagemMotivo(f)]]); return; }
   fxCadFotoPinta();
   const l = document.getElementById('fx-cad-foto');
   l?.classList.remove('fx-erro');

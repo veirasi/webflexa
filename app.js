@@ -11976,24 +11976,49 @@ ${xref}
     const i = fxCodInfo(), el2 = document.getElementById("fx-ent-foto");
     if (i && el2) el2.outerHTML = fxEntFotoHtml(i);
   }
-  async function fxFotoReduzir(arquivo) {
+  async function fxImagemAbrir(arquivo) {
     const url = URL.createObjectURL(arquivo);
     try {
-      const img = await new Promise((ok, erro) => {
+      return await new Promise((ok, erro) => {
         const x = new Image();
         x.onload = () => ok(x);
         x.onerror = () => erro(new Error("imagem inv\xE1lida"));
         x.src = url;
       });
-      const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
-      const cv = document.createElement("canvas");
-      cv.width = Math.max(1, Math.round(img.naturalWidth * k));
-      cv.height = Math.max(1, Math.round(img.naturalHeight * k));
-      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-      return await new Promise((ok, erro) => cv.toBlob((b) => b ? ok(b) : erro(new Error("imagem inv\xE1lida")), "image/jpeg", 0.8));
+    } catch (err) {
+      if (!window.createImageBitmap) throw err;
+      return await createImageBitmap(arquivo);
     } finally {
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 6e4);
     }
+  }
+  async function fxImagemTela(arquivo, max) {
+    const img = await fxImagemAbrir(arquivo);
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const k = Math.min(1, max / Math.max(w, h));
+    const cv = document.createElement("canvas");
+    cv.width = Math.max(1, Math.round(w * k));
+    cv.height = Math.max(1, Math.round(h * k));
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    return cv;
+  }
+  async function fxImagemMotivo(arquivo) {
+    try {
+      const b = new Uint8Array(await arquivo.slice(0, 12).arrayBuffer());
+      if (/^ftyp(hei|hev|mif|msf)/.test(String.fromCharCode(...b.slice(4, 12)))) return "Foto em HEIC n\xE3o abre aqui. Use JPG.";
+    } catch (err) {
+      return "Foto fora do celular. Baixe e tente de novo.";
+    }
+    return "N\xE3o abriu. Escolha outra foto.";
+  }
+  window.fxImagemMotivo = fxImagemMotivo;
+  async function fxFotoReduzir(arquivo, max = 1280, qualidade = 0.8) {
+    const cv = await fxImagemTela(arquivo, max);
+    return new Promise((ok, erro) => cv.toBlob((b) => b ? ok(b) : erro(new Error("imagem inv\xE1lida")), "image/jpeg", qualidade));
   }
   async function fxEntFotoEnviar(input) {
     const arquivo = input?.files?.[0];
@@ -16086,6 +16111,7 @@ ${xref}
   }
   var fxAdmCliEnd = {};
   var fxAdmCidadeUf = (e) => [e?.cidade, e?.uf].map((v) => String(v || "").trim()).filter(Boolean).join(", ");
+  var fxAdmUsuCidade = (u) => fxAdmCidadeUf({ cidade: u.cidade || u.endereco?.cidade, uf: u.uf || u.endereco?.uf });
   async function fxAdmCliEndLer(itens) {
     const faltam = itens.filter((x) => x.tipo === "cliente" && x.u.whatsapp && fxAdmCliEnd[x.uid] === void 0);
     await Promise.all(faltam.map(async (x) => {
@@ -16117,7 +16143,7 @@ ${xref}
       if (tipo === "loja" && u.loja && u.nome && u.loja !== u.nome) sub = u.nome;
       if (tipo === "entregador") sub = [u.veiculoModelo, u.veiculoPlaca].filter(Boolean).join(" \xB7 ") || u.veiculoTipo || u.email || "";
       if (tipo === "cliente") sub = u.whatsapp ? fxAdmFone(u.whatsapp) : u.email || "";
-      return { uid, u, tipo, online, emAnalise, suspenso, nome, sub, cidade: u.cidade || u.endereco?.cidade || (tipo === "cliente" ? fxAdmCidadeUf(fxAdmCliEnd[uid]) : ""), criadoEm: Number(u.criadoEm || 0), foto: u.foto || u.logo || "" };
+      return { uid, u, tipo, online, emAnalise, suspenso, nome, sub, cidade: fxAdmUsuCidade(u) || (tipo === "cliente" ? fxAdmCidadeUf(fxAdmCliEnd[uid]) : ""), criadoEm: Number(u.criadoEm || 0), foto: u.foto || u.logo || "" };
     });
   }
   function fxAdmFone(v) {
@@ -16161,7 +16187,7 @@ ${xref}
     const ini = (fxAdmUsu.pagina - 1) * FX_ADM_USU_POR_PAG;
     const pagina = lista.slice(ini, ini + FX_ADM_USU_POR_PAG);
     const desde = (ts) => ts ? new Date(ts).toLocaleDateString("pt-BR") : "\u2014";
-    wrap.innerHTML = pagina.length ? `<table class="tbl"><thead><tr><th style="width:36px"><span class="check" onclick="event.stopPropagation();this.classList.toggle('on')"></span></th><th>Usu\xE1rio</th><th>Tipo</th><th>Cidade</th><th>Status</th><th>Desde</th><th>Nota</th><th></th></tr></thead><tbody>
+    wrap.innerHTML = pagina.length ? `<table class="tbl"><thead><tr><th style="width:36px"><span class="check" onclick="event.stopPropagation();this.classList.toggle('on')"></span></th><th>Usu\xE1rio</th><th>Tipo</th><th>Cidade / UF</th><th>Status</th><th>Desde</th><th>Nota</th><th></th></tr></thead><tbody>
         ${pagina.map((x) => {
       const st = fxAdmUsuStatus(x);
       const tp = FX_ADM_TIPO_TXT[x.tipo] || FX_ADM_TIPO_TXT.loja;
@@ -17309,7 +17335,7 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
     box.innerHTML = vis.length && noMapa ? vis.map((x) => `<div class="fx-lst-cartao${c.chave(x) === s.sel ? " on" : ""}" data-k="${fxEsc(c.chave(x))}" ${abrir3}>${c.cartao(x)}</div>`).join("") : vis.length ? `<table class="tbl"><thead><tr>${th}</tr></thead><tbody>${vis.map((x) => {
       const ch = c.chave(x);
       return `<tr class="${ch === s.sel ? "on" : ""}" data-k="${fxEsc(ch)}" ${abrir3}>${c.linha(x).map(([h, cls]) => `<td class="${cls || ""}">${h}</td>`).join("")}</tr>`;
-    }).join("")}</tbody></table>` : `<div class="fx-lst-vazio">${filtrado && (s.lista || []).length ? `<b>Nada encontrado com esses filtros.</b><button type="button" class="btn btn-sm btn-line" onclick="fxLstLimpar('${k}')">Limpar filtros</button>` : c.vazio}</div>`;
+    }).join("")}</tbody></table>` : `<div class="fx-lst-vazio">${filtrado && (s.lista || []).length && (!c.vazioAba || fxLstTemFiltro(s)) ? `<b>Nada encontrado com esses filtros.</b><button type="button" class="btn btn-sm btn-line" onclick="fxLstLimpar('${k}')">Limpar filtros</button>` : c.vazioAba?.[s.aba] || c.vazio}</div>`;
     const pag = fxLstEl(k, noMapa ? "pagmapa" : "pag");
     if (pag) {
       const p0 = Math.max(1, Math.min(s.pagina - 2, paginas - 4));
@@ -17382,7 +17408,7 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
     fxLstRender(k);
   }
   function fxLstZerar(k, termo = "") {
-    Object.assign(FX_LST[k].s, { termo, per: "", de: "", ate: "", loja: "", cidade: "", ent: "", aba: "todas", ord: "", asc: false, pagina: 1, sel: "" });
+    Object.assign(FX_LST[k].s, { termo, per: "", de: "", ate: "", loja: "", cidade: "", ent: "", aba: FX_LST[k].vazioAba ? FX_LST[k].s.aba : "todas", ord: "", asc: false, pagina: 1, sel: "" });
     ["per", "loja", "cidade", "ent", "de", "ate"].forEach((f) => {
       const el2 = fxLstEl(k, f);
       if (el2) el2.value = "";
@@ -17398,6 +17424,11 @@ Os pr\xF3ximos pedidos voltam ao pre\xE7o e \xE0 comiss\xE3o normais da Flech.`;
     const c = FX_LST[k];
     if (chave === c.s.sel) chave = "";
     c.s.sel = chave;
+    if (c.abrir) {
+      c.s.sel = "";
+      c.abrir(chave);
+      return;
+    }
     document.querySelectorAll(`#${c.box} [data-k], #fx-lst-${k}-cards [data-k]`).forEach((el2) => el2.classList.toggle("on", el2.dataset.k === chave));
     fxLstGaveta(k);
   }
@@ -24756,20 +24787,31 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     fxSegCarregar();
   }
   Object.assign(window, { renderConfigAdmin });
-  var adminDocumentosFiltroStatus = "pendente";
-  var fxAdmDoc = { lista: [], uid: "", avancar: false, sel: "", giro: 0, zoom: 1 };
+  var fxAdmDoc = { lista: [], fila: [], feito: false, uid: "", avancar: false, sel: "", giro: 0, zoom: 1 };
   window.fxAdmDocEstado = fxAdmDoc;
   function filtrarDocumentosAdminPorStatus(status) {
-    adminDocumentosFiltroStatus = status;
-    document.querySelectorAll("#admin-documentos-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.status === status));
     fxAdmDoc.sel = "";
     fxAdmDoc.uid = "";
+    fxLstAba("doc", status);
     fxAdmDocRender();
+  }
+  async function fxAdmDocRecarregar(uid) {
+    try {
+      const u = (await db.ref(`usuarios/${uid}`).once("value")).val();
+      if (!adminUsersCache || !u) return renderDocumentosAdmin();
+      adminUsersCache[uid] = u;
+      fxAdmDocMontar(adminUsersCache);
+      fxAdmBadges(adminUsersCache);
+      fxAdmDocRender();
+    } catch (err) {
+      console.warn("Recarregar entregador:", err);
+      renderDocumentosAdmin();
+    }
   }
   async function renderDocumentosAdmin() {
     const wrap = document.getElementById("admin-documentos-lista");
     if (!wrap) return;
-    if (!fxAdmDoc.lista.length) wrap.innerHTML = '<div class="fx-adm-vazio">Carregando...</div>';
+    if (!FX_LST.doc.s.lista.length) wrap.innerHTML = '<div class="fx-adm-vazio">Carregando...</div>';
     try {
       const snap = await db.ref("usuarios").once("value");
       const dataUsers = snap.val() || {};
@@ -24784,14 +24826,17 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
   }
   function fxAdmDocMontar(dataUsers) {
     const lista = [];
+    const pessoas = [];
     Object.keys(dataUsers || {}).forEach((uid) => {
       const u = dataUsers[uid] || {};
       const tipo = normalizarTexto(u.tipo || "");
       if (tipo !== "entregador" && tipo !== "entrega") return;
+      const p = { uid, docs: {}, d: { uid, nome: String(u.nome || "Entregador"), foto: String(u.foto || ""), veiculo: [u.veiculoModelo || u.veiculoTipo, u.veiculoPlaca].filter(Boolean).join(" \xB7 ") }, cidade: fxAdmUsuCidade(u), whatsapp: String(u.whatsapp || ""), cpf: String(u.cpf || ""), email: String(u.email || ""), criadoEm: Number(u.criadoEm || 0) };
+      pessoas.push(p);
       DOCUMENTOS_ENTREGADOR_TIPOS.forEach((t) => {
         const d = u.documentos?.[t.chave];
         if (!d || !d.status || d.status === "nao_enviado") return;
-        lista.push({
+        lista.push(p.docs[t.chave] = {
           k: `${uid}/${t.chave}`,
           uid,
           chave: t.chave,
@@ -24812,7 +24857,15 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
         });
       });
     });
+    pessoas.forEach((p) => {
+      const l = Object.values(p.docs);
+      const pend = l.filter((d) => d.status === "pendente");
+      const falta = DOCUMENTOS_ENTREGADOR_TIPOS.some((t) => !t.extra && !p.docs[t.chave]);
+      p.status = pend.length ? "pendente" : l.some((d) => d.status === "rejeitado") ? "rejeitado" : falta ? "faltando" : "aprovado";
+      p.em = pend.length ? Math.min(...pend.map((d) => d.enviadoEm)) : Math.max(0, ...l.map((d) => d.enviadoEm)) || p.criadoEm;
+    });
     fxAdmDoc.lista = lista;
+    FX_LST.doc.s.lista = pessoas;
   }
   function fxAdmDocAvatar(d, tam) {
     return d.foto.length > 30 ? `<img src="${fxEsc(d.foto)}" alt="" style="width:${tam}px;height:${tam}px;border-radius:30%;object-fit:cover;flex:none">` : FX.av(fxIniciais(d.nome), fxHue(d.nome), tam);
@@ -24822,57 +24875,92 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     return t.length ? fxAdmChDuracao(t.reduce((a, b) => a + b, 0) / t.length) : "\u2014";
   }
   var fxCpfTxt = (c) => c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : "";
-  function fxAdmDocPessoas() {
-    const por2 = {};
-    fxAdmDoc.lista.forEach((d) => {
-      (por2[d.uid] = por2[d.uid] || { uid: d.uid, d, docs: {} }).docs[d.chave] = d;
-    });
-    return Object.values(por2).map((p) => {
-      const l = Object.values(p.docs);
-      const pend = l.filter((d) => d.status === "pendente");
-      p.status = pend.length ? "pendente" : l.some((d) => d.status === "rejeitado") ? "rejeitado" : "aprovado";
-      p.em = pend.length ? Math.min(...pend.map((d) => d.enviadoEm)) : Math.max(...l.map((d) => d.enviadoEm));
-      return p;
-    });
-  }
+  var FX_ADM_DOC_CURTO = { comprovanteEndereco: "Endere\xE7o", cnh: "CNH", docVeiculo: "Ve\xEDculo", selfie: "Selfie" };
+  var FX_ADM_DOC_ST = { pendente: ["Em an\xE1lise", "amber"], aprovado: ["Aprovado", "ok"], rejeitado: ["Reprovado", "danger"], faltando: ["Faltando", ""] };
+  FX_LST.doc = {
+    s: { ...fxLstEstado("doc"), aba: "pendente" },
+    box: "admin-documentos-lista",
+    resumo: "fx-adm-doc-resumo",
+    titulo: "Entregador",
+    vazio: "Nenhum entregador ainda.",
+    vazioAba: { pendente: "Ningu\xE9m esperando an\xE1lise.", faltando: "Ningu\xE9m com documento faltando.", rejeitado: "Nenhum entregador reprovado.", aprovado: "Nenhum entregador aprovado." },
+    abas: [["pendente", "Para analisar"], ["faltando", "Faltando"], ["rejeitado", "Reprovados"], ["aprovado", "Aprovados"], ["todas", "Todos"]],
+    naAba: (p, a) => p.status === a,
+    chave: (p) => p.uid,
+    data: (p) => p.em,
+    valor: () => 0,
+    loja: () => "",
+    ent: () => "",
+    // Quem espera há mais tempo vem primeiro.
+    ordem: (a, b) => FX_LST.doc.s.aba === "pendente" ? a.em - b.em : b.em - a.em,
+    cidades: (p) => [p.cidade],
+    busca: (p) => [p.d.nome, p.d.veiculo, p.email],
+    fones: (p) => [p.whatsapp, p.cpf],
+    textoResumo: (t) => {
+      const n = t.filter((p) => p.status === "pendente").length;
+      return `${fxLstNum(n)} ${n === 1 ? "entregador" : "entregadores"} para analisar \xB7 tempo m\xE9dio ${fxAdmDocTempo()}`;
+    },
+    colunas: [["Entregador", "c-nome"], ["Ve\xEDculo", "c-loja"], ["Cidade / UF", "c-cid"], ["Documentos", "c-docs"], ["Status", "c-st"], ["Enviado", "c-data", "data"]],
+    linha: (p) => [
+      [`<span class="fx-lst-loja">${fxAdmDocAvatar(p.d, 24)}<span>${fxEsc(p.d.nome)}</span></span>`, "c-nome"],
+      [p.d.veiculo ? fxEsc(p.d.veiculo) : '<span class="muted">\u2014</span>', "c-loja"],
+      [fxEsc(p.cidade || "\u2014"), "c-cid"],
+      [`<span class="fx-adm-doc-pts">${DOCUMENTOS_ENTREGADOR_TIPOS.map((t) => {
+        const st = p.docs[t.chave]?.status || "";
+        const r = `${FX_ADM_DOC_CURTO[t.chave]}: ${(FX_ADM_DOC_ST[st] || ["n\xE3o enviado"])[0].toLowerCase()}`;
+        return `<i class="${fxEsc(st)}" role="img" title="${r}" aria-label="${r}">${FX.ic(t.chave === "docVeiculo" ? "moto" : FX_DOC_ICONE[t.chave] || "file", 14)}</i>`;
+      }).join("")}</span>`, "c-docs"],
+      [FX.badge(...FX_ADM_DOC_ST[p.status]), "c-st"],
+      [p.em ? `<span title="${fxEsc(fxCsvData(p.em))}">${fxEsc(fxAdmTempoRel(p.em))}</span>` : "\u2014", "c-data"]
+    ],
+    abrir: (uid) => {
+      const p = FX_LST.doc.s.lista.find((x) => x.uid === uid);
+      if (p && Object.keys(p.docs).length) fxAdmDocPessoa(uid);
+      else alert("Este entregador ainda n\xE3o enviou documentos.");
+    }
+  };
   function fxAdmDocRender() {
-    const wrap = document.getElementById("admin-documentos-lista");
+    const wrap = document.getElementById("fx-adm-doc-fila");
     if (!wrap || !window.FX) return;
-    const pessoas = fxAdmDocPessoas();
-    const pend = pessoas.filter((p) => p.status === "pendente").length;
-    const res = document.getElementById("fx-adm-doc-resumo");
-    if (res) res.textContent = `${pend} ${pend === 1 ? "entregador" : "entregadores"} para analisar \xB7 tempo m\xE9dio ${fxAdmDocTempo()}`;
-    const aberta = pessoas.find((p) => p.uid === fxAdmDoc.uid);
-    if (!aberta) fxAdmDoc.uid = "";
+    const pessoas = FX_LST.doc.s.lista;
+    let aberta = pessoas.find((p) => p.uid === fxAdmDoc.uid && Object.keys(p.docs).length);
+    if (aberta && fxAdmDoc.feito && aberta.status !== "pendente") {
+      const i = fxAdmDoc.fila.indexOf(aberta.uid);
+      const resto = [...fxAdmDoc.fila.slice(i + 1), ...fxAdmDoc.fila.slice(0, Math.max(0, i))];
+      aberta = resto.map((u) => pessoas.find((p) => p.uid === u)).find((p) => p?.status === "pendente");
+      fxAdmDoc.sel = "";
+      fxLstTopo();
+    }
+    fxAdmDoc.feito = false;
+    fxAdmDoc.uid = aberta?.uid || "";
     wrap.hidden = !!aberta;
     document.getElementById("fx-adm-doc-ver").hidden = !aberta;
-    if (aberta) {
-      const ordem = DOCUMENTOS_ENTREGADOR_TIPOS.map((t) => aberta.docs[t.chave]).filter(Boolean);
-      const atual = ordem.find((d) => d.k === fxAdmDoc.sel);
-      if (!atual || fxAdmDoc.avancar && atual.status !== "pendente") {
-        const prox = ordem.find((d) => d.status === "pendente") || atual || ordem[0];
-        if (prox.k !== fxAdmDoc.sel) {
-          fxAdmDoc.sel = prox.k;
-          fxAdmDoc.giro = 0;
-          fxAdmDoc.zoom = 1;
-        }
+    fxLstRender("doc");
+    if (!aberta) return;
+    const ordem = DOCUMENTOS_ENTREGADOR_TIPOS.map((t) => aberta.docs[t.chave]).filter(Boolean);
+    const atual = ordem.find((d) => d.k === fxAdmDoc.sel);
+    if (!atual || fxAdmDoc.avancar && atual.status !== "pendente") {
+      const prox = ordem.find((d) => d.status === "pendente") || atual || ordem[0];
+      if (prox.k !== fxAdmDoc.sel) {
+        fxAdmDoc.sel = prox.k;
+        fxAdmDoc.giro = 0;
+        fxAdmDoc.zoom = 1;
       }
-      fxAdmDoc.avancar = false;
-      fxAdmDocVer(aberta);
-      return;
     }
-    const vis = pessoas.filter((p) => p.status === adminDocumentosFiltroStatus).sort((x, y) => adminDocumentosFiltroStatus === "pendente" ? x.em - y.em : y.em - x.em);
-    const vazio = { pendente: "Ningu\xE9m esperando an\xE1lise.", aprovado: "Nenhum entregador aprovado.", rejeitado: "Nenhum entregador reprovado." }[adminDocumentosFiltroStatus];
-    wrap.innerHTML = vis.length ? vis.map((p) => `<button type="button" class="card fx-adm-doc-p" onclick="fxAdmDocPessoa('${fxEsc(fxAspas(p.uid))}')"><span class="flex">${fxAdmDocAvatar(p.d, 46)}<span class="grow"><b>${fxEsc(p.d.nome)}</b><small>${fxEsc([p.d.veiculo, p.em ? fxAdmTempoRel(p.em) : ""].filter(Boolean).join(" \xB7 ") || "\u2014")}</small></span>${FX.ic("chevR", 18)}</span>
-        <span class="pz">${DOCUMENTOS_ENTREGADOR_TIPOS.map((t) => `<span class="${fxEsc(p.docs[t.chave]?.status || "")}">${FX_ADM_DOC_CURTO[t.chave]}</span>`).join("")}</span></button>`).join("") : `<div class="card fx-adm-vazio">${vazio}</div>`;
+    fxAdmDoc.avancar = false;
+    fxAdmDocVer(aberta);
   }
-  var FX_ADM_DOC_CURTO = { comprovanteEndereco: "Endere\xE7o", cnh: "CNH", docVeiculo: "Ve\xEDculo", selfie: "Selfie" };
-  var FX_ADM_DOC_ST = { pendente: ["Em an\xE1lise", "amber"], aprovado: ["Aprovado", "ok"], rejeitado: ["Reprovado", "danger"] };
   function fxAdmDocPessoa(uid) {
+    if (uid && !fxAdmDoc.uid) fxAdmDoc.fila = fxLstFiltrados("doc").filter((p) => Object.keys(p.docs).length).map((p) => p.uid);
     fxAdmDoc.uid = uid;
     fxAdmDoc.sel = "";
     fxAdmDoc.avancar = true;
+    fxLstTopo();
     fxAdmDocRender();
+  }
+  function fxAdmDocVizinho(n) {
+    const u = fxAdmDoc.fila[fxAdmDoc.fila.indexOf(fxAdmDoc.uid) + n];
+    if (u) fxAdmDocPessoa(u);
   }
   function fxAdmDocAbrir(k) {
     fxAdmDoc.sel = k;
@@ -24898,11 +24986,12 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
       comprovanteEndereco: ["Foto n\xEDtida e sem reflexo", "Nome igual ao cadastro", "Endere\xE7o completo", "Emitido h\xE1 menos de 90 dias"]
     }[d.chave] || ["Foto n\xEDtida e sem reflexo"];
     const uid = fxEsc(fxAspas(d.uid));
+    const pos = fxAdmDoc.fila.indexOf(d.uid);
     const kv = (a, b) => `<div class="kv"><span>${a}</span><b>${b}</b></div>`;
     const btnNao = `<button type="button" class="btn btn-md btn-danger" onclick="fxAdmDocReprovar('${uid}', '${d.chave}')">${FX.ic("x", 18)} Reprovar</button>`;
     const btnSim = `<button type="button" class="btn btn-md btn-ok" onclick="aprovarDocumentoEntregadorAdmin('${uid}', '${d.chave}')">${FX.ic("check", 18)} Aprovar</button>`;
     box.innerHTML = `
-      <div class="flex fx-adm-doc-dono"><button type="button" class="ab-btn" onclick="fxAdmDocPessoa('')" aria-label="Voltar">${FX.ic("chevL", 20)}</button>${fxAdmDocAvatar(d, 48)}<div class="grow"><h3>${fxEsc(d.nome)}</h3><div class="tiny muted">${fxEsc(d.veiculo || "Ve\xEDculo n\xE3o informado")}</div></div>${FX.badge(...FX_ADM_DOC_ST[pessoa.status])}</div>
+      <div class="flex fx-adm-doc-dono"><button type="button" class="ab-btn" onclick="fxAdmDocPessoa('')" aria-label="Voltar \xE0 lista">${FX.ic("x", 20)}</button>${fxAdmDocAvatar(d, 48)}<div class="grow"><h3>${fxEsc(d.nome)}</h3><div class="tiny muted">${fxEsc(d.veiculo || "Ve\xEDculo n\xE3o informado")}</div></div>${FX.badge(...FX_ADM_DOC_ST[pessoa.status])}${pos >= 0 ? `<div class="fx-adm-doc-nav"><button type="button" class="ab-btn" aria-label="Entregador anterior" ${pos ? "" : "disabled"} onclick="fxAdmDocVizinho(-1)">${FX.ic("chevL", 18)}</button><span>${fxLstNum(pos + 1)} de ${fxLstNum(fxAdmDoc.fila.length)}</span><button type="button" class="ab-btn" aria-label="Pr\xF3ximo entregador" ${pos < fxAdmDoc.fila.length - 1 ? "" : "disabled"} onclick="fxAdmDocVizinho(1)">${FX.ic("chevR", 18)}</button></div>` : ""}</div>
       <div class="fx-adm-doc-abas">${DOCUMENTOS_ENTREGADOR_TIPOS.map((t) => {
       const x = pessoa.docs[t.chave];
       return `<button type="button" class="chip ${x ? fxEsc(x.status) : ""}${x?.k === d.k ? " sel" : ""}"${x ? ` onclick="fxAdmDocAbrir('${fxEsc(fxAspas(x.k))}')"` : " disabled"}>${fxEsc(t.label)}</button>`;
@@ -24945,7 +25034,7 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
     }
     rejeitarDocumentoEntregadorAdmin(uid, chave, motivo);
   }
-  Object.assign(window, { fxAdmDocPessoa, fxAdmDocAbrir, fxAdmDocGirar, fxAdmDocZoom, fxAdmDocReprovar, fxAdmDocRender, fxAdmDocMontar });
+  Object.assign(window, { fxAdmDocVizinho, fxAdmDocPessoa, fxAdmDocAbrir, fxAdmDocGirar, fxAdmDocZoom, fxAdmDocReprovar, fxAdmDocRender, fxAdmDocMontar });
   function fxAdmDocHora(uid, chave) {
     db.ref(`usuarios/${uid}/documentos/${chave}/analisadoEm`).set(Date.now()).catch((err) => console.warn("Hora da an\xE1lise:", err));
   }
@@ -24958,7 +25047,8 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
         adminUsersCache[uid].documentos = { ...adminUsersCache[uid].documentos || {}, [chave]: { ...adminUsersCache[uid].documentos?.[chave] || {}, status: "aprovado", motivoRejeicao: null } };
       }
       notificarSucesso("Documento aprovado.");
-      renderDocumentosAdmin();
+      fxAdmDoc.feito = true;
+      fxAdmDocRecarregar(uid);
     } catch (err) {
       console.warn("Falha ao aprovar documento:", err);
       alert("N\xE3o foi poss\xEDvel aprovar agora. Tente de novo.");
@@ -24975,7 +25065,8 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
         adminUsersCache[uid].documentos = { ...adminUsersCache[uid].documentos || {}, [chave]: { ...adminUsersCache[uid].documentos?.[chave] || {}, status: "rejeitado", motivoRejeicao: motivo } };
       }
       notificarSucesso("Documento reprovado.");
-      renderDocumentosAdmin();
+      fxAdmDoc.feito = true;
+      fxAdmDocRecarregar(uid);
     } catch (err) {
       console.warn("Falha ao rejeitar documento:", err);
       alert("N\xE3o foi poss\xEDvel reprovar agora. Tente de novo.");
@@ -25216,35 +25307,8 @@ ${moedas} moedas para at\xE9 ${fxMoeNum(limite)} clientes.`, { titulo: "Pedir o 
       overlay.style.display = "none";
     }, 240);
   }
-  function redimensionarImagemParaDataUrl(file, maxDim = 480, qualidade = 0.75) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error("Falha ao ler o arquivo."));
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onerror = () => reject(new Error("Falha ao carregar a imagem."));
-        img.onload = () => {
-          let { width, height } = img;
-          if (width > height && width > maxDim) {
-            height = Math.round(height * (maxDim / width));
-            width = maxDim;
-          } else if (height > maxDim) {
-            width = Math.round(width * (maxDim / height));
-            height = maxDim;
-          }
-          const canvas = document.createElement("canvas");
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          ctx.fillStyle = "#fff";
-          ctx.fillRect(0, 0, width, height);
-          ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL("image/jpeg", qualidade));
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
+  async function redimensionarImagemParaDataUrl(file, maxDim = 480, qualidade = 0.75) {
+    return (await fxImagemTela(file, maxDim)).toDataURL("image/jpeg", qualidade);
   }
   function previewImagem(input) {
     if (input.files && input.files[0]) {
@@ -27500,20 +27564,42 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
     delete fxDocArq[chave];
   }
   function fxDocMiniHtml(url, nome, imagem2) {
-    return `<span class="fx-doc-mini">${imagem2 ? `<img src="${fxEsc(url)}" alt="${fxEsc(nome)}" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'N\xE3o abriu'}))">` : `<span class="pdf">${FX.ic("file", 30)}<b>${fxEsc(nome)}</b></span>`}<i class="fx-doc-prog" hidden></i></span>`;
+    return `<span class="fx-doc-mini">${imagem2 ? `<img src="${fxEsc(url)}" alt="${fxEsc(nome)}" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'N\xE3o abriu'}))">` : `<span class="pdf">${FX.ic("file", 26)}<b>PDF</b></span>`}<i class="fx-doc-prog" hidden></i></span>`;
   }
   function fxDocCorpoHtml(t, d) {
     const novo = fxDocArq[t.chave];
     const selfie = t.chave === "selfie";
-    const input = `<input type="file" id="doc-input-${t.chave}" accept="${selfie ? "image/jpeg,image/png" : "application/pdf,image/jpeg,image/png"}"${selfie ? ' capture="user"' : ""} style="display:none" onchange="fxDocArquivo(this, '${t.chave}')">`;
-    const mini = novo ? fxDocMiniHtml(novo.url, novo.arquivo.name, novo.arquivo.type !== "application/pdf") : d.url ? `<a href="${fxEsc(d.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${fxEsc(t.label)}">${fxDocMiniHtml(d.url, d.nomeArquivo || "Arquivo enviado", !/\.pdf$/i.test(d.nomeArquivo || ""))}</a>` : "";
+    const abre = (classe, dentro) => selfie ? `<label class="${classe}">${dentro}<input type="file" id="doc-input-selfie" accept="image/*" capture="user" hidden onchange="fxDocArquivo(this, 'selfie')"></label>` : `<button type="button" class="${classe}" onclick="fxDocOrigem('${t.chave}')">${dentro}</button>`;
+    const url = novo ? novo.url : d.url;
+    const mini = url ? `<a href="${fxEsc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${fxEsc(t.label)}">${novo ? fxDocMiniHtml(novo.url, novo.arquivo.name, novo.arquivo.type !== "application/pdf") : fxDocMiniHtml(d.url, t.label, !/\.pdf$/i.test(d.nomeArquivo || ""))}</a>` : "";
     return `<div class="fx-doc-corpo">
       ${d.status === "rejeitado" && d.motivoRejeicao ? `<div class="note" style="background:var(--danger-soft);color:var(--danger)"><span>${FX.ic("alert", 18)}</span><span>${fxEsc(d.motivoRejeicao)}</span></div>` : ""}
       ${d.reanalise?.includes("\u2192") && d.status !== "aprovado" ? `<div class="note amber"><span>${FX.ic("info", 18)}</span><span><b>Voc\xEA mudou seus dados</b></span></div>` : ""}
-      ${mini || `<label class="dashed fx-doc-upload">${FX.tile("camera", "brand")}<b>${selfie ? "Tirar selfie" : "Tirar foto ou escolher arquivo"}</b>${input}</label>`}
-      ${mini ? `<div class="fx-doc-acoes"><label class="btn btn-md btn-line">Trocar${input}</label>${novo ? `<button type="button" class="btn btn-md btn-primary" id="doc-btn-${t.chave}" onclick="enviarDocumentoEntregador('${t.chave}')">Enviar</button>` : ""}</div>` : ""}
+      ${mini ? `<div class="fx-doc-linha">${mini}<div class="fx-doc-acoes">${novo ? `<button type="button" class="btn btn-md btn-primary" id="doc-btn-${t.chave}" onclick="enviarDocumentoEntregador('${t.chave}')">Enviar</button>` : ""}${abre("btn btn-md btn-line", "Trocar")}</div></div>` : abre("dashed fx-doc-upload", `${FX.tile("camera", "brand")}<b>${selfie ? "Tirar selfie" : "Adicionar"}</b>`)}
     </div>`;
   }
+  function fxDocOrigem(chave) {
+    document.getElementById("fx-doc-origem")?.remove();
+    const t = DOCUMENTOS_ENTREGADOR_TIPOS.find((x) => x.chave === chave);
+    if (!t) return;
+    const wrap = document.createElement("div");
+    wrap.id = "fx-doc-origem";
+    wrap.className = "fxs fx-sheet-wrap";
+    const op = (ic2, nome, attrs) => `<label>${FX.tile(ic2, "brand")}<b>${nome}</b><input type="file" ${attrs} aria-label="${nome}"></label>`;
+    wrap.innerHTML = `<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${fxEsc(t.label)}"><div class="grab"></div><div class="sheet-h"><h2 class="h-md">${fxEsc(FX_DOC_CURTO[chave] || t.label)}</h2><button type="button" class="ab-btn" data-x aria-label="Fechar">${FX.ic("x", 18)}</button></div>
+        <div class="fx-doc-origens">${op("camera", "C\xE2mera", 'accept="image/*" capture="environment"')}${op("image", "Galeria", 'accept="image/*"')}${op("file", "PDF", 'accept="application/pdf"')}</div></div>`;
+    wrap.addEventListener("click", (e) => {
+      if (e.target.classList.contains("scrim") || e.target.closest("[data-x]")) wrap.remove();
+    });
+    wrap.addEventListener("change", async (e) => {
+      const input = e.target;
+      if (!input.files?.[0]) return;
+      await fxDocArquivo(input, chave);
+      wrap.remove();
+    });
+    document.body.appendChild(wrap);
+  }
+  window.fxDocOrigem = fxDocOrigem;
   async function fxDocCpf() {
     const uid = getUsuarioIdAtual();
     if (!uid) return;
@@ -27546,16 +27632,22 @@ ${precoParaMoeda(valorFrete)} voltam como cr\xE9dito na sua carteira.`;
     fxDocSel = fxDocSel === chave ? "-" : chave;
     renderDocumentosEntregadorLista();
   }
-  function fxDocArquivo(input, chave) {
-    const arquivo = input.files?.[0];
+  async function fxDocArquivo(input, chave) {
+    let arquivo = input.files?.[0];
     if (!arquivo) return;
-    if (arquivo.size > 10 * 1024 * 1024) {
-      alert("Arquivo muito grande. M\xE1ximo de 10 MB.");
+    const pdf = arquivo.type === "application/pdf" || /\.pdf$/i.test(arquivo.name);
+    if (pdf && arquivo.size > 10 * 1024 * 1024) {
+      alert("PDF muito grande. M\xE1ximo de 10 MB.");
       return;
     }
-    if (!["application/pdf", "image/jpeg", "image/png"].includes(arquivo.type)) {
-      alert("Envie PDF, JPG ou PNG.");
-      return;
+    if (!pdf) {
+      try {
+        arquivo = new File([await fxFotoReduzir(arquivo, 2400, 0.85)], `${arquivo.name.replace(/\.[^.]*$/, "") || chave}.jpg`, { type: "image/jpeg" });
+      } catch (err) {
+        console.warn("Foto do documento:", err);
+        alert(await fxImagemMotivo(arquivo));
+        return;
+      }
     }
     fxDocSoltar(chave);
     fxDocArq[chave] = { arquivo, url: URL.createObjectURL(arquivo) };
