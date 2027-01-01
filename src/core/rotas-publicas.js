@@ -54,7 +54,7 @@ function lugar() {
 function pintar() {
     const e = el();
     if (!e) return;
-    e.querySelector('h1').textContent = dados?.total ? `${plural(dados.total, 'rota', 'rotas')} para entregar agora` : 'Rotas para entregadores';
+    e.querySelector('h1').textContent = dados?.total ? `${plural(dados.total, 'rota disponível', 'rotas disponíveis')}` : 'Rotas disponíveis';
     const cid = e.querySelector('.cid');
     cid.hidden = !lugar();
     cid.lastElementChild.textContent = lugar();

@@ -1043,8 +1043,8 @@ html.fx-rp-on,html.fx-rp-on body{overflow:hidden!important}
 .fx-rp span,.fx-rp h1,.fx-rp h2,.fx-rp p{color:inherit;font-size:inherit}
 .fx-rp button,.fx-ck button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit}
 .fx-rp button:focus-visible,.fx-ck button:focus-visible{outline:3px solid #ffb020;outline-offset:2px}
-.fx-rp h1,.fx-rp h2,.fx-rp p,.fx-ck h2,.fx-ck p{margin:0}
-.fx-rp h2,.fx-ck h2{font-weight:750}.fx-rp svg{display:block;flex:none}.fx-rp [hidden]{display:none!important}
+.fx-rp h1,.fx-rp h2,.fx-rp p{margin:0}
+.fx-rp h2{font-weight:750}.fx-rp svg{display:block;flex:none}.fx-rp [hidden]{display:none!important}
 .fx-rp .cab{background:#6a3df0;color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) 20px 28px}
 .fx-rp .m{display:flex;align-items:center;justify-content:space-between}
 .fx-rp .mar{display:flex;align-items:center;gap:9px;font-weight:800;font-size:23px;letter-spacing:-.04em}
@@ -1064,8 +1064,8 @@ html.fx-rp-on,html.fx-rp-on body{overflow:hidden!important}
 .fx-rp .tr svg{position:absolute;right:-3px;top:-1px;color:#ffb020}
 .fx-rp .k{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:14px;color:#625d78}
 .fx-rp .k em{font-style:normal;padding:4px 9px;border-radius:9px;font-size:13px;font-weight:600;background:#fff3d6;color:#8a5a00}
-.fx-rp .bt,.fx-ck .bt{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;padding:0 18px;border-radius:17px;font-weight:650;font-size:16px;text-align:center}
-.fx-rp .bt.p{background:#6a3df0;color:#fff}.fx-rp .bt.c,.fx-ck .bt{background:#f0eef7}.fx-rp .bt.e{background:#2a1d00;color:#fff}
+.fx-rp .bt{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;padding:0 18px;border-radius:17px;font-weight:650;font-size:16px;text-align:center}
+.fx-rp .bt.p{background:#6a3df0;color:#fff}.fx-rp .bt.c{background:#f0eef7}.fx-rp .bt.e{background:#2a1d00;color:#fff}
 .fx-rp .mais{padding:24px 20px 26px}.fx-rp .mais p{font-size:15px;color:#625d78;text-align:center;margin-top:13px}
 .fx-rp .lk{color:#6a3df0;font-weight:650}
 .fx-rp .cmo{background:#ffb020;color:#2a1d00;padding:30px 20px 32px}
@@ -1086,10 +1086,12 @@ html.fx-rp-on,html.fx-rp-on body{overflow:hidden!important}
 .fx-rp .cab h1{font-size:62px;margin-top:auto}.fx-rp .cid{margin-bottom:auto}.fx-rp .cab h1:has(+[hidden]){margin-bottom:auto}
 .fx-rp .lst{padding:14px 44px 0}.fx-rp .mais{padding:26px 44px 34px}.fx-rp .cmo{padding:38px 44px}.fx-rp .pe{padding:16px 44px}.fx-rp .vz{padding:110px 44px 90px}
 .fx-rp .fun{align-items:center}.fx-rp .fol{width:400px;border-radius:28px;padding:28px}}
-.fx-ck{position:fixed;left:0;right:0;bottom:0;z-index:99600;margin:0 auto;max-width:520px;background:#fff;border-radius:28px 28px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -14px 40px #15121e40;animation:fx-rp-sobe .3s cubic-bezier(.2,.9,.25,1)}
-.fx-ck h2{font-size:20px;letter-spacing:-.03em;color:#15121e}.fx-ck p{color:#625d78;margin:5px 0 14px}
-.fx-ck div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media (min-width:860px){.fx-ck{bottom:20px;border-radius:24px}}
+.fx-ck{position:fixed;z-index:99600;top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:8px;margin:0 auto;max-width:440px;display:flex;align-items:center;gap:2px;min-height:48px;padding:0 6px 0 16px;border-radius:16px;background:#15121e;color:#fff;font-size:13.5px;line-height:1.2;box-shadow:0 10px 30px #15121e59;animation:fx-ck-desce .35s cubic-bezier(.2,.9,.25,1)}
+.fx-ck.sai{opacity:0;transform:translateY(-130%);transition:transform .25s ease-in,opacity .25s}
+.fx-ck span{color:#fff;margin-right:auto}
+.fx-ck button{min-height:48px;padding:0 10px;color:#fff;font-weight:650}
+@keyframes fx-ck-desce{from{transform:translateY(-130%)}}
+body:not(:has(#view-auth.active,#view-rastreio-publico.active))>.fx-ck:not(.fixa),body.cliente-app-mode>.fx-ck:not(.fixa){display:none}
 @media (prefers-reduced-motion:reduce){.fx-rp .fol,.fx-ck{animation:none}}
 .fxs .fx-cpd-total>span{color:var(--ink);font-weight:700}
 .fxs .fx-cpd-total>b{font-size:17px;color:var(--brand)}

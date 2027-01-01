@@ -26171,7 +26171,7 @@ function fxLegalAbrir(qual) {
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', titulo);
     el.innerHTML = `<div class="ab"><button type="button" class="ab-btn" onclick="fxLegalFechar()" aria-label="Voltar">${FX.ic('chevL', 22)}</button><div class="ab-t"><h1>${titulo}</h1><small>Atualizado em ${FX_LEGAL_VERSAO.split('-').reverse().join('/')}</small></div><div class="ab-r"><span class="ab-sp"></span></div></div>
-      <div class="fx-legal-in">${itens().map(([t, x], i) => `<section><h2>${i + 1}. ${t}</h2><p>${fxEsc(x)}</p></section>`).join('')}${qual === 'privacidade' ? '<button type="button" class="btn btn-md btn-line mt16" onclick="fxCookiesPerguntar()">Escolha de cookies</button>' : ''}</div>`;
+      <div class="fx-legal-in">${itens().map(([t, x], i) => `<section><h2>${i + 1}. ${t}</h2><p>${fxEsc(x)}</p></section>`).join('')}${qual === 'privacidade' ? '<button type="button" class="btn btn-md btn-line mt16" onclick="fxCookiesPerguntar(true)">Escolha de cookies</button>' : ''}</div>`;
     document.body.appendChild(el);
     el.querySelector('button').focus();
 }

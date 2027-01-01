@@ -3273,7 +3273,7 @@
   function pintar() {
     const e = el();
     if (!e) return;
-    e.querySelector("h1").textContent = dados?.total ? `${plural(dados.total, "rota", "rotas")} para entregar agora` : "Rotas para entregadores";
+    e.querySelector("h1").textContent = dados?.total ? `${plural(dados.total, "rota dispon\xEDvel", "rotas dispon\xEDveis")}` : "Rotas dispon\xEDveis";
     const cid = e.querySelector(".cid");
     cid.hidden = !lugar();
     cid.lastElementChild.textContent = lugar();
@@ -28090,7 +28090,7 @@ Detalhe: ${detalhe}`);
     el2.setAttribute("aria-modal", "true");
     el2.setAttribute("aria-label", titulo2);
     el2.innerHTML = `<div class="ab"><button type="button" class="ab-btn" onclick="fxLegalFechar()" aria-label="Voltar">${FX.ic("chevL", 22)}</button><div class="ab-t"><h1>${titulo2}</h1><small>Atualizado em ${FX_LEGAL_VERSAO.split("-").reverse().join("/")}</small></div><div class="ab-r"><span class="ab-sp"></span></div></div>
-      <div class="fx-legal-in">${itens().map(([t, x], i) => `<section><h2>${i + 1}. ${t}</h2><p>${fxEsc(x)}</p></section>`).join("")}${qual === "privacidade" ? '<button type="button" class="btn btn-md btn-line mt16" onclick="fxCookiesPerguntar()">Escolha de cookies</button>' : ""}</div>`;
+      <div class="fx-legal-in">${itens().map(([t, x], i) => `<section><h2>${i + 1}. ${t}</h2><p>${fxEsc(x)}</p></section>`).join("")}${qual === "privacidade" ? '<button type="button" class="btn btn-md btn-line mt16" onclick="fxCookiesPerguntar(true)">Escolha de cookies</button>' : ""}</div>`;
     document.body.appendChild(el2);
     el2.querySelector("button").focus();
   }
@@ -30228,18 +30228,28 @@ Acompanhe em tempo real: ${link}`;
     });
     if (ligado) location.reload();
   }
-  function fxCookiesPerguntar() {
-    if (document.getElementById("fx-ck")) return;
+  function fxCookiesPerguntar(porCima) {
+    document.getElementById("fx-ck")?.remove();
     const el2 = document.createElement("div");
     el2.id = "fx-ck";
-    el2.className = "fx-ck";
-    el2.setAttribute("role", "dialog");
+    el2.className = porCima ? "fx-ck fixa" : "fx-ck";
+    el2.setAttribute("role", "region");
     el2.setAttribute("aria-label", "Cookies");
-    el2.innerHTML = '<h2>Aceita cookies para contar visitas?</h2><div><button type="button" class="bt">Recusar</button><button type="button" class="bt">Aceitar</button></div>';
+    el2.innerHTML = '<span>Cookies para contar visitas?</span><button type="button">Recusar</button><button type="button">Aceitar</button>';
     const [nao, sim] = el2.querySelectorAll("button");
     nao.onclick = () => responder(false);
     sim.onclick = () => responder(true);
     document.body.appendChild(el2);
+    if (porCima) return;
+    const sumir = () => {
+      if (el2.matches(":hover,:focus-within")) {
+        setTimeout(sumir, 3e3);
+        return;
+      }
+      el2.classList.add("sai");
+      setTimeout(() => el2.remove(), 300);
+    };
+    setTimeout(sumir, 1e4);
   }
   window.fxCookiesPerguntar = fxCookiesPerguntar;
   if (podeMedir()) {
