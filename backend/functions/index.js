@@ -381,10 +381,10 @@ const TAXA_PLATAFORMA_FAIXAS = [5, 15, 25, Infinity];
 //   chave: [padrão, mínimo, máximo, inteiro]
 const REGRAS_DEF = {
   comissao0: [1, 0, 50], comissao1: [1.5, 0, 50], comissao2: [2, 0, 50], comissao3: [2.5, 0, 50],
-  taxaEntregador: [2, 0, 30], esperaPorMin: [1, 0, 10], esperaGratis: [5, 0, 60, true], kmStandard: [1, 0.1, 20], kmFlash: [1.99, 0.1, 30],
+  taxaEntregador: [2, 0, 30], esperaPorMin: [1, 0, 10], esperaGratis: [5, 0, 60, true], kmStandard: [1, 0.1, 20], kmFlash: [1.99, 0.1, 30], minStandard: [5, 1, 100], minFlash: [9, 1, 100],
   porta: [6, 0, 50], prazoColeta: [20, 5, 180, true], ofertaSeg: [20, 10, 120, true], cidadesMax: [3, 1, 10, true], pacotesMax: [30, 1, 60, true]
 };
-const REGRAS_PRECO = ['comissao0', 'comissao1', 'comissao2', 'comissao3', 'taxaEntregador', 'kmStandard', 'kmFlash'];
+const REGRAS_PRECO = ['comissao0', 'comissao1', 'comissao2', 'comissao3', 'taxaEntregador', 'kmStandard', 'kmFlash', 'minStandard', 'minFlash'];
 const regraNumero = (v, [padrao, min, max, inteiro]) => (typeof v === 'number' && v >= min && v <= max && (!inteiro || Number.isInteger(v)) ? v : padrao);
 const completarRegras = (r) => Object.fromEntries(Object.entries(REGRAS_DEF).map(([k, def]) => [k, regraNumero(r?.[k], def)]));
 let REGRAS = completarRegras(null);
@@ -1701,16 +1701,16 @@ function erroDinheiro(motivo, extra = {}) {
 }
 
 // Mesma tabela de preço do app (calcularComponentesFrete): se mudar lá, muda aqui.
-const FRETE_MINIMO = { Standard: 5, Flash: 9 };
 const FRETE_KM_MINIMO = 4;
 const FRETE_VEICULO = {
   Standard: { Patinete: -0.8, Bicicleta: -0.6, Moto: 0, Carro: 5, Van: 8 },
   Flash: { Patinete: 0, Bicicleta: 0, Moto: 0, Carro: 8, Van: 12 }
 };
 function componentesFreteServer(servicoRaw, veiculo, km, r = REGRAS) {
-  const servico = FRETE_MINIMO[servicoRaw] ? servicoRaw : 'Standard';
-  const base = km <= FRETE_KM_MINIMO ? FRETE_MINIMO[servico] : reais(km * r[`km${servico}`]);
-  const bruto = reais(Math.max(FRETE_MINIMO[servico], base + (FRETE_VEICULO[servico][veiculo] || 0)));
+  const servico = servicoRaw === 'Flash' ? 'Flash' : 'Standard';
+  const minimo = r[`min${servico}`];
+  const base = km <= FRETE_KM_MINIMO ? minimo : reais(km * r[`km${servico}`]);
+  const bruto = reais(Math.max(minimo, base + (FRETE_VEICULO[servico][veiculo] || 0)));
   const taxaEntregador = reais(bruto * r.taxaEntregador / 100);
   const comissao = reais(calcularTaxaPlataformaAlvo(bruto, r));
   const subtotal = reais(bruto + comissao);

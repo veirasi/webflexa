@@ -9405,7 +9405,7 @@ function renderSheetRotaEntregadorConteudo() {
                 <div class=\"ent-sheet-subir-pedido\">
                     <span>${fxEntregarTexto(pac)}</span>
                     <div class=\"flex-btn-row\">
-                        <button type=\"button\" class=\"flex-btn flex-btn-secondary\" onclick=\"aceitarSolicitacaoSubida()\">Aceitar (+R$ 6,00)</button>
+                        <button type=\"button\" class=\"flex-btn flex-btn-secondary\" onclick=\"aceitarSolicitacaoSubida()\">Aceitar (+${precoParaMoeda(TAXA_SUBIR_FIXA)})</button>
                         <button type=\"button\" class=\"flex-btn flex-btn-secondary cinza\" onclick=\"recusarSolicitacaoSubida()\">Recusar</button>
                     </div>
                 </div>`;
@@ -16639,7 +16639,7 @@ function fxSelecionarTodosRota() {
     });
     renderListaPendentesRota();
     if (acimaDoMax) window.fxToast?.(`Cada rota leva até ${fxRotaMax()} pedidos. ${acimaDoMax === 1 ? 'Ficou 1' : `Ficaram ${acimaDoMax}`} para a próxima rota.`);
-    else if (ficouDeFora) window.fxToast?.(`${ficouDeFora} ${ficouDeFora === 1 ? 'pacote ficou' : 'pacotes ficaram'} de fora: outro tipo de serviço ou ${fxRec.variasCidades ? 'mais de 3 cidades' : 'outra cidade'}.`);
+    else if (ficouDeFora) window.fxToast?.(`${ficouDeFora} ${ficouDeFora === 1 ? 'pacote ficou' : 'pacotes ficaram'} de fora: outro tipo de serviço ou ${fxRotaCidadesMax() > 1 ? `mais de ${fxRotaCidadesMax()} cidades` : 'outra cidade'}.`);
 }
 window.fxSelecionarTodosRota = fxSelecionarTodosRota;
 
@@ -22350,7 +22350,7 @@ const fxRotaCidadesTxt = () => (fxRotaCidadesMax() > 1 ? `até ${fxRotaCidadesMa
 
 // ===== [REGRAS EDITÁVEIS NO CONSOLE] (dono, 28/12) =====
 // regrasPublicas/ é gravado só pelo servidor (/salvar-regras), que cobra pelas mesmas chaves (REGRAS_DEF).
-const FX_REGRAS_PADRAO = { comissao0: 1, comissao1: 1.5, comissao2: 2, comissao3: 2.5, taxaEntregador: 2, esperaPorMin: 1, esperaGratis: 5, kmStandard: 1, kmFlash: 1.99, porta: 6, prazoColeta: 20, ofertaSeg: 20, cidadesMax: 3, pacotesMax: 30 };
+const FX_REGRAS_PADRAO = { comissao0: 1, comissao1: 1.5, comissao2: 2, comissao3: 2.5, taxaEntregador: 2, esperaPorMin: 1, esperaGratis: 5, kmStandard: 1, kmFlash: 1.99, minStandard: 5, minFlash: 9, porta: 6, prazoColeta: 20, ofertaSeg: 20, cidadesMax: 3, pacotesMax: 30 };
 const fxRegras = { ...FX_REGRAS_PADRAO, cidades: [] };
 window.fxRegrasEstado = fxRegras;
 function fxRegrasAplicar(v) {
@@ -22359,9 +22359,12 @@ function fxRegrasAplicar(v) {
     TAXA_PLATAFORMA_FAIXAS.forEach((f, i) => { f.taxa = fxRegras[`comissao${i}`]; });
     TAXA_PLATAFORMA_ENTREGADOR_PERCENTUAL = fxRegras.taxaEntregador / 100;
     TAXA_POR_KM.Standard = fxRegras.kmStandard; TAXA_POR_KM.Flash = fxRegras.kmFlash;
+    TAXA_MINIMA.Standard = fxRegras.minStandard; TAXA_MINIMA.Flash = fxRegras.minFlash;
     TAXA_ESPERA_POR_MIN = fxRegras.esperaPorMin; TAXA_ESPERA_GRACE_MIN = fxRegras.esperaGratis;
     TAXA_SUBIR_FIXA = fxRegras.porta; PRAZO_COLETA_MIN = fxRegras.prazoColeta;
     FX_OFERTA_SEGUNDOS = fxRegras.ofertaSeg; FX_CARGA.pedidos = fxRegras.pacotesMax;
+    const maxPed = document.getElementById('fx-rota-regra-pedidos');
+    if (maxPed) maxPed.textContent = `até ${FX_CARGA.pedidos} ${FX_CARGA.pedidos === 1 ? 'pedido' : 'pedidos'}`;
     const regra = document.getElementById('fx-rota-regra-cidades');
     if (regra) regra.textContent = fxRotaCidadesTxt();
     if (document.getElementById('fx-adm-cfg')?.childElementCount) renderConfigAdmin();
@@ -22424,7 +22427,7 @@ window.fxRecMudar = fxRecMudar;
 const FX_REGRA_CAMPO = {
     comissao: ['Comissão por pacote', ['comissao0', 'comissao1', 'comissao2', 'comissao3'], ['Frete até R$ 5', 'De R$ 5 a R$ 15', 'De R$ 15 a R$ 25', 'Acima de R$ 25'], 'R$'],
     taxaEntregador: ['Taxa do entregador', ['taxaEntregador'], null, '%'], esperaPorMin: ['Taxa de espera por minuto', ['esperaPorMin'], null, 'R$'], esperaGratis: ['Espera grátis', ['esperaGratis'], null, 'min'],
-    km: ['Preço por km', ['kmStandard', 'kmFlash'], ['Start', 'Flash'], 'R$'], porta: ['Entrega na porta', ['porta'], null, 'R$'],
+    minimo: ['Frete mínimo', ['minStandard', 'minFlash'], ['Start', 'Flash'], 'R$'], km: ['Preço por km', ['kmStandard', 'kmFlash'], ['Start', 'Flash'], 'R$'], porta: ['Entrega na porta', ['porta'], null, 'R$'],
     prazoColeta: ['Prazo para coletar', ['prazoColeta'], null, 'min'], ofertaSeg: ['Tempo para aceitar', ['ofertaSeg'], null, 'seg'],
     cidadesMax: ['Cidades por rota', ['cidadesMax'], null, ''], pacotesMax: ['Pacotes por rota', ['pacotesMax'], null, '']
 };
@@ -22495,7 +22498,8 @@ function renderConfigAdmin() {
       <div class="card"><div class="card-h"><h3>Taxas e comissões</h3>${tile('dollar', 'brand')}</div>
         <div class="fld-2">${campo('comissao', 'Comissão sobre a rota', `${n(Math.min(...faixas))} a ${n(Math.max(...faixas))}`, { pre: 'R$', dica: 'Por pacote, conforme o frete' })}${campo('taxaEntregador', 'Taxa do entregador', Number(fxRegraVal('taxaEntregador')).toLocaleString('pt-BR'), { suf: '<b>%</b>' })}</div>
         <div class="fld-2">${campo('esperaPorMin', 'Taxa de espera', n(fxRegraVal('esperaPorMin')), { pre: 'R$', suf: '/min' })}${campo('esperaGratis', 'Carência da espera', fxRegraVal('esperaGratis'), { suf: 'min' })}</div>
-        <div class="fld-2">${campo('km', 'Preço base por km', n(fxRegraVal('kmStandard')), { pre: 'R$', dica: `Flash: R$ ${n(fxRegraVal('kmFlash'))}` })}${campo('porta', 'Entrega na porta', n(fxRegraVal('porta')), { pre: 'R$' })}</div></div>
+        <div class="fld-2">${campo('minimo', `Frete mínimo, até ${DISTANCIA_MINIMA_KM} km`, n(fxRegraVal('minStandard')), { pre: 'R$', dica: `Flash: R$ ${n(fxRegraVal('minFlash'))}` })}${campo('km', `Por km, acima de ${DISTANCIA_MINIMA_KM} km`, n(fxRegraVal('kmStandard')), { pre: 'R$', dica: `Flash: R$ ${n(fxRegraVal('kmFlash'))}` })}</div>
+        <div class="fld-2">${campo('porta', 'Entrega na porta', n(fxRegraVal('porta')), { pre: 'R$' })}</div></div>
       <div class="card"><div class="card-h"><h3>Regras de rota</h3>${tile('route', 'amber')}</div>
         <div class="fld-2">${campo('prazoColeta', 'Prazo para coletar', fxRegraVal('prazoColeta'), { suf: 'min' })}${campo('ofertaSeg', 'Tempo para aceitar', fxRegraVal('ofertaSeg'), { suf: 'seg' })}</div>
         <div class="fld-2">${campo('cidadesMax', 'Máx. cidades por rota', fxRec.variasCidades ? fxRegraVal('cidadesMax') : 1)}${campo('pacotesMax', 'Máx. pacotes por rota', fxRegraVal('pacotesMax'))}</div>

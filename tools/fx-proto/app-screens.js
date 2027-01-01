@@ -427,7 +427,7 @@ screen({
       <section id="rota-flow-step-1">
         <div class="map-wrap" style="height:170px">${mapSVG({ h: 170, pts: [{ x: 70, y: 130, t: 'store' }, { x: 140, y: 60, n: 1 }, { x: 220, y: 100, n: 2 }, { x: 300, y: 55, n: 3 }, { x: 330, y: 130, n: 4 }], seed: 6 })}
           <span class="float-pill" style="left:10px;bottom:10px;height:32px;font-size:12.5px">${ic('globe', 15)} <span id="rota-selected-cities">0/3 cidades</span></span></div>
-        <p class="tiny muted" style="margin:12px 2px 0;line-height:1.45">Uma rota tem um tipo só de serviço (tudo Flash ou tudo Start), <span id="fx-rota-regra-cidades">até 3 cidades</span> e até 30 pedidos.</p>
+        <p class="tiny muted" style="margin:12px 2px 0;line-height:1.45">Uma rota tem um tipo só de serviço (tudo Flash ou tudo Start), <span id="fx-rota-regra-cidades">até 3 cidades</span> e <span id="fx-rota-regra-pedidos">até 30 pedidos</span>.</p>
         <div class="flex between" style="margin:14px 2px 10px"><b id="rota-selected-total">0 pacotes pendentes</b><a class="link" id="fx-rota-sel-todos" onclick="fxSelecionarTodosRota()">Selecionar todos</a></div>
         <div class="list" id="rota-pending-list"></div>
       </section>
