@@ -88,8 +88,8 @@ function responder(sim) {
     });
     if (ligado) location.reload();
 }
-// Desce do topo por cima da tela, como uma notificação, e some em 10 s. Sem resposta não conta nada e pergunta na próxima visita.
-// Aberta pela Privacidade (porCima), espera a resposta.
+// Desce do topo por cima da tela, como uma notificação, e fica até a pessoa responder (dono, 01/01/2027). Sem resposta não conta nada.
+// porCima: aberta pela Privacidade, aparece também para quem está logado.
 export function fxCookiesPerguntar(porCima) {
     document.getElementById('fx-ck')?.remove();
     const el = document.createElement('div');
@@ -97,14 +97,11 @@ export function fxCookiesPerguntar(porCima) {
     el.className = porCima ? 'fx-ck fixa' : 'fx-ck';
     el.setAttribute('role', 'region');
     el.setAttribute('aria-label', 'Cookies');
-    el.innerHTML = '<span>Cookies para contar visitas?</span><button type="button">Recusar</button><button type="button">Aceitar</button>';
+    el.innerHTML = '<span>Usamos cookies para melhorar o site</span><button type="button">Recusar</button><button type="button">Aceitar</button>';
     const [nao, sim] = el.querySelectorAll('button');
     nao.onclick = () => responder(false);
     sim.onclick = () => responder(true);
     document.body.appendChild(el);
-    if (porCima) return;
-    const sumir = () => { if (el.matches(':hover,:focus-within')) { setTimeout(sumir, 3000); return; } el.classList.add('sai'); setTimeout(() => el.remove(), 300); };
-    setTimeout(sumir, 10000);
 }
 window.fxCookiesPerguntar = fxCookiesPerguntar;
 

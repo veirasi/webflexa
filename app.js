@@ -30235,21 +30235,11 @@ Acompanhe em tempo real: ${link}`;
     el2.className = porCima ? "fx-ck fixa" : "fx-ck";
     el2.setAttribute("role", "region");
     el2.setAttribute("aria-label", "Cookies");
-    el2.innerHTML = '<span>Cookies para contar visitas?</span><button type="button">Recusar</button><button type="button">Aceitar</button>';
+    el2.innerHTML = '<span>Usamos cookies para melhorar o site</span><button type="button">Recusar</button><button type="button">Aceitar</button>';
     const [nao, sim] = el2.querySelectorAll("button");
     nao.onclick = () => responder(false);
     sim.onclick = () => responder(true);
     document.body.appendChild(el2);
-    if (porCima) return;
-    const sumir = () => {
-      if (el2.matches(":hover,:focus-within")) {
-        setTimeout(sumir, 3e3);
-        return;
-      }
-      el2.classList.add("sai");
-      setTimeout(() => el2.remove(), 300);
-    };
-    setTimeout(sumir, 1e4);
   }
   window.fxCookiesPerguntar = fxCookiesPerguntar;
   if (podeMedir()) {
